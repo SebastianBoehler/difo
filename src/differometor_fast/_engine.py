@@ -1,0 +1,255 @@
+"""The fast simulator: differometor's carrier / signal / quantum-noise model, new schedule.
+
+Per built setup (``run_build_step`` arrays) and optimized-parameter vector:
+
+1. carrier: grouped component evaluation, dense carrier system (one sweep row, N ~ 300),
+   LU plus ``carrier_refine`` float64 refinement steps, differentiated implicitly
+   through ``lax.custom_linear_solve`` (the cotangent also goes through a refined solve);
+2. signal: [A | b] as static entries plus dynamic entries (grouped evaluation, carrier
+   scaling and sideband conjugation per entry; no dense matrix is rebuilt), exact
+   unit-pivot elimination to the Schur system S (``_schur``);
+3. one factorisation of S per sweep row -- static-pattern sparse LU with a dense pivoted
+   root block (``kind="root"``) or a dense partially pivoted LU (``kind="dense"``, the
+   fallback) -- reused for the adjoint detector-weight solve, the signal solve and the
+   noise-covariance solve (stacked with the signal right-hand side);
+4. every core solve runs ``core_refine`` refinement steps with the sparse matvec of S and
+   is differentiated implicitly, so reverse mode produces cotangents only at the dynamic
+   entries.
+
+All complex gathers and scatters go through float64 views (``_indexing``).
+"""
+
+from __future__ import annotations
+
+import jax.numpy as jnp
+import numpy as np
+from jax import lax, vmap
+
+from differometor.build import LINKING_FUNCTIONS
+from differometor.components import F0, H_PLANCK, UNIT_VACUUM
+
+from . import _indexing as C
+from . import _schur as SC
+from . import _sparselu as SL
+from ._entries import eval_entries, make_entry_plan
+from ._linalg import lu_solve
+
+KINDS = ("root", "dense")
+CARRIER_REFINE = 3  # refinement steps on the carrier solve
+CORE_REFINE = 2  # refinement steps on every Schur-core solve (incl. implicit-diff transposes)
+_LU_PLANS = {}
+
+
+# --------------------------------------------------------------------------- helpers
+def _expand(array, indices, values):
+    """differometor.simulate.expand_parameters, without a scatter."""
+    tiled = jnp.tile(array, (values.shape[1], 1))
+    return C.set_at(tiled, C.static(indices), values.T, 1)
+
+
+def _conj_mask(rows, cols, c):
+    """Sideband blocks that differometor conjugates (after carrier scaling)."""
+    b1 = (rows >= c) & (rows < 2 * c) & (cols >= c) & (cols < 2 * c)
+    b2 = (rows >= 2 * c) & (cols < c)
+    b3 = (rows >= c) & (rows < 2 * c) & (cols >= 2 * c)
+    return b1 | b2 | b3
+
+
+def _changing(a):
+    return np.concatenate([C.static(a["carrier_changing_parameter_indices"]).ravel(),
+                           C.static(a["signal_changing_parameter_indices"]).ravel()])
+
+
+def _flat_set(m, rows, cols, vals):
+    """m (R, a, b) with m[:, rows, cols] = vals (last write wins on duplicates, as .at[].set)."""
+    r, a, b = m.shape
+    flat = np.asarray(rows) * b + np.asarray(cols)
+    _, last = np.unique(flat[::-1], return_index=True)
+    keep = np.sort(flat.size - 1 - last)
+    return C.set_at(m.reshape(r, a * b), flat[keep], C.take(vals, keep, 1), 1).reshape(r, a, b)
+
+
+def _refined(sol, steps):
+    """custom_linear_solve solver: sol(b) followed by ``steps`` float64 refinement steps."""
+    def solve(matvec, b):
+        x = sol(b)
+        for _ in range(steps):
+            x = x + sol(b - matvec(x))
+        return x
+    return solve
+
+
+# --------------------------------------------------------------------------- stages
+def carrier_stage(a, optimized_parameters, refine=CARRIER_REFINE):
+    p0 = a["parameters"]
+    parameters = C.set_at(p0, C.static(a["optimized_parameter_indices"]),
+                          C.take(optimized_parameters, C.static(a["optimized_value_indices"]))[None], 1)
+    linked = C.take(parameters[0], C.static(a["linked_indices"]))
+    outputs = vmap(lambda i, x: lax.switch(i, LINKING_FUNCTIONS, x))(a["linking_function_indices"], linked)
+    parameters = C.set_at(parameters, C.static(a["indices_to_link"]), outputs[None], 1)
+    qhd = jnp.exp(1j * jnp.radians(C.take(parameters[0], C.static(a["qhd_parameter_indices"]))))
+    parameters = _expand(parameters, a["carrier_changing_parameter_indices"], a["carrier_changing_values"])
+    cm = C.static(a["carrier_matrix"])
+    ep = make_entry_plan(a["carrier_function_input_indices"], a["carrier_function_indices"],
+                         a["carrier_output_indices"], a["carrier_matrix_indices"], cm.shape,
+                         C.static(a["carrier_changing_parameter_indices"]))
+    w = eval_entries(ep, parameters)
+    m = _flat_set(jnp.broadcast_to(jnp.asarray(cm), (w.shape[0], *cm.shape)), ep.rows, ep.cols, w)
+    m = m.astype(jnp.complex128)
+    if refine <= 0:  # exactly differometor's carrier solve
+        return parameters, qhd, vmap(jnp.linalg.solve)(m[:, :, :-1], m[:, :, -1])
+
+    def solve(A, b):
+        # The loss can hinge on dark-port carrier amplitudes ~1e-18 of the largest one,
+        # whose componentwise error after plain LU reaches O(1) at near-resonant points.
+        lu, _, perm = lax.linalg.lu(lax.stop_gradient(A))
+        return lax.custom_linear_solve(
+            lambda x: A @ x, b,
+            solve=_refined(lambda r: lu_solve(lu, perm, r, 0), refine),
+            transpose_solve=_refined(lambda r: lu_solve(lu, perm, r, 1), refine))
+
+    return parameters, qhd, vmap(solve)(m[:, :, :-1], m[:, :, -1])
+
+
+def signal_stage(a, parameters, carrier):
+    """Expanded parameters, the Schur plan and the dynamic entry values w (R, M)."""
+    parameters = _expand(parameters, a["signal_changing_parameter_indices"], a["signal_changing_values"])
+    sm = C.static(a["signal_matrix"])
+    n, ncol = sm.shape
+    ep = make_entry_plan(a["signal_function_input_indices"], a["signal_function_indices"],
+                         a["signal_output_indices"], a["signal_matrix_indices"], sm.shape, _changing(a))
+    place = C.static(a["signal_carrier_placing_indices"])
+    p_rows, p_cols = place[0] % n, place[1] % ncol
+    cidx = C.static(a["signal_carrier_indices"]).ravel()
+    key = {(int(r), int(c)): i for i, (r, c) in enumerate(zip(ep.rows, ep.cols))}
+    if len(key) != len(ep.rows):
+        raise NotImplementedError("duplicate updated signal-matrix positions")
+    extra = []
+    for r, c in zip(p_rows, p_cols):
+        if (int(r), int(c)) not in key:
+            key[(int(r), int(c))] = len(ep.rows) + len(extra)
+            extra.append((int(r), int(c)))
+    extra = np.array(extra, dtype=np.int64).reshape(-1, 2)
+    d_rows = np.concatenate([ep.rows, extra[:, 0]])
+    d_cols = np.concatenate([ep.cols, extra[:, 1]])
+    slot = np.array([key[(int(r), int(c))] for r, c in zip(p_rows, p_cols)], dtype=np.int64)
+    v = eval_entries(ep, parameters)
+    rows = parameters.shape[0]
+    w = jnp.concatenate([v, jnp.broadcast_to(jnp.asarray(sm[extra[:, 0], extra[:, 1]]), (rows, len(extra)))], 1)
+    w = C.set_at(w, slot, -C.take(w, slot, 1) * C.take(carrier, cidx, 1), 1)
+    c = carrier.shape[1]
+    conj = np.nonzero(_conj_mask(d_rows, d_cols, c))[0]
+    w = C.set_at(w, conj, jnp.conj(C.take(w, conj, 1)), 1)
+    rr, cc = np.meshgrid(np.arange(n), np.arange(ncol), indexing="ij")
+    static = np.where(_conj_mask(rr, cc, c), np.conj(sm), sm)
+    return parameters, SC.make_plan(static, d_rows, d_cols), w
+
+
+def selections(a, qhd, carrier, rows):
+    """Detector selection vectors with carrier weighting, (D, R, N), as differometor."""
+    nsv = a["noise_selection_vectors"]
+    pl = C.static(a["qhd_placing_indices"]).reshape(-1, 3)
+    flat = np.ravel_multi_index(pl.T, nsv.shape)
+    factor = C.set_at(jnp.ones(nsv.size, jnp.result_type(nsv, qhd)), flat, qhd).reshape(nsv.shape)
+    nsv = jnp.tile(nsv * factor, (1, carrier.shape[0], 1))
+    cs = carrier.shape[1]
+    upper = nsv[:, :, :cs] * carrier
+    lower = jnp.conjugate(nsv[:, :, cs:2 * cs] * carrier)
+    sel = jnp.concatenate([upper, lower, nsv[:, :, 2 * cs:]], axis=2)
+    return jnp.broadcast_to(sel, (sel.shape[0], rows, sel.shape[2]))
+
+
+def lu_plan(plan):
+    key = (plan.keep.size, plan.s_rows.tobytes(), plan.s_cols.tobytes())
+    if key not in _LU_PLANS:
+        _LU_PLANS[key] = SL.make_lu_plan(plan.keep.size, plan.s_rows, plan.s_cols)
+    return _LU_PLANS[key]
+
+
+def setup_state(a, x, kind="root", carrier_refine=CARRIER_REFINE, core_refine=CORE_REFINE):
+    if kind not in KINDS:
+        raise ValueError(f"kind must be one of {KINDS}, got {kind!r}")
+    parameters, qhd, carrier = carrier_stage(a, x, carrier_refine)
+    parameters, plan, w = signal_stage(a, parameters, carrier)
+    u = SC.u_values(plan, w)
+    return dict(a=a, parameters=parameters, qhd=qhd, carrier=carrier, plan=plan, w=w, u=u,
+                s=SC.s_values(plan, u), b=SC.rhs(plan, w), kind=kind, core_refine=int(core_refine),
+                lu_plan=None if kind == "dense" else lu_plan(plan))
+
+
+# --------------------------------------------------------------------------- factor / solve
+def factor(st):
+    """Per sweep row factors of S (stop-gradient input)."""
+    if st["kind"] == "dense":
+        lu, _, perm = lax.linalg.lu(SC.dense_schur(st["plan"], st["s"]))
+        return lu, perm
+    lp = st["lu_plan"]
+    return vmap(lambda v: SL.factor(lp, v))(lax.stop_gradient(st["s"]))
+
+
+def _solver(st, f, trans):
+    if st["kind"] == "dense":
+        return lambda x: lu_solve(f[0], f[1], x, trans)
+    return lambda x: SL.solve(st["lu_plan"], f, x, trans)
+
+
+def core_solve(st, f, s, b_k):
+    """S x = b_K (one sweep row), refined, implicit differentiation with the sparse S."""
+    plan, k = st["plan"], st["core_refine"]
+    return lax.custom_linear_solve(
+        lambda x: C.spmv(plan.s_rows, plan.s_cols, s, x, plan.keep.size), b_k,
+        solve=_refined(_solver(st, f, 0), k), transpose_solve=_refined(_solver(st, f, 1), k))
+
+
+def core_solve_h(st, f, s, c_k):
+    """S^H y = c_K (one sweep row), as ``core_solve``."""
+    plan, k = st["plan"], st["core_refine"]
+    s0 = _solver(st, f, 0)
+    return lax.custom_linear_solve(
+        lambda x: C.spmv(plan.s_cols, plan.s_rows, jnp.conj(s), x, plan.keep.size), c_k,
+        solve=_refined(_solver(st, f, 2), k), transpose_solve=_refined(lambda x: jnp.conj(s0(jnp.conj(x))), k))
+
+
+def solve_signal_and_noise(st, fac):
+    """One S^H solve for the detector weights, one S solve with [signal | noise sources]."""
+    a, plan = st["a"], st["plan"]
+    sel = selections(a, st["qhd"], st["carrier"], st["w"].shape[0])
+    nm = C.static(a["noise_matrix"])
+    ep = make_entry_plan(a["noise_function_input_indices"], a["noise_function_indices"],
+                         a["noise_output_indices"], a["noise_system_matrix_indices"], nm.shape, _changing(a))
+    ns = np.array(nm, dtype=np.complex128)
+    ns[ep.rows, ep.cols] = 0
+    sr, sc = np.nonzero(ns)
+    nv = eval_entries(ep, st["parameters"])
+
+    def row(f, u, s, b, selr, nvr):
+        c = selr.T
+        y_k = core_solve_h(st, f, s, SC.rhs_core_h(plan, u, c))
+        weights = SC.expand_h(plan, u, y_k, c)
+        sources = C.spmv(sr, sc, ns[sr, sc], weights, plan.n) + C.spmv(ep.rows, ep.cols, nvr, weights, plan.n)
+        rhs = jnp.concatenate([b[:, None], sources], axis=1)
+        x = SC.expand(plan, u, core_solve(st, f, s, SC.rhs_core(plan, u, rhs)), rhs)
+        return x[:, 0], x[:, 1:]
+
+    signal, cov = vmap(row)(fac, st["u"], st["s"], st["b"], jnp.swapaxes(sel, 0, 1), nv)
+    tmp = jnp.sum(jnp.real(jnp.transpose(cov, (2, 0, 1)) * jnp.conjugate(sel)), axis=2)
+    return signal, jnp.sqrt(2 * tmp * UNIT_VACUUM * H_PLANCK * F0 * 0.25)
+
+
+def solve_signals_shared(states, fac):
+    """Signal solutions of setups whose S is identical: one factorisation, one stacked solve."""
+    s0 = states[0]
+
+    def row(f, us, s, bs):
+        cols = [SC.rhs_core(st["plan"], u, b) for st, u, b in zip(states, us, bs)]
+        x_k = core_solve(s0, f, s, jnp.stack(cols, axis=1))
+        return [SC.expand(st["plan"], u, x_k[:, i], b) for i, (st, u, b) in enumerate(zip(states, us, bs))]
+
+    return vmap(row)(fac, [st["u"] for st in states], s0["s"], [st["b"] for st in states])
+
+
+def simulate_arrays(a, optimized_parameters, kind="root", carrier_refine=CARRIER_REFINE, core_refine=CORE_REFINE):
+    """(carrier.T, signal.T, noise) for one built setup, as differometor.simulate.simulate."""
+    st = setup_state(a, optimized_parameters, kind, carrier_refine, core_refine)
+    signal, noise = solve_signal_and_noise(st, factor(st))
+    return st["carrier"].T, signal.T, noise.squeeze()

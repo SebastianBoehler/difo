@@ -1,0 +1,51 @@
+differometor-fast
+Copyright (c) 2026 Sebastian Boehler. Licensed under the MIT License (see LICENSE).
+
+This project is an alternative solver backend for Differometor
+(https://github.com/artificial-scientist-lab/Differometor), the differentiable
+frequency-domain interferometer simulator by the Artificial Scientist Lab.
+It depends on differometor 0.0.5 at run time and reuses its model: the build arrays
+produced by differometor.simulate.run_build_step, its component and linking
+functions, and its physical constants are imported from differometor itself.
+
+Portions of src/differometor_fast/_engine.py are derived from
+differometor/simulate.py (differometor 0.0.5): the parameter expansion
+(expand_parameters), the carrier scaling and sideband-conjugation rules of the
+signal matrix, the detector-selection construction with homodyne phases, and the
+quantum-noise amplitude formula. They are re-expressed for a sparse schedule but
+follow the original's semantics line by line. Those portions are used under the
+following license:
+
+------------------------------------------------------------------------------
+MIT License
+
+Copyright (c) 2025 Artificial Scientist Lab
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+------------------------------------------------------------------------------
+
+The dfbench integration (src/differometor_fast/uifo.py) mirrors the evaluation
+body of dfbench.problems.uifo.uifo_problem.UIFOProblem._eval_core from dfbench
+0.3.3 (https://github.com/artificial-scientist-lab/Differometor-Benchmark,
+MIT License, Copyright (c) 2025 Artificial Scientist Lab) and calls dfbench's own
+code for everything else. dfbench is an optional dependency.
+
+The private helper jax._src.lax.linalg.lu_solve is not used; src/differometor_fast/_linalg.py
+re-implements the LU solve from public JAX primitives (JAX: Apache License 2.0,
+Copyright The JAX Authors).
