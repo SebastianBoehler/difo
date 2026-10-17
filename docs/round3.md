@@ -115,6 +115,74 @@ against v1's 204. The estimate ignores the growing batched dense-root LU (getrf 
 matrices of size m), which is exactly what the GPU sweep will price. The inverse variants
 depend on GEMV bandwidth, which the proxy does not capture.
 
+## Latency at batch 1–2 (the real optimiser regime)
+
+An end-to-end 4 h H100 run spent ~70 % of its time at batch 2. It saw ~52 ms per call at
+batch 2 and ~69 ms at batch 8, against a 39 ms benchmark at batch 8. That is about 30 ms of
+fixed cost per call. `bench_round3.py` now splits that cost in two stages.
+
+**`--stages latency`** measures every variant at batches 1, 2, 4 and 8. It reports the
+fixed cost (2·t₁ − t₂) and a cumulative stage split (setup, +factor, forward,
+value_and_grad, each with its entry-kernel count). It also runs a launch probe: chains of
+unfusable sorts give the per-kernel launch latency, and `launch_est_ms` = kernels × that
+latency. `--xla-sets default cmdbuf nocmdbuf` repeats the stage with XLA command buffers
+(CUDA graphs, including while loops) forced on or off. That is the cheapest test of whether
+the fixed cost is launch overhead.
+
+**`--stages wrapper`** splits the time around the jitted core. It times the raw
+`jit(vmap(value_and_grad))`, dfbench's own batched function without logging, the full
+`Objective.vmap_value_and_grad_aux` with logging, and the same Objective after
+`jit_objective_vmaps`.
+
+### CPU findings
+
+**dfbench's wrapper costs 4–13 ms per call, and none of it is logging.** dfbench binds its
+batched methods as `vmap(jit(f))`. Called eagerly, that re-batches the whole jaxpr in Python
+on every call:
+
+| engine | raw jit, b1 / b2 (ms) | + dfbench eager vmap, b1 / b2 | + logging | with `jit_objective_vmaps` |
+|---|---|---|---|---|
+| v1 | 38.3 / 62.8 | **+12.6 / +13.3** | +0.8 / +0.1 | 38.3 / 63.3 (= raw) |
+| r3-root96 | 36.6 / 69.9 | +4.0 / +4.9 | ≤ 0.3 | 36.7 / 71.7 |
+| r3-scan | 183 / 325 | +1.2 / +1.8 | ~0 | = raw |
+
+The overhead grows with jaxpr size: v1's unrolled levels and refinement make the largest
+jaxpr. It is host-side Python, so it should be about as large on a GPU host, and there it sits on
+top of a ~40 ms call. `differometor_fast.jit_objective_vmaps(obj)`, or
+`make_fast_objective(..., jit_vmaps=True)`, compiles the same functions as `jit(vmap(f))`. The
+Objective's class, logging and histories are unchanged; `test_jit_vmaps_objective_logs_the_same`
+checks the counters and histories. It works on any dfbench Objective; the original differometor Objective was not measured. The
+single-point `Objective.value_and_grad` is already a plain jit and has no overhead.
+
+**The jitted core has little fixed cost on CPU.** The fixed parts are v1 ≈ 10 ms, r3-root96 ≈ 0,
+r3-refine1 ≈ 11 ms and differometor ≈ 17 ms. The CPU launch probe measures 0.14 µs per kernel, so
+4,000 kernels cost about 0.5 ms; CPU is compute-bound. Stage split at batch 1 for v1: setup
+4 ms, factor +12 ms, forward +11 ms, backward +16 ms. On GPU the same probe gives
+launch latency (typically several µs per kernel). At ~4,000 kernels that alone would be about
+15–25 ms, which would explain the rest of the observed fixed cost. Only the GPU run can confirm it.
+
+**Implications for batch ≤ 2:**
+
+1. Use `jit_objective_vmaps`. It costs nothing in exactness and removes the eager-vmap
+   overhead entirely (13 ms per call for v1 on CPU).
+2. Cut kernels. The census ranks the exact engines as r3-inv-root96 (2,371), r3-scan
+   (2,331), root128 (2,724), root96 (2,770) and v1 (4,009). With command buffers the
+   while-loop variants (scan) may collapse further. The inverse variants have the fewest
+   non-loop kernels and fit easily in memory at batch ≤ 2; on CPU they are slow
+   (dense 400² mat-vecs), but on a launch-bound GPU they may win.
+3. Fewer refinement passes. r3-refine1 saves about 500 kernels but uses 65 % of the error budget
+   at the weak designs. Prefer cheaper passes (inverse or wider root) to fewer passes.
+
+GPU command for this regime (~30–45 min):
+
+```bash
+python scripts/bench_round3.py --stages latency wrapper --xla-sets default cmdbuf \
+    --variants differometor v1 r3-root96 r3-root128 r3-refine1 r3-scan r3-inv-root96 r3-inv-scan \
+    --latency-batches 1 2 4 8 --out results_round3_latency_gpu.json
+```
+
+Raw CPU rows: `round3_latency_cpu.json`.
+
 ## Running it on the H100
 
 `scripts/bench_round3.py` runs the parity gate, the speed sweep (designs/s at batches 8, 32,

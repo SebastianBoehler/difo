@@ -16,7 +16,8 @@ jax.config.update("jax_enable_x64", True)
 
 from ._engine import CARRIER_REFINE, CORE_REFINE, KINDS  # noqa: E402
 from .simulate import fast_simulate  # noqa: E402
-from .uifo import can_share_core, make_eval_core, make_fast_objective, make_fast_problem, patch_uifo_problem  # noqa: E402
+from .uifo import (  # noqa: E402
+    can_share_core, jit_objective_vmaps, make_eval_core, make_fast_objective, make_fast_problem, patch_uifo_problem)
 
 __version__ = "0.1.0"
 
@@ -26,6 +27,7 @@ __all__ = [
     "KINDS",
     "can_share_core",
     "fast_simulate",
+    "jit_objective_vmaps",
     "make_eval_core",
     "make_fast_objective",
     "make_fast_problem",

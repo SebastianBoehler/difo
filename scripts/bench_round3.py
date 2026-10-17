@@ -222,11 +222,184 @@ def overhead_single(seed, variant, batch, reps):
     print("ROW " + json.dumps(row), flush=True)
 
 
-def run_sub(args, *extra):
+# ------------------------------------------------------------------ latency (batch 1/2: fixed per-call cost)
+XLA_SETS = {  # named XLA_FLAGS for the latency stage (GPU flags; harmless on CPU)
+    "default": None,
+    "cmdbuf": "--xla_gpu_enable_command_buffer=FUSION,CUBLAS,CUBLASLT,CUSTOM_CALL,CUDNN,CONDITIONAL,WHILE "
+              "--xla_gpu_graph_min_graph_size=1",
+    "nocmdbuf": "--xla_gpu_enable_command_buffer=",
+}
+
+
+def _timeit(fn, args, reps):
+    import jax
+    jax.block_until_ready(fn(*args))
+    jax.block_until_ready(fn(*args))
+    ts = []
+    for _ in range(reps):
+        t = time.perf_counter()
+        jax.block_until_ready(fn(*args))
+        ts.append(time.perf_counter() - t)
+    ts.sort()
+    return dict(median_ms=1e3 * statistics.median(ts), min_ms=1e3 * ts[0], p90_ms=1e3 * ts[int(0.9 * (len(ts) - 1))])
+
+
+def _reduce(tree):
+    import jax
+    import jax.numpy as jnp
+    leaves = [l for l in jax.tree_util.tree_leaves(tree) if jnp.issubdtype(l.dtype, jnp.inexact)]
+    return sum(jnp.sum(jnp.abs(l)) for l in leaves)
+
+
+def stage_fns(prob, variant):
+    """Per-design z -> scalar functions for the cumulative pipeline stages of one engine:
+    setup (carrier + signal + Schur values, 3 setups), +factor, forward (full loss), value_and_grad."""
+    import jax
+    import jax.numpy as jnp
+    from differometor.utils import sigmoid_bounding
+
+    from differometor_fast import _engine as E1
+    from differometor_fast import _engine3 as E3
+    b = jnp.asarray(prob.bounds)
+    arrays = [dict(prob._q_arrays), dict(prob._ampl_arrays), dict(prob._freq_arrays)]
+    fns = {}
+    if variant != "differometor":
+        if variant.startswith("v1"):
+            kind = "dense" if variant == "v1-dense" else "root"
+            cr = 0 if variant == "v1-norefine" else E1.CORE_REFINE
+            setup = lambda a, x: E1.setup_state(a, x, kind, E1.CARRIER_REFINE, cr)  # noqa: E731
+            factor = E1.factor
+        else:
+            cfg = E3.get_config(variant)
+            setup = lambda a, x: E3.setup_state(a, x, cfg)  # noqa: E731
+            factor = E3.factor
+
+        def f_setup(z):
+            x = sigmoid_bounding(z, b)
+            sts = [setup(a, x) for a in arrays]
+            return sum(_reduce((st["s"], st["b"], st["carrier"])) for st in sts)
+
+        def f_factor(z):
+            x = sigmoid_bounding(z, b)
+            sts = [setup(a, x) for a in arrays]
+            return sum(_reduce((st["s"], st["b"], st["carrier"])) for st in sts) + sum(_reduce(factor(st)) for st in sts[:2])
+
+        fns["setup"], fns["factor"] = f_setup, f_factor
+    fns["forward"] = lambda z: prob.objective_function_aux(sigmoid_bounding(z, b))[0]
+    fns["value_and_grad"] = jax.value_and_grad(lambda z: prob.objective_function_aux(sigmoid_bounding(z, b)), has_aux=True)
+    return {k: jax.jit(jax.vmap(f)) for k, f in fns.items()}
+
+
+def launch_probe(reps, batch=2, sizes=(64, 256, 1024)):
+    """Per-kernel launch latency: chains of n dependent sorts (2 unfusable kernels each)."""
+    import jax
+    import jax.numpy as jnp
+    import numpy as np
+
+    def chain(n):
+        def f(x):
+            for _ in range(n):
+                x = jnp.sort(x * 1.0000001 + 1e-3, axis=-1)
+            return x
+        return jax.jit(f)
+
+    x = jnp.ones((batch, 8))
+    pts = []
+    for n in sizes:
+        c = chain(n).lower(x).compile()
+        k = hlo_census(c).get("entry_kernels", 2 * n)
+        pts.append((k, _timeit(c, (x,), reps)["median_ms"]))
+    slope, icpt = np.polyfit([p[0] for p in pts], [p[1] for p in pts], 1)
+    return dict(points=pts, us_per_kernel=1e3 * slope, empty_call_ms=icpt)
+
+
+def latency_single(seed, variant, batches, reps, xla_set):
+    import jax
+    import jax.numpy as jnp
+    import numpy as np
+    from dfbench.problems.uifo.uifo_problem import UIFOProblem
+
+    prob = install(UIFOProblem(size=3, topology_seed=seed), variant)
+    row = dict(stage="latency", seed=seed, variant=variant, xla_set=xla_set, backend=jax.default_backend(),
+               device=str(jax.devices()[0]), batches={}, stages={})
+    try:
+        f = vg_fn(prob)
+        for bsz in batches:
+            z = jnp.asarray(np.random.default_rng(0).normal(0, 2, (bsz, prob.n_params)))
+            t = time.perf_counter()
+            c = f.lower(z).compile()
+            r = dict(compile_s=time.perf_counter() - t, census=hlo_census(c), **_timeit(c, (z,), reps))
+            row["batches"][str(bsz)] = r
+        b_, m_ = [int(k) for k in row["batches"]], [v["median_ms"] for v in row["batches"].values()]
+        if len(b_) > 1:  # fixed cost from the two smallest batches (CPU time is superlinear in batch)
+            (b0, m0), (b1, m1) = sorted(zip(b_, m_))[:2]
+            slope = (m1 - m0) / (b1 - b0)
+            row["fit"] = dict(fixed_ms=float(m0 - slope * b0), ms_per_design=float(slope), from_batches=[b0, b1])
+        for name, fn in stage_fns(prob, variant).items():
+            for bsz in [b for b in batches if b <= 2]:
+                z = jnp.asarray(np.random.default_rng(0).normal(0, 2, (bsz, prob.n_params)))
+                c = fn.lower(z).compile()
+                row["stages"][f"{name}@{bsz}"] = dict(entry_kernels=hlo_census(c).get("entry_kernels"),
+                                                      **_timeit(c, (z,), reps))
+        row["launch"] = launch_probe(reps)
+        lk = row["launch"]["us_per_kernel"] * 1e-3
+        for bsz, r in row["batches"].items():  # launch-bound estimate: kernels x per-kernel latency
+            r["launch_est_ms"] = r["census"].get("entry_kernels", 0) * lk
+    except Exception as exc:  # noqa: BLE001
+        row["error"] = f"{type(exc).__name__}: {str(exc)[:300]}"
+    print("ROW " + json.dumps(row), flush=True)
+
+
+def wrapper_single(seed, variant, batches, reps, save):
+    """Where the per-call time goes around the jitted core: raw jit(vmap(value_and_grad)) vs
+    dfbench's own vmap(jit(...)) function (no logging) vs the full Objective method (logging)."""
+    import jax
+    import jax.numpy as jnp
+    import numpy as np
+    from dfbench import Objective
+    from dfbench.problems.uifo.uifo_problem import UIFOProblem
+    from differometor.utils import sigmoid_bounding
+
+    prob = install(UIFOProblem(size=3, topology_seed=seed), variant)
+    kw = dict(max_time=None, verbose=0)
+    if save:
+        kw["save"] = save
+    obj = Objective(prob, **kw)
+    for bsz in batches:
+        obj.warmup_vmap_value_and_grad_aux(batch_size=bsz)
+        obj.warmup_vmap_value_and_grad(batch_size=bsz)
+    obj.warmup_value_and_grad()
+    obj.start_logging()
+    raw = vg_fn(prob)
+    bnd = jnp.asarray(prob.bounds)
+    raw1 = jax.jit(jax.value_and_grad(lambda z: prob.objective_function_aux(sigmoid_bounding(z, bnd)), has_aux=True))
+    row = dict(stage="wrapper", seed=seed, variant=variant, save=save, backend=jax.default_backend(), batches={})
+    for bsz in batches:
+        z = jnp.asarray(np.random.default_rng(1).normal(0, 2, (bsz, prob.n_params)))
+        r = dict(raw_jit=_timeit(raw, (z,), reps),
+                 dfbench_fn_no_logging=_timeit(obj._vmap_value_and_grad_aux_func, (z,), reps),
+                 objective_vmap_value_and_grad_aux=_timeit(obj.vmap_value_and_grad_aux, (z,), reps),
+                 objective_vmap_value_and_grad=_timeit(obj.vmap_value_and_grad, (z,), reps))
+        r["eager_vmap_ms"] = r["dfbench_fn_no_logging"]["median_ms"] - r["raw_jit"]["median_ms"]
+        r["logging_ms"] = r["objective_vmap_value_and_grad_aux"]["median_ms"] - r["dfbench_fn_no_logging"]["median_ms"]
+        row["batches"][str(bsz)] = r
+    # same Objective with dfbench's batched methods compiled as jit(vmap(f))
+    from differometor_fast import jit_objective_vmaps
+    jit_objective_vmaps(obj)
+    for bsz in batches:
+        z = jnp.asarray(np.random.default_rng(1).normal(0, 2, (bsz, prob.n_params)))
+        r = row["batches"][str(bsz)]
+        r["objective_jit_vmaps"] = _timeit(obj.vmap_value_and_grad_aux, (z,), reps)
+        r["jit_vmaps_saves_ms"] = r["objective_vmap_value_and_grad_aux"]["median_ms"] - r["objective_jit_vmaps"]["median_ms"]
+    z1 = jnp.asarray(np.random.default_rng(2).normal(0, 2, prob.n_params))
+    row["single"] = dict(raw_jit=_timeit(raw1, (z1,), reps), objective_value_and_grad=_timeit(obj.value_and_grad, (z1,), reps))
+    print("ROW " + json.dumps(row), flush=True)
+
+
+def run_sub(args, *extra, env=None):
     trace = ["--trace", args.trace] if args.trace else []
     p = subprocess.run([sys.executable, os.path.abspath(__file__), *extra, "--seed", str(args.seed), "--reps", str(args.reps),
-                        *trace],
-                       capture_output=True, text=True)
+                        *trace], capture_output=True, text=True, env=env)
     ln = [x for x in p.stdout.splitlines() if x.startswith("ROW ")]
     return json.loads(ln[-1][4:]) if ln else dict(error=(p.stderr or p.stdout)[-800:])
 
@@ -238,18 +411,29 @@ def main():
     ap.add_argument("--seed", type=int, default=1491006541)
     ap.add_argument("--reps", type=int, default=10)
     ap.add_argument("--parity-seeds", type=int, nargs="*", default=PARITY_SEEDS)
-    ap.add_argument("--stages", nargs="+", default=["parity", "speed", "overhead"])
+    ap.add_argument("--stages", nargs="+", default=["parity", "speed", "overhead"],
+                    help="parity speed overhead latency wrapper")
     ap.add_argument("--designs", default="", help="optional JSONL of design points (topology_seed, task, best_bounded); "
                     "their topologies are added to the parity stage (keep this file private)")
     ap.add_argument("--design-per-topo", type=int, default=0, help="at most k designs per topology (<=0: all)")
     ap.add_argument("--gate", action="store_true", help="benchmark only variants that pass parity")
     ap.add_argument("--out", default="results_round3.json")
+    ap.add_argument("--latency-batches", type=int, nargs="+", default=[1, 2, 4, 8])
+    ap.add_argument("--latency-reps", type=int, default=30)
+    ap.add_argument("--xla-sets", nargs="+", default=["default"], help=f"latency stage XLA_FLAGS sets: {sorted(XLA_SETS)}")
+    ap.add_argument("--objective-save", nargs="*", default=None, help="Objective save tokens for the wrapper stage")
     ap.add_argument("--trace", default="", help="directory for one jax.profiler trace per speed row")
     ap.add_argument("--single", nargs=3, help=argparse.SUPPRESS)
+    ap.add_argument("--xla-set", default="default", help=argparse.SUPPRESS)
     a = ap.parse_args()
     if a.single:
         if a.single[0] == "speed":
             return speed_single(a.seed, a.single[1], int(a.single[2]), a.reps, a.trace)
+        if a.single[0] == "latency":
+            return latency_single(a.seed, a.single[1], a.latency_batches, a.latency_reps, a.xla_set)
+        if a.single[0] == "wrapper":
+            return wrapper_single(a.seed, a.single[1], [b for b in a.latency_batches if b <= 2] or [1, 2],
+                                  a.latency_reps, a.objective_save)
         return overhead_single(a.seed, a.single[1], int(a.single[2]), a.reps)
     import jax
     variants = a.variants or variants_all()
@@ -259,6 +443,8 @@ def main():
     res.setdefault("parity", {})
     res.setdefault("speed", [])
     res.setdefault("overhead", [])
+    res.setdefault("latency", [])
+    res.setdefault("wrapper", [])
 
     def save():
         with open(a.out, "w") as fh:
@@ -306,6 +492,34 @@ def main():
                 res["overhead"].append(run_sub(a, "--single", "overhead", v, str(batch)))
                 save()
                 print(json.dumps(res["overhead"][-1]), flush=True)
+    lat_args = ["--latency-batches", *map(str, a.latency_batches), "--latency-reps", str(a.latency_reps)]
+    if "latency" in a.stages:
+        done = {(r.get("variant"), r.get("xla_set")) for r in res["latency"] if "error" not in r}
+        for xs in a.xla_sets:
+            env = dict(os.environ)
+            if XLA_SETS[xs]:
+                env["XLA_FLAGS"] = (env.get("XLA_FLAGS", "") + " " + XLA_SETS[xs]).strip()
+            for v in bench_variants:
+                if (v, xs) in done:
+                    continue
+                row = run_sub(a, "--single", "latency", v, "0", *lat_args, "--xla-set", xs, env=env)
+                row.setdefault("variant", v)
+                row.setdefault("xla_set", xs)
+                res["latency"] = [r for r in res["latency"] if (r.get("variant"), r.get("xla_set")) != (v, xs)] + [row]
+                save()
+                print(json.dumps(dict(variant=v, xla_set=xs, fit=row.get("fit"), error=row.get("error"),
+                                      ms={b: r["median_ms"] for b, r in row.get("batches", {}).items()})), flush=True)
+    if "wrapper" in a.stages:
+        sv = ["--objective-save", *a.objective_save] if a.objective_save else []
+        for v in dict.fromkeys(["v1", *[v for v in bench_variants if v != "differometor"]][:3] if not a.variants else
+                               [v for v in bench_variants if v != "differometor"]):
+            row = run_sub(a, "--single", "wrapper", v, "0", *lat_args, *sv)
+            res["wrapper"].append(row)
+            save()
+            print(json.dumps(dict(variant=v, error=row.get("error"),
+                                  **{b: dict(raw=r["raw_jit"]["median_ms"], eager_vmap=r["eager_vmap_ms"], logging=r["logging_ms"],
+                                             jit_vmaps=r["objective_jit_vmaps"]["median_ms"])
+                                     for b, r in row.get("batches", {}).items()})), flush=True)
     save()
 
 
