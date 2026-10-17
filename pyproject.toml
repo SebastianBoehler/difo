@@ -1,0 +1,47 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "differometor-fast"
+version = "0.1.0"
+description = "An exact, faster solver backend for the differometor interferometer simulator (sparse Schur elimination, static-pattern sparse LU, iterative refinement)."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Sebastian Boehler", email = "s.boehler@student.uni-tuebingen.de" }]
+requires-python = ">=3.11,<3.14"
+keywords = ["jax", "interferometer", "gravitational-wave", "differentiable-simulation", "sparse-lu"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Physics",
+]
+# The backend reproduces differometor's model exactly and reads its build arrays and
+# component functions, so it is pinned to the version it was verified against.
+dependencies = [
+  "differometor==0.0.5",
+  "jax==0.9.0.1",
+  "jaxlib==0.9.0.1",
+  "numpy>=2.0",
+]
+
+[project.optional-dependencies]
+dfbench = ["dfbench==0.3.3"]
+test = ["dfbench==0.3.3", "pytest>=8"]
+
+[project.urls]
+Differometor = "https://github.com/artificial-scientist-lab/Differometor"
+"Differometor-Benchmark" = "https://github.com/artificial-scientist-lab/Differometor-Benchmark"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/differometor_fast"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "scripts", "docs", "README.md", "LICENSE", "NOTICE", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = ["slow: builds several UIFO topologies and compiles the reference simulator"]

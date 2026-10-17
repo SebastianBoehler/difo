@@ -1,0 +1,257 @@
+# differometor-fast
+
+An exact, faster solver backend for [Differometor](https://github.com/artificial-scientist-lab/Differometor),
+the differentiable frequency-domain interferometer simulator of the Artificial Scientist Lab,
+and for the UIFO problem of [dfbench](https://github.com/artificial-scientist-lab/Differometor-Benchmark).
+
+The physics is differometor's: the package imports its build arrays, component and linking
+functions and constants, and solves the same carrier, signal and quantum-noise systems. Only
+the schedule of the linear algebra changes. On an H100 the default engine evaluates
+`value_and_grad` of the dfbench UIFO objective at **13–21× the throughput** of differometor
+0.0.5, with **~37× less temporary memory**. It also matches a refined reference *more closely*
+than differometor does (see [Accuracy](#accuracy-a-finding-about-differometor-itself)).
+
+> **Scope.** Verified on dfbench `UIFOProblem(size=3)` with the default 50 frequencies (one
+> carrier sweep row, 50 signal sweep rows) and `sensitivity_qamplfreq_noise`, with
+> differometor 0.0.5, dfbench 0.3.3, jax/jaxlib 0.9.0.1 and float64 (x64). Any other
+> configuration raises `NotImplementedError` unless you pass `allow_unverified=True`. If you
+> do, run the parity scripts on your setup first.
+
+## Install
+
+```bash
+pip install -e .              # differometor==0.0.5, jax==0.9.0.1, jaxlib==0.9.0.1
+pip install -e ".[dfbench]"   # + dfbench==0.3.3 for the Objective integration
+pip install -e ".[test]"      # + pytest
+```
+
+For a GPU, install the CUDA build of jaxlib 0.9.0.1 that matches your system (e.g.
+`pip install "jax[cuda12]==0.9.0.1"`). The package enables `jax_enable_x64` on import;
+differometor does as well.
+
+## Usage
+
+```python
+import differometor_fast as dff
+
+# 1. Drop-in for differometor.simulate.simulate. The build arrays must be concrete:
+#    close over them and pass only optimized_parameters through jit/grad.
+from differometor.simulate import run_build_step
+arrays, *metadata = run_build_step(setup, [("f", "frequency")], frequencies, optimization_pairs)
+arrays = {k: v for k, v in arrays.items() if k != "optimized_parameters"}
+f = jax.jit(lambda x: dff.fast_simulate(**arrays, optimized_parameters=x))
+carrier, signal, noise = f(x)          # same shapes and meaning as differometor
+
+# 2. A genuine dfbench Objective with the fast core
+obj = dff.make_fast_objective(topology_seed=1491006541, max_time=3600, verbose=0)
+loss, grad = obj.value_and_grad(z)
+
+# 3. Patch an existing UIFOProblem in place (before building the Objective)
+from dfbench.problems.uifo.uifo_problem import UIFOProblem
+problem = dff.patch_uifo_problem(UIFOProblem(size=3, topology_seed=42))          # kind="root"
+problem = dff.patch_uifo_problem(UIFOProblem(size=3, topology_seed=42), "auto")  # health screen
+```
+
+`patch_uifo_problem` sets the instance attribute `problem._eval_core` (same signature and
+return tuple as `UIFOProblem._eval_core`) and calls dfbench's own
+`problem._build_objective_function()`. Everything above the core is unmodified dfbench code:
+space mapping, logging, budget clock, warmups, `vmap_*`, aux histories, `set_penalty_fn`.
+
+Engines:
+
+| `kind` | what | when |
+|---|---|---|
+| `"root"` (default) | static-pattern sparse LU of the Schur system with a dense, partially pivoted root block | always, unless the health screen flags the topology |
+| `"dense"` | dense partially pivoted LU of the Schur system | the fallback; slower (CPU batch 8: 4.0 s vs 0.33 s) |
+| `"auto"` | runs `differometor_fast.health.screen` (≈3 min on CPU) and picks `"dense"` if it fails | when you want the build-time check |
+
+Both engines run 3 refinement steps on the carrier solve (`carrier_refine=3`) and 2 on
+every Schur-core solve (`core_refine=2`). That includes the transposed solves of implicit
+differentiation.
+
+## Method
+
+Same model, different schedule. Per setup and evaluation:
+
+1. **Grouped component evaluation.** differometor evaluates
+   `vmap(lambda i, x: lax.switch(i, FUNCTIONS, x))` with a *batched* function index. That
+   lowers to all 19 component branches for every matrix entry and every frequency, plus a
+   select. Here the function indices are build-time constants, so each component function
+   runs only on its own entries. Entries that do not read a swept parameter are evaluated
+   once, not 50 times. For topology 1491006541 this is 24,823 evaluations instead of
+   632,700.
+2. **Sparse [A | b].** The signal matrix is held as static entries plus ~1.8k dynamic
+   entries per frequency. Carrier scaling and sideband conjugation are applied per entry,
+   so no dense `(50, 765, 766)` matrix is rebuilt.
+3. **Exact unit-pivot elimination.** Every interferometer row has a static unit diagonal.
+   A maximal set E of mutually uncoupled rows (all source rows and many propagation rows)
+   has `A_EE = I`. It is eliminated without any division:
+   `S = A_KK − A_KE A_EK`, `x_E = b_E − A_EK x_K`. The adjoint is handled the same way. The
+   system shrinks from 765 to 396 unknowns (space modulation) and from 696 to 387
+   (amplitude/frequency).
+4. **Static-pattern sparse LU with a dense root.** A minimum-degree order and the exact
+   symbolic fill are computed once per topology. The numeric phase is level-scheduled:
+   one gather-only pass per level, with no custom calls and no data-dependent control flow.
+   The trailing block that fill makes completely dense gets a partially pivoted dense LU.
+   On GPU each level is one elementwise pass over all slots; on CPU it is a compact gather.
+5. **One factorisation, three solves.** The same factors serve the adjoint
+   detector-weight solve (`S^H`), the signal solve and the noise-covariance solve. The
+   covariance solve is stacked with the signal right-hand side. The amplitude- and
+   frequency-modulation setups share one factorisation when a build-time guard finds
+   identical structure and bitwise-identical S. Otherwise each is factorised separately.
+6. **Sparse implicit differentiation.** Each core solve is a `lax.custom_linear_solve`
+   with the sparse matvec of S, so reverse mode produces cotangents only at the dynamic
+   entries. It never forms dense N×N outer products per frequency.
+7. **Float64 views for all complex indexing.** XLA:GPU serialises scatters of elements
+   wider than 64 bits. Every complex gather and scatter (including autodiff transposes) is
+   done on a `(re, im)` float64 view.
+8. **Iterative refinement.** The carrier solve gets 3 float64 refinement steps against
+   its LU, and every Schur-core solve gets 2 (with the sparse matvec). Both are wrapped so
+   that the gradient also goes through refined solves.
+
+The only fallback is the dense LU. `health.screen` measures the static-pivot backward error
+(gate 1e-12) and the pivot growth (gate 1e8) at random, saturated and caller-supplied
+points. A failing topology gets `kind="dense"`. Of 35 screened topologies, one was
+flagged (2140138500, growth 6.9e9). Because refinement is applied at every evaluated point,
+even that topology stays at reference accuracy without the fallback.
+
+## Exactness
+
+The yardstick is the **refined reference**: differometor's own pipeline with 3 float64
+iterative-refinement steps on every dense solve. Metrics are relative: |Δloss|/|loss| and
+‖Δgrad‖/‖grad‖ (gradient in bounded x). Points: `random` = z ~ N(0, 2²) in dfbench's
+sigmoid space; `saturated` = half of the coordinates at |z| ∈ [15, 27] (near bounds and
+near resonances). All numbers come from CPU runs (Apple M4 Max).
+
+Default engine vs refined reference (35 topologies, 76 points):
+
+| points | loss max | grad max | feasibility |
+|---|---:|---:|---|
+| random | ≤ 2.3e-16 | ≤ 2.2e-14 | identical |
+| saturated | ≤ 5e-15 | ≤ 4.5e-11 | identical |
+
+Earlier validation of the same schedule without core refinement covered 75 topologies and
+196 points. Every random and saturated point matched to ≤ 2.3e-13 (loss) and ≤ 1.1e-11
+(grad). At the deepest real optimised designs the agreement is limited by the conditioning
+of the problem rather than by the solver: a 1-ulp change of the *inputs* moves the loss by
+up to 2.3e-6 relative. There the default engine stays within 10× that conditioning floor,
+and with core refinement it agrees with a double-double truth to the same level as the
+refined reference (~1e-11 loss, ~1e-8 grad). Feasibility never flipped in any
+comparison (fast vs refined, fast vs differometor, and every truth check).
+
+On GPU, a parity run of the full protocol (`scripts/gpu_parity.py` on an H100: 55
+topologies plus real designs, per-point and batched default engine, dense fallback) was
+still in progress when this was written. It had completed 194 checks with 0 failures.
+
+**Objective swap.** A dfbench `Objective` from `make_fast_objective` and an original one
+were driven through the same mixed call sequence. That sequence covered `set_space_mode`,
+warmups, `vmap_value_and_grad_aux`, `vmap_value_aux`, `value`, `value_and_grad`, `grad`,
+`vmap_value`, `value_and_grad_aux` and `__call__`. The two gave identical eval counts, log
+counts, eval types, improvement counts, best indices, feasibility, params, penalties,
+violations and powers. Losses agreed to 1.5e-10 and gradients to 7.8e-9; both gaps are
+differometor's own error. An unmodified optimizer package also ran on the fast Objective for
+300 s. Its logged batches, replayed through differometor, showed 0 feasibility mismatches.
+
+## Accuracy: a finding about differometor itself
+
+**Plain differometor is not the yardstick at hard points.** At saturated or near-resonant
+points it loses up to **1.5e-3 relative loss and 6.9e-2 (7 %) relative gradient** against
+the refined reference (topology 1428616627, point `edge0`). It loses up to 7.5e-6 loss and
+2.1e-4 gradient at real deep designs. The cause is the carrier solve. At those points the
+loss depends on dark-port carrier amplitudes about **1e-18 of the largest one**. After a
+plain LU solve their componentwise error is O(1) (146 % at that point), even though cond(A)
+is only about 90 and the normwise error is 1e-16.
+
+A **double-double truth check** settles which side is right. `scripts/truth.py` redoes
+every dense solve by iterative refinement with Ogita–Rump–Oishi Dot2 residuals and
+differentiates through an adjoint solve done the same way. It reproduces
+`jnp.linalg.solve` gradients to 1.6e-15 and an exact rational Hilbert solve (cond 1.6e13) to
+1.8e-21. At 1428616627 `edge0` the truth agrees with the refined reference to 0.0. Three
+refinement steps on the carrier, differentiated through `custom_linear_solve`, are enough
+to fix the error. That is the `carrier_refine=3` default; it costs about 5 % on CPU.
+
+Errors vs truth (loss / grad) at selected points:
+
+| point | differometor | refined reference | differometor-fast |
+|---|---|---|---|
+| 1428616627 edge0 (saturated)¹ | 1.5e-3 / 6.9e-2 | 0 / 5.1e-18 | 0 / 1.9e-16 |
+| deep design A | 7.3e-8 / 1.5e-4 | 1.7e-11 / 8.2e-8 | 9.8e-12 / 8.3e-8 |
+| deep design B | 7.2e-7 / 2.3e-5 | 1.9e-11 / 2.3e-9 | 2.1e-11 / 1.6e-9 |
+| deep design C | 5.7e-8 / 8.8e-6 | 7.3e-12 / 2.1e-7 | 7.2e-12 / 2.1e-7 |
+
+¹ Reproduced with this package: `python scripts/truth.py 1428616627 edge0` (CPU, about 3 min).
+
+## Benchmarks
+
+dfbench UIFO objective, topology 1491006541 (187 parameters), `jit(vmap(value_and_grad))`
+in dfbench's z space, measured with `scripts/bench.py`.
+
+**NVIDIA H100**, designs per second:
+
+| batch | differometor 0.0.5 | differometor-fast (default engine) | speed-up |
+|---:|---:|---:|---:|
+| 8 | 15.8 | 204 | ≈13× |
+| 32 | out of memory (80 GB) | 334 | ≈21× vs differometor's best (15.8) |
+
+XLA temporary memory at batch 1: **3.36 GB → 0.09 GB**.
+
+**CPU (Apple M4 Max, 14 cores)**, seconds per call. The middle column is the root engine
+*without* refinement; the default engine adds about 27 % on CPU (batch 8 value_and_grad:
+0.326 s → 0.413 s).
+
+| batch | mode | differometor | fast (no refinement) | speed-up |
+|---:|---|---:|---:|---:|
+| 1 | value | 0.903 | 0.017 | 54× |
+| 1 | value_and_grad | 1.336 | 0.026 | 52× |
+| 4 | value | 5.45 | 0.056 | 98× |
+| 4 | value_and_grad | 12.6 | 0.095 | 133× |
+
+With the default engine (`scripts/bench.py`, this package, batch 1, value_and_grad in z
+space), differometor takes 1.38 s and 4.5 GB of temporary memory, and the default engine
+takes 0.037 s and 0.17 GB, about 37× faster. On CPU the temporary memory at batch 4 drops
+from 17.4 GB to 0.62 GB. Compilation takes about 20 s per topology on CPU (differometor: 6 s).
+
+## Tests
+
+```bash
+pytest                    # CPU, ~10 min: parity, fast_simulate, objective swap, health screen
+pytest -m "not slow"      # unit tests only, < 1 min
+```
+
+* `test_parity.py`: default engine vs refined reference on 4 topologies (incl. a
+  non-homodyne one and the 1428616627 saturated point), loss ≤ 1e-12, grad ≤ 1e-9,
+  identical feasibility; the dense fallback and the batched (vmap) path; differometor's own
+  error at the saturated point.
+* `test_simulate.py`: `fast_simulate` vs refined `differometor.simulate.simulate` on the
+  space-, amplitude- and frequency-modulation setups (carrier, signal, noise ≤ 1e-11).
+* `test_objective_swap.py`: the Objective-swap check above.
+* `test_units.py`: the LU-solve wrapper (bitwise equal to JAX's), the sparse LU (both level
+  forms, all transposes), indexing helpers, scope errors, the health screen and `kind="auto"`.
+
+Scripts (`scripts/`):
+
+* `parity.py`, `gpu_parity.py`: the full parity protocol (55 topologies by default;
+  GPU job with PASS/FAIL gate, shardable, resumable). Design points can be added from a
+  JSONL file; none are shipped.
+* `bench.py`: the throughput and memory benchmark (each config in its own process).
+* `truth.py`: the double-double truth check.
+
+## Limitations
+
+* Verified scope only: see the box at the top.
+* Not bitwise identical to differometor. It is closer to the refined reference than
+  differometor is. On GPU, scatter-add ordering can add run-to-run noise at ~1e-16.
+* `fast_simulate` needs concrete (non-traced) build arrays. `optimized_parameters` may be
+  traced, batched and differentiated.
+* The ampl/freq sharing guard compares structure and values at 3 random points; it is not
+  a symbolic proof. If it fails, both setups are factorised separately, which is still exact.
+* The health screen samples a topology; it cannot follow an optimizer everywhere. Core
+  refinement covers that case at every evaluated point.
+
+## Credits and license
+
+differometor-fast is MIT-licensed (see `LICENSE`). It builds on **Differometor**
+(© 2025 Artificial Scientist Lab, MIT) and integrates with **dfbench** (© 2025 Artificial
+Scientist Lab, MIT). Parts of the engine follow differometor's `simulate.py` closely; see
+`NOTICE` for the attribution and the reproduced license. If you use this backend, please
+cite Differometor as its authors ask.
