@@ -29,7 +29,7 @@ def check_scope(arrays, allow_unverified=False):
 
 
 def fast_simulate(*, kind="root", carrier_refine=E.CARRIER_REFINE, core_refine=E.CORE_REFINE,
-                  allow_unverified=False, **simulate_kwargs):
+                  allow_unverified=False, engine="v1", **simulate_kwargs):
     """Same keyword inputs and outputs as ``differometor.simulate.simulate``:
     ``(carrier.T, signal.T, noise)``.
 
@@ -44,4 +44,7 @@ def fast_simulate(*, kind="root", carrier_refine=E.CARRIER_REFINE, core_refine=E
     a = dict(simulate_kwargs)
     x = a.pop("optimized_parameters")
     check_scope(a, allow_unverified)
+    if engine not in (None, "v1"):
+        from . import _engine3 as E3
+        return E3.simulate_arrays(a, x, E3.get_config(engine))
     return E.simulate_arrays(a, x, kind, carrier_refine, core_refine)

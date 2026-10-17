@@ -92,3 +92,22 @@ def test_batched_vmap_matches_per_point(evaluated):
     for i, tag in enumerate(pts):
         (lr, _), gr = out[tag]["refin"]
         assert abs(lb[i] - lr) / abs(lr) <= TOL_LOSS and rel(gb[i], gr) <= TOL_GRAD, tag
+
+
+R3_TESTED = ["r3-root32", "r3-root96", "r3-inv"]  # experimental round-3 engines (opt-in, engine=...)
+
+
+@pytest.mark.parametrize("engine", R3_TESTED)
+def test_round3_engines_match_refined_reference(evaluated, engine):
+    seed, out = evaluated
+    if seed not in (SEEDS[0], 1428616627):
+        pytest.skip("round-3 engines: one random and the saturated-finding topology")
+    prob = problem(seed)
+    core = dff.make_eval_core(prob, engine=engine)
+    f = jax.jit(jax.vmap(jax.value_and_grad(R.objective_x(prob, core), has_aux=True)))
+    pts = points(seed, prob)
+    (lb, ab), gb = jax.device_get(f(np.stack(list(pts.values()))))
+    for i, tag in enumerate(pts):
+        (lr, ar), gr = out[tag]["refin"]
+        assert abs(lb[i] - lr) / abs(lr) <= TOL_LOSS and rel(gb[i], gr) <= TOL_GRAD, (engine, tag)
+        assert bool(ab["is_feasible"][i]) == bool(ar["is_feasible"])

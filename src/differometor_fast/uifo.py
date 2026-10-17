@@ -75,9 +75,14 @@ def can_share_core(problem, n_checks=3, seed=12345):
 
 
 def make_eval_core(problem, kind="root", share_core=None, carrier_refine=E.CARRIER_REFINE,
-                   core_refine=E.CORE_REFINE, allow_unverified=False):
+                   core_refine=E.CORE_REFINE, allow_unverified=False, engine="v1"):
     """Fast replacement of ``UIFOProblem._eval_core``: x (bounded) -> (powers, loss, penalty,
-    violations).  The penalty function and targets are read from ``problem`` at trace time."""
+    violations).  The penalty function and targets are read from ``problem`` at trace time.
+
+    engine: "v1" (default; ``kind``/``carrier_refine``/``core_refine`` apply) or a round-3
+    preset name / ``_engine3.Config`` (experimental, root LU only; its own refinement settings)."""
+    if engine not in (None, "v1"):
+        return _make_eval_core3(problem, engine, share_core, allow_unverified)
     if kind not in E.KINDS:
         raise ValueError(f"kind must be one of {E.KINDS}, got {kind!r}")
     check_problem_scope(problem, allow_unverified)
@@ -109,8 +114,40 @@ def make_eval_core(problem, kind="root", share_core=None, carrier_refine=E.CARRI
     return eval_core
 
 
+def _make_eval_core3(problem, engine, share_core=None, allow_unverified=False):
+    from . import _engine3 as E3
+    cfg = E3.get_config(engine)
+    check_problem_scope(problem, allow_unverified)
+    if share_core is None:
+        share_core = can_share_core(problem)
+    qa, aa, fa = dict(problem._q_arrays), dict(problem._ampl_arrays), dict(problem._freq_arrays)
+    qm, am, fm = problem._q_metadata, problem._ampl_metadata, problem._freq_metadata
+
+    def eval_core(x):
+        sq, sa, sf = (E3.setup_state(d, x, cfg) for d in (qa, aa, fa))
+        signal_q, noise_q = E3.solve_signal_and_noise(sq, E3.factor(sq))
+        if share_core:
+            signal_a, signal_f = E3.solve_signals_shared([sa, sf], E3.factor(sa))
+        else:
+            (signal_a,), (signal_f,) = (E3.solve_signals_shared([s], E3.factor(s)) for s in (sa, sf))
+        noise_q = noise_q.squeeze()
+        unused = jnp.zeros_like(noise_q)
+        results = [(sq["carrier"].T, signal_q.T, noise_q, *qm),
+                   (sa["carrier"].T, signal_a.T, unused, *am),
+                   (sf["carrier"].T, signal_f.T, unused, *fm)]
+        sens = calculate_sensitivities(results, problem._sensitivity_function, problem._frequencies,
+                                       problem._homodyne, problem._signal_floor)
+        powers = calculate_powers(sq["carrier"].T, *qm)
+        loss, penalty, violations = problem._calculate_loss(sens, problem._target_sensitivities, powers)
+        return powers, loss, penalty, violations
+
+    eval_core.info = dict(engine=cfg.name, config=repr(cfg), kind="root", share_core=bool(share_core),
+                          carrier_refine=cfg.carrier_refine, core_refine=cfg.core_refine)
+    return eval_core
+
+
 def patch_uifo_problem(problem, kind="root", *, share_core=None, carrier_refine=E.CARRIER_REFINE,
-                       core_refine=E.CORE_REFINE, screen_kwargs=None, allow_unverified=False):
+                       core_refine=E.CORE_REFINE, screen_kwargs=None, allow_unverified=False, engine="v1"):
     """Swap the evaluation core of a ``UIFOProblem`` in place and return the problem.
 
     kind: "root" (default engine), "dense" (dense pivoted LU fallback) or "auto" (run the
@@ -129,7 +166,7 @@ def patch_uifo_problem(problem, kind="root", *, share_core=None, carrier_refine=
         kind = "root" if rep["ok"] else "dense"
         if share_core is None and not rep["share_core"]:
             share_core = False
-    core = make_eval_core(problem, kind, share_core, carrier_refine, core_refine, allow_unverified)
+    core = make_eval_core(problem, kind, share_core, carrier_refine, core_refine, allow_unverified, engine)
     info.update(core.info)
     problem._eval_core = core  # instance attribute shadows UIFOProblem._eval_core
     problem._build_objective_function()  # dfbench re-jits objective_function(_aux) around it
@@ -138,21 +175,22 @@ def patch_uifo_problem(problem, kind="root", *, share_core=None, carrier_refine=
 
 
 def make_fast_problem(topology_seed=None, kind="root", *, share_core=None, carrier_refine=E.CARRIER_REFINE,
-                      core_refine=E.CORE_REFINE, allow_unverified=False, **problem_kwargs):
+                      core_refine=E.CORE_REFINE, allow_unverified=False, engine="v1", **problem_kwargs):
     """``UIFOProblem(size=3, topology_seed=..., **problem_kwargs)`` with the fast core."""
     from dfbench.problems.uifo.uifo_problem import UIFOProblem
     problem_kwargs.setdefault("size", VERIFIED_SIZE)
     prob = UIFOProblem(topology_seed=topology_seed, **problem_kwargs)
     return patch_uifo_problem(prob, kind, share_core=share_core, carrier_refine=carrier_refine,
-                              core_refine=core_refine, allow_unverified=allow_unverified)
+                              core_refine=core_refine, allow_unverified=allow_unverified, engine=engine)
 
 
 def make_fast_objective(topology_seed, *, kind="root", problem_kwargs=None, share_core=None,
                         carrier_refine=E.CARRIER_REFINE, core_refine=E.CORE_REFINE, allow_unverified=False,
-                        **objective_kwargs):
+                        engine="v1", **objective_kwargs):
     """A genuine ``dfbench.Objective`` over ``UIFOProblem(size=3, topology_seed=...)`` whose
     evaluation core is the fast backend.  ``objective_kwargs`` go to ``Objective``."""
     from dfbench import Objective
     prob = make_fast_problem(topology_seed, kind, share_core=share_core, carrier_refine=carrier_refine,
-                             core_refine=core_refine, allow_unverified=allow_unverified, **(problem_kwargs or {}))
+                             core_refine=core_refine, allow_unverified=allow_unverified, engine=engine,
+                             **(problem_kwargs or {}))
     return Objective(prob, **objective_kwargs)
