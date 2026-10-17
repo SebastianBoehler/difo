@@ -69,6 +69,13 @@ Both engines run 3 refinement steps on the carrier solve (`carrier_refine=3`) an
 every Schur-core solve (`core_refine=2`). That includes the transposed solves of implicit
 differentiation.
 
+### Experimental round-3 engines
+
+`engine="r3-..."` selects opt-in speed variants (wider dense root, scanned levels,
+explicit inverse, and others). They pass the same parity tests on CPU but have not been
+measured on a GPU yet, so v1 stays the default. See [docs/round3.md](docs/round3.md) for the
+variants, the CPU evidence and the H100 benchmark command (`scripts/bench_round3.py`).
+
 ## Method
 
 Same model, different schedule. Per setup and evaluation:
