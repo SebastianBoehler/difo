@@ -60,6 +60,7 @@ PRESETS = {
     "r3-lu32": Config("r3-lu32", lowp="factor", core_refine=3),
     "r3-inv": Config("r3-inv", solve="inverse"),
     "r3-inv-root32": Config("r3-inv-root32", solve="inverse", root_min=32),
+    "r3-inv-root96": Config("r3-inv-root96", solve="inverse", root_min=96),
     "r3-inv32": Config("r3-inv32", solve="inverse", lowp="inverse", core_refine=3),
     "r3-inv-scan": Config("r3-inv-scan", solve="inverse", scan=True, root_min=32),
 }

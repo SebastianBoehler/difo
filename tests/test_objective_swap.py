@@ -92,3 +92,21 @@ def test_set_penalty_fn_keeps_fast_core():
     core = obj._problem._eval_core
     obj.set_penalty_fn(relu_penalty)
     assert obj._problem._eval_core is core and obj._problem._power_penalty_fn is relu_penalty
+
+
+def test_jit_vmaps_objective_logs_the_same(objectives):
+    """jit_objective_vmaps changes only how dfbench's batched methods are dispatched."""
+    _, o_fast = objectives
+    kw = dict(max_time=None, verbose=0, save_batched_params_history=True, save=SAVE)
+    o_jit = dff.make_fast_objective(SEED, jit_vmaps=True, **kw)
+    drive(o_jit, o_jit.n_params)
+    assert type(o_jit) is type(o_fast) and o_jit._fast_jit_vmaps
+    for attr in ("eval_count", "log_call_count", "eval_type_counts", "improvement_count", "best_eval_index"):
+        assert getattr(o_jit, attr) == getattr(o_fast, attr), attr
+    for attr in ("is_feasible_history", "params_history", "loss_history", "grad_history", "penalty_history"):
+        for a, b in zip(getattr(o_jit, attr), getattr(o_fast, attr)):
+            if a is not None:
+                np.testing.assert_allclose(np.asarray(a, float), np.asarray(b, float), rtol=1e-12, atol=0)
+    assert not hasattr(o_fast._vmap_value_and_grad_aux_func, "lower")  # dfbench default: vmap(jit(f))
+    o_jit._bind_evaluation_functions()  # the path set_space_mode / set_penalty_fn take
+    assert hasattr(o_jit._vmap_value_and_grad_aux_func, "lower")  # still jit(vmap(f))
