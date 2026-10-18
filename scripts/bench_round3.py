@@ -6,7 +6,7 @@ Stages (each optional, all on the current JAX backend):
               steps per dense solve) at the test protocol's points (rand0, rand1, edge0) of
               --parity-seeds.  Gate: loss <= 1e-12 and grad <= 1e-9 relative (bounded x) and
               equal feasibility at every point.  One jit(vmap(value_and_grad)) per variant
-              and topology, so the batched (optimizer) path is what is checked.
+              and topology, applied one point at a time (batch-1 slices) so the reference fits a 40 GB GPU.
 2. speed   -- each (variant, batch) in its own subprocess on --seed:
               jit(vmap(value_and_grad(objective_function_aux o sigmoid))) in z space;
               compile time, XLA temp bytes, median / min wall time, designs/s, device peak
@@ -100,6 +100,19 @@ def parity_points(seed, prob, n_rand=2, n_edge=1):
     return zs
 
 
+def _per_point(fn, xs):
+    """``fn(xs)`` one row at a time (a batch-1 slice through the same vmapped jit), stacked on the host.
+
+    The refined differometor reference needs ~4 GiB per point; batched over the 3 test points plus
+    6 designs it needed 37.7 GiB and did not fit a 40 GB A100.  At the weak designs the reference
+    itself moves by ~1e-11 between batch shapes (the conditioning-floor scale), so the reference and
+    every candidate are evaluated at the same shape: batch 1, the optimiser's own regime."""
+    import jax
+    import numpy as np
+    rows = [jax.device_get(fn(xs[i:i + 1])) for i in range(xs.shape[0])]
+    return jax.tree.map(lambda *a: np.concatenate(a), *rows)
+
+
 def parity_topology(seed, variants, designs=()):
     """{variant: {"passed", "loss_rel", "grad_rel", ...}} for one topology.  ``designs``: bounded
     design vectors (dicts with "task", "best_bounded"); they are gated like the round-2 GPU parity,
@@ -119,11 +132,11 @@ def parity_topology(seed, variants, designs=()):
     xl += [np.asarray(d["best_bounded"], float) for d in designs]
     xs = jnp.asarray(np.stack(xl))
     ref = jax.jit(jax.vmap(jax.value_and_grad(R.objective_x(base, R.refined_eval_core(base)), has_aux=True)))
-    (lr, ar), gr = jax.device_get(ref(xs))
+    (lr, ar), gr = _per_point(ref, xs)
     tol_l, tol_g = np.full(len(tags), TOL_LOSS), np.full(len(tags), TOL_GRAD)
     if designs:  # conditioning floor: a 1-ulp relative input perturbation
         sgn = np.random.default_rng(seed % 2**32).choice([-1.0, 1.0], xs.shape)
-        (lp, _), gp = jax.device_get(ref(xs * (1 + sgn * np.finfo(float).eps)))
+        (lp, _), gp = _per_point(ref, xs * (1 + sgn * np.finfo(float).eps))
         fl = np.abs(lp - lr) / np.abs(lr)
         fg = np.linalg.norm(gp - gr, axis=-1) / np.linalg.norm(gr, axis=-1)
         d0 = len(zs)
@@ -140,7 +153,7 @@ def parity_topology(seed, variants, designs=()):
         f = jax.jit(jax.vmap(jax.value_and_grad(R.objective_x(base, core), has_aux=True)))
         t = time.perf_counter()
         try:
-            (lf, af), gf = jax.device_get(f(xs))
+            (lf, af), gf = _per_point(f, xs)
         except Exception as exc:  # noqa: BLE001
             out[v] = dict(error=f"{type(exc).__name__}: {str(exc)[:300]}", passed=False)
             continue
