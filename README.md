@@ -146,9 +146,10 @@ and with core refinement it agrees with a double-double truth to the same level 
 refined reference (~1e-11 loss, ~1e-8 grad). Feasibility never flipped in any
 comparison (fast vs refined, fast vs differometor, and every truth check).
 
-On GPU, a parity run of the full protocol (`scripts/gpu_parity.py` on an H100: 55
-topologies plus real designs, per-point and batched default engine, dense fallback) was
-still in progress when this was written. It had completed 194 checks with 0 failures.
+On GPU, a parity run of the full protocol (`scripts/gpu_parity.py` on an A100, 6 shards:
+55 topologies plus 209 real deep designs, per-point and batched default engine, dense
+fallback) completed 371 checks with 0 failures. The dense fallback was within 6e-9 of the
+refined reference in loss.
 
 **Objective swap.** A dfbench `Objective` from `make_fast_objective` and an original one
 were driven through the same mixed call sequence. That sequence covered `set_space_mode`,
