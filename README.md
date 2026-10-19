@@ -11,11 +11,21 @@ the schedule of the linear algebra changes. On an H100 the default engine evalua
 0.0.5, with **~37× less temporary memory**. It also matches a refined reference *more closely*
 than differometor does (see [Accuracy](#accuracy-a-finding-about-differometor-itself)).
 
-> **Scope.** Verified on dfbench `UIFOProblem(size=3)` with the default 50 frequencies (one
-> carrier sweep row, 50 signal sweep rows) and `sensitivity_qamplfreq_noise`, with
-> differometor 0.0.5, dfbench 0.3.3, jax/jaxlib 0.9.0.1 and float64 (x64). Any other
-> configuration raises `NotImplementedError` unless you pass `allow_unverified=True`. If you
-> do, run the parity scripts on your setup first.
+> **Scope.** Verified on dfbench `UIFOProblem(size=3)` with `sensitivity_qamplfreq_noise`,
+> 50 frequencies (one carrier sweep row, 50 signal sweep rows), differometor 0.0.5,
+> dfbench 0.3.3, jax/jaxlib 0.9.0.1 and float64 (x64), on these frequency grids:
+>
+> * dfbench's default broadband grid (20–5000 Hz): every engine;
+> * 19 [GraviTune](https://github.com/artificial-scientist-lab/GraviTune-Dataset) bands
+>   whose lowest frequency is ≥ 20 Hz (broadband, supernova, post_merger,
+>   narrow_post_merger, continuous_2..10, 29_166 … 4126_5500): every engine;
+> * 7 GraviTune bands reaching down to ≤ 10 Hz (cosmology, continuous_1, 4_8, 5_10, 5_29,
+>   5_1379, 6_1000): the dense fallback (`kind="dense"`) only. The default sparse engine
+>   loses accuracy at deep designs there; see [docs/bands.md](docs/bands.md).
+>
+> The registry is `differometor_fast.VERIFIED_CONFIGS`. Any other configuration or engine
+> raises `NotImplementedError` unless you pass `allow_unverified=True`. If you do, run the
+> parity scripts on your setup first.
 
 ## Install
 
@@ -50,7 +60,19 @@ loss, grad = obj.value_and_grad(z)
 from dfbench.problems.uifo.uifo_problem import UIFOProblem
 problem = dff.patch_uifo_problem(UIFOProblem(size=3, topology_seed=42))          # kind="root"
 problem = dff.patch_uifo_problem(UIFOProblem(size=3, topology_seed=42), "auto")  # health screen
+
+# 4. Another frequency grid (dfbench fixes 20-5000 Hz; GridUIFOProblem swaps the grid)
+dff.grids.grid_ids()                                   # "dfbench:broadband", "gravitune:4_8", ...
+obj = dff.make_fast_objective(42, problem_kwargs={"frequency_grid": "gravitune:post_merger"})
+problem = dff.patch_uifo_problem(dff.make_uifo_problem("gravitune:4_8", topology_seed=42), "dense")
 ```
+
+`make_uifo_problem(grid, ...)` returns the plain `UIFOProblem` for the default grid and
+otherwise a `GridUIFOProblem`: a dfbench `UIFOProblem` subclass whose grid is set before
+the Voyager targets and build arrays are computed. It registers with dfbench, so its
+`to_spec()` round-trips through `build_problem_from_spec`. No dfbench or differometor
+code is patched. The 26 GraviTune grids (`float32(logspace(lo, hi, 50))`, as stored in
+the dataset) and their provenance are in `src/differometor_fast/data/gravitune_grids.json`.
 
 `patch_uifo_problem` sets the instance attribute `problem._eval_core` (same signature and
 return tuple as `UIFOProblem._eval_core`) and calls dfbench's own
@@ -233,6 +255,10 @@ pytest -m "not slow"      # unit tests only, < 1 min
 * `test_simulate.py`: `fast_simulate` vs refined `differometor.simulate.simulate` on the
   space-, amplitude- and frequency-modulation setups (carrier, signal, noise ≤ 1e-11).
 * `test_objective_swap.py`: the Objective-swap check above.
+* `test_baseline.py`: the default configuration's loss, gradient and violations are
+  locked bit for bit on 3 topologies × 2 points (`scripts/record_baseline.py`).
+* `test_grids.py`, `test_bands.py`: the grids, `GridUIFOProblem`, the registry guard and
+  per-kind parity on a root band and a dense-only band.
 * `test_units.py`: the LU-solve wrapper (bitwise equal to JAX's), the sparse LU (both level
   forms, all transposes), indexing helpers, scope errors, the health screen and `kind="auto"`.
 
@@ -243,10 +269,16 @@ Scripts (`scripts/`):
   JSONL file; none are shipped.
 * `bench.py`: the throughput and memory benchmark (each config in its own process).
 * `truth.py`: the double-double truth check.
+* `parity.py`, `bench.py` and `truth.py` take `--grid`; `band_report.py` summarises the
+  per-band parity runs ([docs/bands.md](docs/bands.md)).
 
 ## Limitations
 
-* Verified scope only: see the box at the top.
+* Verified scope only: see the box at the top. Below ~10 Hz the static-pivot growth at
+  deep designs exceeds what core refinement can correct, and the build-time health
+  screen does not detect it. Those bands are verified for `kind="dense"` only.
+* `fast_simulate` checks only the sweep shape. The grid registry applies to the dfbench
+  integration.
 * Not bitwise identical to differometor. It is closer to the refined reference than
   differometor is. On GPU, scatter-add ordering can add run-to-run noise at ~1e-16.
 * `fast_simulate` needs concrete (non-traced) build arrays. `optimized_parameters` may be

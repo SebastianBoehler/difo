@@ -10,6 +10,7 @@ adjudicate points where differometor, the refined reference and the fast engine 
 
     python scripts/truth.py SEED [POINT ...]      (POINT: rand0, rand1, edge0; default edge0)
     python scripts/truth.py 1428616627 edge0      # the saturated point of the accuracy finding
+    python scripts/truth.py SEED design:TASK --designs designs.jsonl --grid gravitune:4_8
 """
 import json
 import os
@@ -116,23 +117,33 @@ def truth_eval_core(problem):
 
 
 def main():
-    from dfbench.problems.uifo.uifo_problem import UIFOProblem
+    import argparse
+    import warnings
 
     import differometor_fast as dff
     import parity
     from differometor_fast import reference as R
 
-    seed, tags = int(sys.argv[1]), (sys.argv[2:] or ["edge0"])
-    prob = UIFOProblem(size=3, topology_seed=seed)
-    pts = {t: x for t, x, _ in parity.points_for(seed, prob, 2, 1, [])}
+    ap = argparse.ArgumentParser()
+    ap.add_argument("seed", type=int)
+    ap.add_argument("points", nargs="*", default=["edge0"])
+    ap.add_argument("--grid", default=dff.grids.DEFAULT_GRID)
+    ap.add_argument("--designs", default="", help="JSONL of design points (see parity.py) for design:TASK points")
+    a = ap.parse_args()
+    seed, tags = a.seed, a.points
+    warnings.filterwarnings("ignore", message="differometor_fast is verified")
+    prob = dff.make_uifo_problem(a.grid, size=3, topology_seed=seed)
+    designs = parity.load_designs(a.designs, 0).get(seed, [])
+    pts = {t: x for t, x, _ in parity.points_for(seed, prob, 2, 1, designs)}
     fns = {"differometor": R.value_and_grad_x(prob, R.differometor_eval_core(prob)),
            "refin": R.value_and_grad_x(prob, R.refined_eval_core(prob)),
-           "fast": R.value_and_grad_x(prob, dff.make_eval_core(prob))}
+           "fast": R.value_and_grad_x(prob, dff.make_eval_core(prob, allow_unverified=True)),
+           "dense": R.value_and_grad_x(prob, dff.make_eval_core(prob, "dense", allow_unverified=True))}
     tf = R.value_and_grad_x(prob, truth_eval_core(prob))
     for t in tags:
         x = jnp.asarray(pts[t])
         (lt, at), gt = jax.device_get(tf(x))
-        row = dict(seed=seed, point=t, loss_truth=float(lt), feasible_truth=bool(at["is_feasible"]))
+        row = dict(seed=seed, point=t, grid=a.grid, loss_truth=float(lt), feasible_truth=bool(at["is_feasible"]))
         for k, f in fns.items():
             (l, a), g = jax.device_get(f(x))
             row[f"{k}_vs_truth.loss_rel"] = float(abs(l - lt) / abs(lt))
