@@ -7,6 +7,7 @@ original simulator does not stop the sweep.
         --configs differometor root:0:0 root:3:0 root:3:2 dense:3:2 --out results_bench.json
 
 config = differometor | KIND:CARRIER_REFINE:CORE_REFINE   (KIND in root, dense; root:3:2 is the default engine)
+--grid picks a frequency grid (``differometor_fast.grids``; default dfbench's broadband grid).
 Recorded: first-call (compile) time, median / min wall time, designs per second, XLA
 temp memory (memory_analysis) and the device's peak bytes in use.
 """
@@ -21,23 +22,22 @@ import time
 os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
 
 
-def single(seed, config, batch, reps):
+def single(seed, config, batch, reps, grid):
     import jax
     import jax.numpy as jnp
     import numpy as np
-    from dfbench.problems.uifo.uifo_problem import UIFOProblem
     from differometor.utils import sigmoid_bounding
 
     import differometor_fast as dff
 
-    prob = UIFOProblem(size=3, topology_seed=seed)
+    prob = dff.make_uifo_problem(grid, size=3, topology_seed=seed)
     if config != "differometor":
         kind, carrier, core = config.split(":")
-        dff.patch_uifo_problem(prob, kind, carrier_refine=int(carrier), core_refine=int(core))
+        dff.patch_uifo_problem(prob, kind, carrier_refine=int(carrier), core_refine=int(core), allow_unverified=True)
     b = jnp.asarray(prob.bounds)
     f = jax.jit(jax.vmap(jax.value_and_grad(lambda z: prob.objective_function_aux(sigmoid_bounding(z, b)), has_aux=True)))
     z = jnp.asarray(np.random.default_rng(0).normal(0, 2, (batch, prob.n_params)))
-    row = dict(seed=seed, config=config, batch=batch, device=str(jax.devices()[0]))
+    row = dict(seed=seed, grid=grid, config=config, batch=batch, device=str(jax.devices()[0]))
     try:
         t = time.perf_counter()
         compiled = f.lower(z).compile()
@@ -64,16 +64,17 @@ def main():
     ap.add_argument("--batches", type=int, nargs="+", default=[8, 32])
     ap.add_argument("--configs", nargs="+", default=["differometor", "root:0:0", "root:3:0", "root:3:2", "dense:3:2"])
     ap.add_argument("--reps", type=int, default=10)
+    ap.add_argument("--grid", default="dfbench:broadband")
     ap.add_argument("--out", default="results_bench.json")
     ap.add_argument("--single", nargs=2, help=argparse.SUPPRESS)
     a = ap.parse_args()
     if a.single:
-        return single(a.seed, a.single[0], int(a.single[1]), a.reps)
+        return single(a.seed, a.single[0], int(a.single[1]), a.reps, a.grid)
     rows = []
     for batch in a.batches:
         for c in a.configs:
             p = subprocess.run([sys.executable, os.path.abspath(__file__), "--seed", str(a.seed), "--reps", str(a.reps),
-                                "--single", c, str(batch)], capture_output=True, text=True)
+                                "--grid", a.grid, "--single", c, str(batch)], capture_output=True, text=True)
             ln = [x for x in p.stdout.splitlines() if x.startswith("ROW ")]
             rows.append(json.loads(ln[-1][4:]) if ln else dict(config=c, batch=batch, error=(p.stderr or p.stdout)[-800:]))
             print(json.dumps(rows[-1]), flush=True)

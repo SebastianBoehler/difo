@@ -6,6 +6,8 @@ Public API:
 * ``make_fast_objective(topology_seed, **objective_kwargs)`` -- a genuine ``dfbench.Objective``
   over ``UIFOProblem(size=3)`` with the fast evaluation core.
 * ``patch_uifo_problem(problem)`` -- install the fast core on an existing ``UIFOProblem``.
+* ``grids`` -- dfbench's broadband grid and the GraviTune bands; ``make_uifo_problem(grid, ...)``.
+* ``VERIFIED_CONFIGS`` -- the (size, grid, sensitivity) configurations that passed parity.
 
 Requires 64-bit JAX; importing this package enables ``jax_enable_x64`` (differometor does too).
 """
@@ -15,9 +17,11 @@ import jax
 jax.config.update("jax_enable_x64", True)
 
 from ._engine import CARRIER_REFINE, CORE_REFINE, KINDS  # noqa: E402
+from . import grids  # noqa: E402
+from .grids import frequency_grid, grid_ids, make_uifo_problem  # noqa: E402
 from .simulate import fast_simulate  # noqa: E402
 from .uifo import (  # noqa: E402
-    can_share_core, jit_objective_vmaps, make_eval_core, make_fast_objective, make_fast_problem, patch_uifo_problem)
+    VERIFIED_CONFIGS, VerifiedConfig, can_share_core, verified_config, jit_objective_vmaps, make_eval_core, make_fast_objective, make_fast_problem, patch_uifo_problem)
 
 __version__ = "0.1.0"
 
@@ -25,11 +29,18 @@ __all__ = [
     "CARRIER_REFINE",
     "CORE_REFINE",
     "KINDS",
+    "VERIFIED_CONFIGS",
+    "VerifiedConfig",
     "can_share_core",
     "fast_simulate",
+    "frequency_grid",
+    "grid_ids",
+    "grids",
     "jit_objective_vmaps",
     "make_eval_core",
     "make_fast_objective",
     "make_fast_problem",
+    "make_uifo_problem",
     "patch_uifo_problem",
+    "verified_config",
 ]

@@ -13,6 +13,7 @@ re-runs ``_build_objective_function`` and keeps the fast core).
 from __future__ import annotations
 
 import warnings
+from typing import NamedTuple
 
 import jax
 import jax.numpy as jnp
@@ -23,14 +24,61 @@ from . import _engine as E
 from . import _schur as SC
 from .simulate import check_scope
 
-VERIFIED_SIZE = 3
+VERIFIED_SIZE = 3  # the original verified configuration (kept for callers that read these)
 VERIFIED_FREQUENCIES = 50
 
 
-def check_problem_scope(problem, allow_unverified=False):
-    """Raise NotImplementedError unless ``problem`` is the verified UIFO configuration."""
+class VerifiedConfig(NamedTuple):
+    """One configuration the backend has passed the parity protocol on."""
+    size: int
+    grid: str  # a ``differometor_fast.grids`` id
+    sensitivity: str  # differometor.utils function name
+    kinds: tuple  # engines that passed there: "root", "dense", "auto" (screen), "r3" (round-3 presets)
+    evidence: str  # where the parity record lives
+
+
+# The registry.  A (size, grid, sensitivity) enters only after the CPU parity protocol
+# (engine vs refined reference: loss <= 1e-12, grad <= 1e-9 relative, or within 10x the
+# conditioning floor; identical feasibility) passed on random, saturated and deep-design
+# points, and only for the engines (``kinds``) that passed.  Additions append; the
+# default entry stays first.
+ALL_KINDS = ("root", "dense", "auto", "r3")
+_SENS = "sensitivity_qamplfreq_noise"
+_BANDS = "docs/bands.md (CPU band parity, 2026-10-18)"
+# GraviTune bands whose lowest frequency is >= 20 Hz: every engine passed.
+_ROOT_BANDS = ("broadband", "supernova", "post_merger", "narrow_post_merger",
+               *(f"continuous_{i}" for i in range(2, 11)),
+               "29_166", "166_954", "954_5500", "1379_2753", "2753_4126", "4126_5500")
+# Bands reaching down to <= 10 Hz: only the dense fallback passed.  The static-pivot root
+# engine lost up to 46 % of the loss at a deep design of the weak topology 2140138500
+# (pivot growth up to 2e13), which the health screen did not flag (docs/bands.md).
+_DENSE_ONLY_BANDS = ("cosmology", "continuous_1", "4_8", "5_10", "5_29", "5_1379", "6_1000")
+VERIFIED_CONFIGS = (
+    VerifiedConfig(3, "dfbench:broadband", _SENS, ALL_KINDS, "README.md (CPU parity, A100 GPU parity)"),
+    *(VerifiedConfig(3, f"gravitune:{b}", _SENS, ("root", "dense", "auto"), _BANDS) for b in _ROOT_BANDS),
+    *(VerifiedConfig(3, f"gravitune:{b}", _SENS, ("dense",), _BANDS) for b in _DENSE_ONLY_BANDS),
+)
+
+
+def verified_config(problem):
+    """The registry entry matching ``problem``, or None."""
+    from .grids import identify_grid
+    size = getattr(problem, "_size", None)
+    grid = identify_grid(getattr(problem, "_frequencies", []))
+    sens = getattr(getattr(problem, "_sensitivity_function", None), "__name__", None)
+    for cfg in VERIFIED_CONFIGS:
+        if (cfg.size, cfg.grid, cfg.sensitivity) == (size, grid, sens):
+            return cfg
+    return None
+
+
+def check_problem_scope(problem, allow_unverified=False, kind=None):
+    """Raise NotImplementedError unless ``problem`` matches a ``VERIFIED_CONFIGS`` entry
+    (and, when ``kind`` is given, that entry lists the engine ``kind``)."""
     from dfbench.problems.uifo.uifo_problem import UIFOProblem
     from differometor.utils import sensitivity_qamplfreq_noise
+
+    from .grids import identify_grid
 
     problems = []
     if not isinstance(problem, UIFOProblem):
@@ -42,6 +90,14 @@ def check_problem_scope(problem, allow_unverified=False):
     if getattr(problem, "_sensitivity_function", None) is not sensitivity_qamplfreq_noise:
         # the core skips ampl/freq noise, which only sensitivity_qamplfreq_noise ignores
         raise NotImplementedError("only sensitivity_qamplfreq_noise is supported")
+    if not problems:
+        cfg = verified_config(problem)
+        grid = identify_grid(problem._frequencies) or "a custom grid"
+        if cfg is None:
+            verified = sorted({c.grid for c in VERIFIED_CONFIGS if c.size == problem._size})
+            problems.append(f"frequency grid {grid} (verified grids: {', '.join(verified)})")
+        elif kind is not None and kind not in cfg.kinds:
+            problems.append(f"kind {kind!r} on frequency grid {grid} (verified there: {', '.join(cfg.kinds)})")
     if problems:
         msg = "differometor_fast is verified on size-3 UIFO with 50 frequencies; got " + ", ".join(problems)
         if not allow_unverified:
@@ -85,7 +141,7 @@ def make_eval_core(problem, kind="root", share_core=None, carrier_refine=E.CARRI
         return _make_eval_core3(problem, engine, share_core, allow_unverified)
     if kind not in E.KINDS:
         raise ValueError(f"kind must be one of {E.KINDS}, got {kind!r}")
-    check_problem_scope(problem, allow_unverified)
+    check_problem_scope(problem, allow_unverified, kind)
     if share_core is None:
         share_core = can_share_core(problem)
     qa, aa, fa = dict(problem._q_arrays), dict(problem._ampl_arrays), dict(problem._freq_arrays)
@@ -117,7 +173,7 @@ def make_eval_core(problem, kind="root", share_core=None, carrier_refine=E.CARRI
 def _make_eval_core3(problem, engine, share_core=None, allow_unverified=False):
     from . import _engine3 as E3
     cfg = E3.get_config(engine)
-    check_problem_scope(problem, allow_unverified)
+    check_problem_scope(problem, allow_unverified, "r3")
     if share_core is None:
         share_core = can_share_core(problem)
     qa, aa, fa = dict(problem._q_arrays), dict(problem._ampl_arrays), dict(problem._freq_arrays)
@@ -152,13 +208,18 @@ def patch_uifo_problem(problem, kind="root", *, share_core=None, carrier_refine=
 
     kind: "root" (default engine), "dense" (dense pivoted LU fallback) or "auto" (run the
     build-time health screen, ``health.screen``, and use "dense" when it flags the
-    topology; about 3 minutes on a CPU).  The chosen settings are stored in
+    topology; about 3 minutes on a CPU; on a grid verified for "dense" only it picks
+    "dense" without screening).  The chosen settings are stored in
     ``problem._fast_info``.
     """
     if "_eval_core" in vars(problem):
         raise RuntimeError("a fast core is already installed on this problem")
     info = {"requested_kind": kind}
     check_problem_scope(problem, allow_unverified)
+    cfg = verified_config(problem)
+    if kind == "auto" and cfg is not None and "auto" not in cfg.kinds and "dense" in cfg.kinds:
+        kind = "dense"  # the registry says the screen is not sufficient on this grid
+        info["auto_resolved"] = "registry: dense only on this grid"
     if kind == "auto":
         from .health import screen
         rep = screen(problem, carrier_refine=carrier_refine, **(screen_kwargs or {}))
@@ -205,26 +266,46 @@ def jit_objective_vmaps(obj):
     return obj
 
 
+def resolve_grid(band=None, frequency_grid=None):
+    """Grid id for ``band`` (a GraviTune range name such as ``"post_merger"`` or ``"29_166"``)
+    or ``frequency_grid`` (a ``differometor_fast.grids`` id); default: dfbench's grid."""
+    from .grids import DEFAULT_GRID, grid_ids
+    if band is not None and frequency_grid is not None:
+        raise ValueError("pass band or frequency_grid, not both")
+    gid = f"gravitune:{band}" if band is not None else (frequency_grid or DEFAULT_GRID)
+    if gid not in grid_ids():
+        raise KeyError(f"unknown band/grid {gid!r}; known: {grid_ids()}")
+    return gid
+
+
 def make_fast_problem(topology_seed=None, kind="root", *, share_core=None, carrier_refine=E.CARRIER_REFINE,
-                      core_refine=E.CORE_REFINE, allow_unverified=False, engine="v1", **problem_kwargs):
-    """``UIFOProblem(size=3, topology_seed=..., **problem_kwargs)`` with the fast core."""
-    from dfbench.problems.uifo.uifo_problem import UIFOProblem
+                      core_refine=E.CORE_REFINE, allow_unverified=False, engine="v1", band=None,
+                      frequency_grid=None, **problem_kwargs):
+    """``UIFOProblem(size=3, topology_seed=..., **problem_kwargs)`` with the fast core.
+
+    band: a GraviTune range name (``"post_merger"``, ``"supernova"``, ``"29_166"``, ...;
+    ``"broadband"`` is GraviTune's float32 20-5000 Hz grid).  frequency_grid: a
+    ``differometor_fast.grids`` id instead.  Default (neither): dfbench's own grid and the
+    plain ``UIFOProblem``, i.e. the original verified configuration.  On a band verified for
+    the dense fallback only, pass ``kind="dense"`` (or ``"auto"``)."""
+    from .grids import make_uifo_problem
     problem_kwargs.setdefault("size", VERIFIED_SIZE)
-    prob = UIFOProblem(topology_seed=topology_seed, **problem_kwargs)
+    prob = make_uifo_problem(resolve_grid(band, frequency_grid), topology_seed=topology_seed, **problem_kwargs)
     return patch_uifo_problem(prob, kind, share_core=share_core, carrier_refine=carrier_refine,
                               core_refine=core_refine, allow_unverified=allow_unverified, engine=engine)
 
 
-def make_fast_objective(topology_seed, *, kind="root", problem_kwargs=None, share_core=None,
-                        carrier_refine=E.CARRIER_REFINE, core_refine=E.CORE_REFINE, allow_unverified=False,
-                        engine="v1", jit_vmaps=False, **objective_kwargs):
+def make_fast_objective(topology_seed, *, kind="root", band=None, frequency_grid=None, problem_kwargs=None,
+                        share_core=None, carrier_refine=E.CARRIER_REFINE, core_refine=E.CORE_REFINE,
+                        allow_unverified=False, engine="v1", jit_vmaps=False, **objective_kwargs):
     """A genuine ``dfbench.Objective`` over ``UIFOProblem(size=3, topology_seed=...)`` whose
-    evaluation core is the fast backend.  ``objective_kwargs`` go to ``Objective``.
+    evaluation core is the fast backend.  ``objective_kwargs`` go to ``Objective``;
+    ``band`` / ``frequency_grid`` pick a verified grid as in ``make_fast_problem``.
     ``jit_vmaps=True`` also applies ``jit_objective_vmaps`` (removes dfbench's per-call
     re-batching overhead of the ``vmap_*`` methods)."""
     from dfbench import Objective
     prob = make_fast_problem(topology_seed, kind, share_core=share_core, carrier_refine=carrier_refine,
                              core_refine=core_refine, allow_unverified=allow_unverified, engine=engine,
-                             **(problem_kwargs or {}))
+                             band=band, frequency_grid=frequency_grid, **(problem_kwargs or {}))
     obj = Objective(prob, **objective_kwargs)
     return jit_objective_vmaps(obj) if jit_vmaps else obj

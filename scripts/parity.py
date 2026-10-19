@@ -14,8 +14,12 @@ Implementations:
   plain   root LU with carrier refine 3 and no core refinement (diagnostic)
   dense   the dense-LU fallback (with the default refinement)
 Also recorded: the conditioning floor (refin at x * (1 +- eps)) and static-pivot health.
+``--grid`` runs on another frequency grid (``differometor_fast.grids``; the fast cores are
+built with allow_unverified=True so unregistered grids can be checked); ``--screen`` also
+runs the build-time health screen per topology (what ``kind="auto"`` would decide).
 
     python scripts/parity.py --random-seeds 50 --out results_parity.jsonl
+    python scripts/parity.py --grid gravitune:4_8 --screen --out results_parity_4_8.jsonl
 """
 from __future__ import annotations
 
@@ -45,7 +49,7 @@ def x_functions(prob, impls):
     fns = {}
     for name in impls:
         core = {"ref": lambda: R.differometor_eval_core(prob), "refin": lambda: R.refined_eval_core(prob)}.get(
-            name, lambda: dff.make_eval_core(prob, **CORES[name]))()
+            name, lambda: dff.make_eval_core(prob, allow_unverified=True, **CORES[name]))()
         vg = jax.value_and_grad(R.objective_x(prob, core), has_aux=True)
         fns[name] = jax.jit(jax.vmap(vg)) if name == "fastb" else jax.jit(vg)
     return fns
@@ -93,11 +97,16 @@ def points_for(seed, prob, n_rand, n_edge, designs):
     return pts
 
 
-def run_topology(seed, n_rand, n_edge, designs, impls):
-    from dfbench.problems.uifo.uifo_problem import UIFOProblem
+def run_topology(seed, n_rand, n_edge, designs, impls, grid=dff.grids.DEFAULT_GRID, screen=False):
+    import warnings
     t0 = time.perf_counter()
-    prob = UIFOProblem(size=3, topology_seed=seed)
+    prob = dff.make_uifo_problem(grid, size=3, topology_seed=seed)
     share = dff.can_share_core(prob)
+    rep = None
+    if screen:
+        from differometor_fast.health import screen as health_screen
+        rep = health_screen(prob)
+    warnings.filterwarnings("ignore", message="differometor_fast is verified")
     fns = x_functions(prob, impls)
     health = jax.jit(pivot_health(prob))
     t_build = time.perf_counter() - t0
@@ -114,8 +123,10 @@ def run_topology(seed, n_rand, n_edge, designs, impls):
         lo, hi = np.asarray(prob.bounds[0]), np.asarray(prob.bounds[1])
         s = np.clip((np.asarray(x) - lo) / (hi - lo), 1e-300, 1 - 1e-16)
         h = jax.device_get(health(jnp.asarray(np.log(s) - np.log1p(-s))))
-        row = dict(seed=seed, point=tag, n_params=prob.n_params, share_core=bool(share), homodyne=bool(prob._homodyne),
-                   eval_s=time.perf_counter() - t1)
+        row = dict(seed=seed, point=tag, grid=grid, n_params=prob.n_params, share_core=bool(share),
+                   homodyne=bool(prob._homodyne), eval_s=time.perf_counter() - t1)
+        if rep is not None:
+            row.update({f"screen.{k}": rep[k] for k in ("ok", "max_growth", "backward", "min_rel_pivot")})
         if "ref" in out:
             row.update(loss_ref=float(out["ref"][0][0]), feasible_ref=bool(out["ref"][0][1]["is_feasible"]))
         if best is not None and "ref" in out:
@@ -160,6 +171,11 @@ def summarize(rows):
     for k in ("q", "ampl", "freq"):
         s[f"pivot.{k}.max_growth"] = max(r[f"pivot.{k}"][1] for r in rows)
     s["share_core.topologies_false"] = sorted({r["seed"] for r in rows if not r["share_core"]})
+    scr = {r["seed"]: r["screen.ok"] for r in rows if "screen.ok" in r}
+    if scr:
+        s["screen.topologies_flagged"] = sorted(k for k, ok in scr.items() if not ok)
+        s["screen.n_topologies"] = len(scr)
+    s["grids"] = sorted({r.get("grid", dff.grids.DEFAULT_GRID) for r in rows})
     return s
 
 
@@ -186,6 +202,8 @@ def main(argv=None, default_out="results_parity.jsonl"):
     ap.add_argument("--design-per-topo", type=int, default=0, help="best k designs per topology (<=0: all)")
     ap.add_argument("--impls", nargs="+", default=["ref", "refin", "fast", "dense"])
     ap.add_argument("--shard", default="0/1", help="i/n: run every n-th topology starting at i")
+    ap.add_argument("--grid", default=dff.grids.DEFAULT_GRID, help="frequency grid id (differometor_fast.grids)")
+    ap.add_argument("--screen", action="store_true", help="also run health.screen per topology")
     ap.add_argument("--out", default=default_out)
     a = ap.parse_args(argv)
     rng = np.random.default_rng(a.seed_base)
@@ -203,7 +221,7 @@ def main(argv=None, default_out="results_parity.jsonl"):
         if all((seed, t) in done for t in tags):
             continue
         try:
-            rows, tb = run_topology(seed, nr, ne, ds, a.impls)
+            rows, tb = run_topology(seed, nr, ne, ds, a.impls, a.grid, a.screen)
         except Exception as exc:  # record and continue
             rows, tb = [dict(seed=seed, point="ERROR", error=f"{type(exc).__name__}: {exc}"[:500])], 0.0
         with open(a.out, "a") as fh:
