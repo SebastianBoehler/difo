@@ -29,8 +29,15 @@ class EntryPlan:
     cols: np.ndarray  # (M,) matrix column of output m
 
 
-def make_entry_plan(fii, fidx, out, mat, shape, changing):
-    """Group the K component evaluations by function index and by sweep dependence."""
+def make_entry_plan(fii, fidx, out, mat, shape, changing, canonical=False):
+    """Group the K component evaluations by function index and by sweep dependence.
+
+    canonical: for entries that are only scatter-added into zeros (the noise sources), take
+    each entry from the first of identical evaluations (same function, same inputs) and
+    order the entries by position, provided no row receives more than two entries (then
+    any order gives the same bits: (0 + a) + b == (0 + b) + a).  differometor's build
+    orders such duplicates by Python's string hash (``PYTHONHASHSEED``), which otherwise
+    changes the lowered program, and so the persistent-cache key, between processes."""
     fii, fidx, out, mat = (C.static(v) for v in (fii, fidx, out, mat))
     fidx = np.clip(fidx, 0, len(FUNCTIONS) - 1)  # lax.switch clamps out-of-range indices
     dep = np.isin(fii, np.asarray(changing).ravel()).any(axis=1) if fii.size else np.zeros(len(fidx), bool)
@@ -44,7 +51,14 @@ def make_entry_plan(fii, fidx, out, mat, shape, changing):
                 offset += 4 * ks.size
     gather = slot[out[0], out[1]] if out.size else np.zeros(0, np.int64)
     assert (gather >= 0).all()
-    return EntryPlan(tuple(groups), gather, fii, mat[0] % shape[0], mat[1] % shape[1])
+    rows, cols = mat[0] % shape[0], mat[1] % shape[1]
+    if canonical and out.size and np.unique(rows, return_counts=True)[1].max() <= 2:
+        sig = np.concatenate([fidx[:, None], fii.reshape(len(fidx), -1)], axis=1)
+        _, first, inv = np.unique(sig, axis=0, return_index=True, return_inverse=True)
+        gather = slot[first[np.ravel(inv)][out[0]], out[1]]
+        order = np.lexsort((cols, rows))
+        gather, rows, cols = gather[order], rows[order], cols[order]
+    return EntryPlan(tuple(groups), gather, fii, rows, cols)
 
 
 def eval_entries(plan: EntryPlan, parameters):
@@ -58,3 +72,30 @@ def eval_entries(plan: EntryPlan, parameters):
     if not parts:
         return jnp.zeros((r, 0), jnp.complex128)
     return C.take(jnp.concatenate(parts, axis=1), plan.gather, 1)
+
+
+def eval_entries_many(jobs):
+    """``[eval_entries(plan, parameters) for plan, parameters in jobs]`` with one call of
+    each component function per (function, sweep dependence, rows, dtype) across all jobs.
+    Each element sees exactly the inputs it sees in ``eval_entries``; only the batching of
+    the elementwise evaluation changes."""
+    buckets, outs = {}, {}
+    for i, (plan, parameters) in enumerate(jobs):
+        for j, (g, ks, is_dep) in enumerate(plan.groups):
+            src = parameters if is_dep else parameters[:1]
+            x = C.take(src, plan.fii[ks], 1)
+            buckets.setdefault((g, is_dep, x.shape[0], x.dtype), []).append(((i, j), x))
+    for (g, *_), items in buckets.items():
+        xs = [x for _, x in items]
+        y = vmap(vmap(FUNCTIONS[g]))(xs[0] if len(xs) == 1 else jnp.concatenate(xs, axis=1))
+        cuts = np.cumsum([x.shape[1] for x in xs])[:-1]
+        for (key, _), part in zip(items, jnp.split(y, cuts, axis=1) if len(xs) > 1 else [y]):
+            outs[key] = part
+    vals = []
+    for i, (plan, parameters) in enumerate(jobs):
+        r = parameters.shape[0]
+        parts = [jnp.broadcast_to(outs[i, j], (r, *outs[i, j].shape[1:])).reshape(r, -1)
+                 for j in range(len(plan.groups))]
+        vals.append(C.take(jnp.concatenate(parts, axis=1), plan.gather, 1) if parts
+                    else jnp.zeros((r, 0), jnp.complex128))
+    return vals

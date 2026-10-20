@@ -6,7 +6,7 @@ a topology's points: the optimizer path, elementwise level form on GPU), plain (
 refinement, reported only) and dense.  Resumable; ``--shard i/n`` splits topologies.
 Refuses a non-GPU backend unless ``--allow-cpu``.
 
-Pass: every fast / fastb / dense point within max(1e-12 loss, 1e-9 grad, 10x the measured
+Pass: every fast / fastb / dense (and, when requested, jointb / noshare) point within max(1e-12 loss, 1e-9 grad, 10x the measured
 conditioning floor) of the refined reference, and equal feasibility everywhere.
 
     XLA_PYTHON_CLIENT_PREALLOCATE=false python scripts/gpu_parity.py --out results_parity_gpu.jsonl
@@ -30,7 +30,7 @@ def main():
     merged = [t for k, v in defaults.items() if k not in given for t in (k, *v)]
     import parity
     s = parity.main(merged + argv, default_out="results_parity_gpu.jsonl")
-    gated = ("fast", "fastb", "dense")
+    gated = ("fast", "fastb", "dense", "jointb", "noshare")
     bad = {k: s.get(f"{k}_vs_refin.failures_beyond_10x_floor") for k in gated if s.get(f"{k}_vs_refin.failures_beyond_10x_floor")}
     feas = [k for k, v in s.items() if k.endswith("feasible_equal.all") and not v and k.split("_vs_")[0] in gated]
     print("plain (no core refinement, info only):", s.get("plain_vs_refin.failures_beyond_10x_floor"), flush=True)

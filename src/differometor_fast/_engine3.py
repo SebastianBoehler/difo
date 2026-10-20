@@ -31,7 +31,7 @@ from . import _engine as E1
 from . import _indexing as C
 from . import _schur as SC
 from . import _sparselu3 as SL3
-from ._entries import eval_entries, make_entry_plan
+from ._entries import eval_entries
 
 
 @dataclass(frozen=True)
@@ -86,10 +86,14 @@ def _lu_plan(plan, cfg):
 def setup_state(a, x, cfg: Config):
     parameters, qhd, carrier = E1.carrier_stage(a, x, cfg.carrier_refine)
     parameters, plan, w = E1.signal_stage(a, parameters, carrier)
+    return make_state(a, parameters, qhd, carrier, plan, w, cfg)
+
+
+def make_state(a, parameters, qhd, carrier, plan, w, cfg, nv=None):
     u = SC.u_values(plan, w)
     lp, tables = _lu_plan(plan, cfg)
     return dict(a=a, parameters=parameters, qhd=qhd, carrier=carrier, plan=plan, w=w, u=u,
-                s=SC.s_values(plan, u), b=SC.rhs(plan, w), cfg=cfg, lu_plan=lp, tables=tables)
+                s=SC.s_values(plan, u), b=SC.rhs(plan, w), cfg=cfg, lu_plan=lp, tables=tables, nv=nv)
 
 
 # --------------------------------------------------------------------------- factor / solve
@@ -174,13 +178,8 @@ def core_solve_h(st, f, s, c_k):
 def solve_signal_and_noise(st, fac):
     a, plan = st["a"], st["plan"]
     sel = E1.selections(a, st["qhd"], st["carrier"], st["w"].shape[0])
-    nm = C.static(a["noise_matrix"])
-    ep = make_entry_plan(a["noise_function_input_indices"], a["noise_function_indices"],
-                         a["noise_output_indices"], a["noise_system_matrix_indices"], nm.shape, E1._changing(a))
-    ns = np.array(nm, dtype=np.complex128)
-    ns[ep.rows, ep.cols] = 0
-    sr, sc = np.nonzero(ns)
-    nv = eval_entries(ep, st["parameters"])
+    ep, ns, sr, sc = E1.noise_plan(a)
+    nv = eval_entries(ep, st["parameters"]) if st.get("nv") is None else st["nv"]
 
     def row(f, u, s, b, selr, nvr):
         c = selr.T
@@ -214,3 +213,45 @@ def simulate_arrays(a, optimized_parameters, cfg: Config):
 
 
 __all__ = ["Config", "PRESETS", "get_config", "replace", "simulate_arrays"]
+
+
+def make_eval_core3(problem, engine, share_core=None, allow_unverified=False, joint_entries=None):
+    import jax.numpy as jnp
+    from differometor.utils import calculate_powers, calculate_sensitivities
+
+    from . import _engine3 as E3
+    from . import _joint as J
+    from .uifo import can_share_core, check_problem_scope
+    cfg = E3.get_config(engine)
+    joint = J.joint_entries_enabled() if joint_entries is None else bool(joint_entries)
+    check_problem_scope(problem, allow_unverified, "r3")
+    if share_core is None:
+        share_core = can_share_core(problem)
+    qa, aa, fa = dict(problem._q_arrays), dict(problem._ampl_arrays), dict(problem._freq_arrays)
+    qm, am, fm = problem._q_metadata, problem._ampl_metadata, problem._freq_metadata
+
+    def eval_core(x):
+        if joint:
+            sq, sa, sf = J.setup_states((qa, aa, fa), x, carrier_refine=cfg.carrier_refine,
+                                        finish=lambda *args, nv: E3.make_state(*args, cfg, nv=nv))
+        else:
+            sq, sa, sf = (E3.setup_state(d, x, cfg) for d in (qa, aa, fa))
+        signal_q, noise_q = E3.solve_signal_and_noise(sq, E3.factor(sq))
+        if share_core:
+            signal_a, signal_f = E3.solve_signals_shared([sa, sf], E3.factor(sa))
+        else:
+            (signal_a,), (signal_f,) = (E3.solve_signals_shared([s], E3.factor(s)) for s in (sa, sf))
+        noise_q = noise_q.squeeze()
+        unused = jnp.zeros_like(noise_q)
+        results = [(sq["carrier"].T, signal_q.T, noise_q, *qm),
+                   (sa["carrier"].T, signal_a.T, unused, *am),
+                   (sf["carrier"].T, signal_f.T, unused, *fm)]
+        sens = calculate_sensitivities(results, problem._sensitivity_function, problem._frequencies,
+                                       problem._homodyne, problem._signal_floor)
+        powers = calculate_powers(sq["carrier"].T, *qm)
+        loss, penalty, violations = problem._calculate_loss(sens, problem._target_sensitivities, powers)
+        return powers, loss, penalty, violations
+
+    eval_core.info = dict(engine=cfg.name, config=repr(cfg), kind="root", share_core=bool(share_core),
+                          carrier_refine=cfg.carrier_refine, core_refine=cfg.core_refine, joint_entries=joint)
+    return eval_core

@@ -14,6 +14,8 @@ bit-for-bit baseline test covers the default path.
 
 from __future__ import annotations
 
+import contextlib
+
 import jax
 
 _STATE = {"enabled": True}
@@ -29,6 +31,19 @@ def set_shared_traces(enabled: bool) -> bool:
 
 def shared_traces_enabled() -> bool:
     return _STATE["enabled"]
+
+
+@contextlib.contextmanager
+def tracing_with(enabled):
+    """Trace the block with sharing ``enabled`` (None: leave the global setting)."""
+    if enabled is None:
+        yield
+        return
+    old = set_shared_traces(enabled)
+    try:
+        yield
+    finally:
+        set_shared_traces(old)
 
 
 def shared(key, owner, fn):

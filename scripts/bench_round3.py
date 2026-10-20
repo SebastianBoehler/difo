@@ -44,9 +44,14 @@ TOL_LOSS, TOL_GRAD = 1e-12, 1e-9
 PARITY_SEEDS = [1491006541, 42, 2026, 1428616627, 2140138500]  # 2140138500: largest pivot growth seen
 
 
+# perf-footprint options on the v1 engine (docs/performance.md); v1 itself shares traces
+FOOTPRINT = {"v1-noshare": dict(shared_traces=False), "v1-joint": dict(joint_entries=True),
+             "r3-root96-joint": dict(engine="r3-root96", joint_entries=True)}
+
+
 def variants_all():
     from differometor_fast._engine3 import PRESETS
-    return ["differometor", "v1", "v1-norefine", "v1-dense", *PRESETS]
+    return ["differometor", "v1", "v1-norefine", "v1-dense", *FOOTPRINT, *PRESETS]
 
 
 def install(prob, variant):
@@ -59,6 +64,8 @@ def install(prob, variant):
         return dff.patch_uifo_problem(prob, core_refine=0)
     if variant == "v1-dense":
         return dff.patch_uifo_problem(prob, "dense")
+    if variant in FOOTPRINT:
+        return dff.patch_uifo_problem(prob, **FOOTPRINT[variant])
     return dff.patch_uifo_problem(prob, engine=variant)
 
 
@@ -148,7 +155,7 @@ def parity_topology(seed, variants, designs=()):
             core = R.differometor_eval_core(base)
         else:
             import differometor_fast as dff
-            kw = dict(v1={}, **{"v1-norefine": dict(core_refine=0), "v1-dense": dict(kind="dense")}).get(v)
+            kw = dict(v1={}, **{"v1-norefine": dict(core_refine=0), "v1-dense": dict(kind="dense")}, **FOOTPRINT).get(v)
             core = dff.make_eval_core(base, **kw) if kw is not None else dff.make_eval_core(base, engine=v)
         f = jax.jit(jax.vmap(jax.value_and_grad(R.objective_x(base, core), has_aux=True)))
         t = time.perf_counter()
@@ -276,6 +283,8 @@ def stage_fns(prob, variant):
     b = jnp.asarray(prob.bounds)
     arrays = [dict(prob._q_arrays), dict(prob._ampl_arrays), dict(prob._freq_arrays)]
     fns = {}
+    # footprint variants: the stage split is that of their base engine (per-setup entries)
+    variant = FOOTPRINT.get(variant, {}).get("engine", "v1") if variant in FOOTPRINT else variant
     if variant != "differometor":
         if variant.startswith("v1"):
             kind = "dense" if variant == "v1-dense" else "root"

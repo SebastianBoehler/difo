@@ -86,23 +86,21 @@ def _setup_fingerprint(setup):
 
 
 def _save(path, results):
-    flat = {}
-    for i, res in enumerate(results):
-        for j, a in enumerate(res):
-            flat[f"{i}_{j}"] = np.asarray(a)
-    tmp = path.with_suffix(".tmp.npz")
-    np.savez(tmp, **flat)
+    """Pickle the results with JAX arrays as (marker, numpy array); other leaves as they are."""
+    import pickle
+    enc = [tuple(("jax", np.asarray(a)) if isinstance(a, jax.Array) else ("py", a) for a in res)
+           for res in results]
+    tmp = path.with_suffix(".tmp")
+    tmp.write_bytes(pickle.dumps(enc, protocol=pickle.HIGHEST_PROTOCOL))
     os.replace(tmp, path)
 
 
 def _load(path):
+    import pickle
+
     import jax.numpy as jnp
-    with np.load(path) as z:
-        idx = sorted(tuple(map(int, k.split("_"))) for k in z.files)
-        out = {}
-        for i, j in idx:
-            out.setdefault(i, []).append(jnp.asarray(z[f"{i}_{j}"]))
-        return [tuple(out[i]) for i in sorted(out)]
+    enc = pickle.loads(path.read_bytes())  # our own cache file, written by _save
+    return [tuple(jnp.asarray(v) if tag == "jax" else v for tag, v in res) for res in enc]
 
 
 @contextlib.contextmanager
@@ -118,7 +116,7 @@ def reusing_reference(disk=None):
         key = _key("run_setups", _versions(), [_setup_fingerprint(s) for s in setups], f)
         if key in _MEMO:
             return list(_MEMO[key])
-        path = root / f"{key}.npz" if root is not None else None
+        path = root / f"{key}.pkl" if root is not None else None
         if path is not None and path.exists():
             out = _load(path)
         else:
@@ -151,3 +149,15 @@ def memo_bool(name, parts, compute, disk=None):
             path.write_text(json.dumps({"name": name, "value": val}))
     _MEMO[key] = val
     return val
+
+
+def clear_caches(jax_caches=True):
+    """Drop every in-process cache of the package: sparse LU plans, shared-trace jits, the
+    reference and decision memos (and, by default, JAX's own trace/compile caches).  For
+    long single-process sweeps over many topologies on a small machine; the on-disk caches
+    are kept.  Cores built earlier keep working (they hold their own plans)."""
+    from . import _engine, _engine3, _shared
+    for d in (_engine._LU_PLANS, _engine3._PLANS, _shared._CACHE, _MEMO):
+        d.clear()
+    if jax_caches:
+        jax.clear_caches()

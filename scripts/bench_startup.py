@@ -13,6 +13,7 @@ CPU seconds are reported next to wall seconds because shared machines inflate wa
 options (comma-combinable, e.g. ``cache,noshare``):
   default   the package defaults (trace sharing on, no persistent caches)
   noshare   trace sharing off (``set_shared_traces(False)``; the pre-perf-footprint trace)
+  joint     joint component evaluation across setups (``set_joint_entries(True)``)
   cache     ``enable_startup_caches(--cache-dir)``: persistent XLA cache + reference memo
   xla1      XLA_FLAGS single-threaded CPU (--xla_cpu_multi_thread_eigen=false
             intra_op_parallelism_threads=1)
@@ -67,6 +68,8 @@ def single(opts, mode, batch, reps, seed, grid, cache_dir):
     ph["import"] = dict(wall=time.perf_counter() - w0, cpu=time.process_time() - c0)
     if "noshare" in opts:
         dff.set_shared_traces(False)
+    if "joint" in opts:
+        dff.set_joint_entries(True)
     if "cache" in opts:
         dff.enable_startup_caches(cache_dir)
     prob = _clock(ph, "build", lambda: dff.make_uifo_problem(grid, size=3, topology_seed=seed))

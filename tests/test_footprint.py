@@ -28,6 +28,15 @@ def test_shared_toggle_returns_plain_function():
     assert _shared.shared("k", owner, lambda x: x) is _shared.shared("k", owner, lambda x: 2 * x)
 
 
+def test_clear_caches():
+    import differometor_fast as dff
+    from differometor_fast import _cache, _shared
+    _shared.shared("k", object(), lambda x: x)
+    _cache._MEMO["k"] = True
+    dff.clear_caches(jax_caches=False)
+    assert not _shared._CACHE and not _cache._MEMO
+
+
 def test_memo_bool_disk(tmp_path):
     from differometor_fast import _cache
     calls = []
@@ -108,22 +117,81 @@ def test_share_core_memo_same_decision():
 
 
 @pytest.mark.slow
-def test_shared_traces_bitwise():
+def test_footprint_options_bitwise():
+    """Trace sharing off/on and joint entry evaluation give the same bits as each other."""
     import differometor_fast as dff
     from differometor_fast import reference as R
-    from differometor_fast import _shared
     prob = problem(1428616627)
     pts = points(1428616627, prob)
     out = {}
-    for flag in (False, True):
-        old = _shared.set_shared_traces(flag)
-        try:
-            f = R.value_and_grad_x(prob, dff.make_eval_core(prob))
-            out[flag] = [jax.device_get(f(pts[t])) for t in ("rand0", "edge0")]
-        finally:
-            _shared.set_shared_traces(old)
-    for a, b in zip(jax.tree_util.tree_leaves(out[False]), jax.tree_util.tree_leaves(out[True])):
+    for name, kw in {"plain": dict(shared_traces=False), "default": {},
+                     "joint": dict(joint_entries=True)}.items():
+        core = dff.make_eval_core(prob, **kw)
+        f = R.value_and_grad_x(prob, core)
+        out[name] = [jax.device_get(f(pts[t])) for t in ("rand0", "edge0")]
+        assert core.info["joint_entries"] == ("joint_entries" in kw)
+        assert core.info["shared_traces"] == kw.get("shared_traces", True)
+    ref = jax.tree_util.tree_leaves(out["plain"])
+    for name in ("default", "joint"):
+        for a, b in zip(ref, jax.tree_util.tree_leaves(out[name])):
+            assert np.array_equal(np.asarray(a), np.asarray(b)), name
+
+
+@pytest.mark.slow
+def test_joint_entries_round3_bitwise():
+    import differometor_fast as dff
+    from differometor_fast import reference as R
+    prob = problem(42)
+    x = points(42, prob)["edge0"]
+    got = [jax.device_get(R.value_and_grad_x(prob, dff.make_eval_core(prob, engine="r3-root96", joint_entries=j))(x))
+           for j in (False, True)]
+    for a, b in zip(*(jax.tree_util.tree_leaves(g) for g in got)):
         assert np.array_equal(np.asarray(a), np.asarray(b))
+
+
+@pytest.mark.slow
+def test_eval_entries_many_bitwise():
+    import jax.numpy as jnp
+    from differometor.utils import sigmoid_bounding
+
+    from differometor_fast import _engine as E
+    from differometor_fast._entries import eval_entries, eval_entries_many
+    prob = problem(2026)
+    x = sigmoid_bounding(jnp.asarray(np.random.default_rng(1).normal(0, 2, prob.n_params)), prob.bounds)
+    jobs = []
+    for d in (prob._q_arrays, prob._ampl_arrays, prob._freq_arrays):
+        pc, _, epc, _ = E.carrier_inputs(dict(d), x)
+        ps, eps, _ = E.signal_inputs(dict(d), pc)
+        jobs += [(epc, pc), (eps, ps), (E.noise_plan(dict(d))[0], ps)]
+    many = jax.jit(lambda: eval_entries_many(jobs))()
+    one = jax.jit(lambda: [eval_entries(p, q) for p, q in jobs])()
+    for a, b in zip(many, one):
+        assert a.shape == b.shape and np.array_equal(np.asarray(a), np.asarray(b))
+
+
+_LOWER = textwrap.dedent("""
+    import hashlib, sys
+    import jax, jax.numpy as jnp
+    import differometor_fast as dff
+    p = dff.make_uifo_problem(size=3, topology_seed=42, reference_cache=sys.argv[1])
+    p._fast_share_core = True
+    dff.patch_uifo_problem(p)
+    f = jax.jit(jax.vmap(lambda x: p.objective_function_aux(x)[0]))
+    print(hashlib.sha256(f.lower(jnp.zeros((1, p.n_params))).as_text().encode()).hexdigest())
+""")
+
+
+@pytest.mark.slow
+def test_lowering_independent_of_hash_seed(tmp_path):
+    """differometor orders duplicate noise entries by string hash; the program must not
+    depend on it, or the persistent compilation cache misses between processes."""
+    shas = []
+    for seed in ("1", "2"):
+        env = dict(os.environ, JAX_PLATFORMS="cpu", PYTHONHASHSEED=seed)
+        p = subprocess.run([sys.executable, "-c", _LOWER, str(tmp_path)], capture_output=True, text=True,
+                           env=env, check=True)
+        shas.append(p.stdout.strip().splitlines()[-1])
+    assert shas[0] == shas[1]
 
 
 def test_bench_startup_script_parses():

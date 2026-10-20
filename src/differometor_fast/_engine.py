@@ -82,6 +82,11 @@ def _refined(sol, steps):
 
 # --------------------------------------------------------------------------- stages
 def carrier_stage(a, optimized_parameters, refine=CARRIER_REFINE):
+    return carrier_solve(a, *carrier_inputs(a, optimized_parameters), refine)
+
+
+def carrier_inputs(a, optimized_parameters):
+    """Parameters (carrier sweep rows), qhd phases, carrier entry plan and static matrix."""
     p0 = a["parameters"]
     parameters = C.set_at(p0, C.static(a["optimized_parameter_indices"]),
                           C.take(optimized_parameters, C.static(a["optimized_value_indices"]))[None], 1)
@@ -94,7 +99,12 @@ def carrier_stage(a, optimized_parameters, refine=CARRIER_REFINE):
     ep = make_entry_plan(a["carrier_function_input_indices"], a["carrier_function_indices"],
                          a["carrier_output_indices"], a["carrier_matrix_indices"], cm.shape,
                          C.static(a["carrier_changing_parameter_indices"]))
-    w = eval_entries(ep, parameters)
+    return parameters, qhd, ep, cm
+
+
+def carrier_solve(a, parameters, qhd, ep, cm, refine=CARRIER_REFINE, w=None):
+    """The carrier solution; ``w``: precomputed entry values (else evaluated here)."""
+    w = eval_entries(ep, parameters) if w is None else w
     m = _flat_set(jnp.broadcast_to(jnp.asarray(cm), (w.shape[0], *cm.shape)), ep.rows, ep.cols, w)
     m = m.astype(jnp.complex128)
     if refine <= 0:  # exactly differometor's carrier solve
@@ -114,11 +124,19 @@ def carrier_stage(a, optimized_parameters, refine=CARRIER_REFINE):
 
 def signal_stage(a, parameters, carrier):
     """Expanded parameters, the Schur plan and the dynamic entry values w (R, M)."""
+    return signal_finish(a, *signal_inputs(a, parameters), carrier)
+
+
+def signal_inputs(a, parameters):
     parameters = _expand(parameters, a["signal_changing_parameter_indices"], a["signal_changing_values"])
     sm = C.static(a["signal_matrix"])
-    n, ncol = sm.shape
     ep = make_entry_plan(a["signal_function_input_indices"], a["signal_function_indices"],
                          a["signal_output_indices"], a["signal_matrix_indices"], sm.shape, _changing(a))
+    return parameters, ep, sm
+
+
+def signal_finish(a, parameters, ep, sm, carrier, v=None):
+    n, ncol = sm.shape
     place = C.static(a["signal_carrier_placing_indices"])
     p_rows, p_cols = place[0] % n, place[1] % ncol
     cidx = C.static(a["signal_carrier_indices"]).ravel()
@@ -134,7 +152,7 @@ def signal_stage(a, parameters, carrier):
     d_rows = np.concatenate([ep.rows, extra[:, 0]])
     d_cols = np.concatenate([ep.cols, extra[:, 1]])
     slot = np.array([key[(int(r), int(c))] for r, c in zip(p_rows, p_cols)], dtype=np.int64)
-    v = eval_entries(ep, parameters)
+    v = eval_entries(ep, parameters) if v is None else v
     rows = parameters.shape[0]
     w = jnp.concatenate([v, jnp.broadcast_to(jnp.asarray(sm[extra[:, 0], extra[:, 1]]), (rows, len(extra)))], 1)
     w = C.set_at(w, slot, -C.take(w, slot, 1) * C.take(carrier, cidx, 1), 1)
@@ -172,10 +190,14 @@ def setup_state(a, x, kind="root", carrier_refine=CARRIER_REFINE, core_refine=CO
         raise ValueError(f"kind must be one of {KINDS}, got {kind!r}")
     parameters, qhd, carrier = carrier_stage(a, x, carrier_refine)
     parameters, plan, w = signal_stage(a, parameters, carrier)
+    return make_state(a, parameters, qhd, carrier, plan, w, kind, core_refine)
+
+
+def make_state(a, parameters, qhd, carrier, plan, w, kind, core_refine, nv=None):
     u = SC.u_values(plan, w)
     return dict(a=a, parameters=parameters, qhd=qhd, carrier=carrier, plan=plan, w=w, u=u,
                 s=SC.s_values(plan, u), b=SC.rhs(plan, w), kind=kind, core_refine=int(core_refine),
-                lu_plan=None if kind == "dense" else lu_plan(plan))
+                lu_plan=None if kind == "dense" else lu_plan(plan), nv=nv)
 
 
 # --------------------------------------------------------------------------- factor / solve
@@ -214,17 +236,24 @@ def core_solve_h(st, f, s, c_k):
         solve=_refined(_solver(st, f, 2), k), transpose_solve=_refined(lambda x: jnp.conj(s0(jnp.conj(x))), k))
 
 
+def noise_plan(a):
+    """Noise-source entry plan and the static noise matrix entries."""
+    nm = C.static(a["noise_matrix"])
+    ep = make_entry_plan(a["noise_function_input_indices"], a["noise_function_indices"],
+                         a["noise_output_indices"], a["noise_system_matrix_indices"], nm.shape, _changing(a),
+                         canonical=True)
+    ns = np.array(nm, dtype=np.complex128)
+    ns[ep.rows, ep.cols] = 0
+    sr, sc = np.nonzero(ns)
+    return ep, ns, sr, sc
+
+
 def solve_signal_and_noise(st, fac):
     """One S^H solve for the detector weights, one S solve with [signal | noise sources]."""
     a, plan = st["a"], st["plan"]
     sel = selections(a, st["qhd"], st["carrier"], st["w"].shape[0])
-    nm = C.static(a["noise_matrix"])
-    ep = make_entry_plan(a["noise_function_input_indices"], a["noise_function_indices"],
-                         a["noise_output_indices"], a["noise_system_matrix_indices"], nm.shape, _changing(a))
-    ns = np.array(nm, dtype=np.complex128)
-    ns[ep.rows, ep.cols] = 0
-    sr, sc = np.nonzero(ns)
-    nv = eval_entries(ep, st["parameters"])
+    ep, ns, sr, sc = noise_plan(a)
+    nv = eval_entries(ep, st["parameters"]) if st.get("nv") is None else st["nv"]
 
     def row(f, u, s, b, selr, nvr):
         c = selr.T
