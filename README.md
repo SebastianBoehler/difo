@@ -71,7 +71,9 @@ problem = dff.patch_uifo_problem(dff.make_uifo_problem("gravitune:4_8", topology
 otherwise a `GridUIFOProblem`: a dfbench `UIFOProblem` subclass whose grid is set before
 the Voyager targets and build arrays are computed. It registers with dfbench, so its
 `to_spec()` round-trips through `build_problem_from_spec`. No dfbench or differometor
-code is patched. The 26 GraviTune grids (`float32(logspace(lo, hi, 50))`, as stored in
+code is patched. The one exception is opt-in: `reference_cache` / `enable_startup_caches`
+replace `dfbench.problems.uifo.uifo_problem.run_setups` with a memo while a problem is
+being constructed, and restore it afterwards. The 26 GraviTune grids (`float32(logspace(lo, hi, 50))`, as stored in
 the dataset) and their provenance are in `src/differometor_fast/data/gravitune_grids.json`.
 
 `patch_uifo_problem` sets the instance attribute `problem._eval_core` (same signature and
@@ -239,7 +241,31 @@ XLA temporary memory at batch 1: **3.36 GB → 0.09 GB**.
 With the default engine (`scripts/bench.py`, this package, batch 1, value_and_grad in z
 space), differometor takes 1.38 s and 4.5 GB of temporary memory, and the default engine
 takes 0.037 s and 0.17 GB, about 37× faster. On CPU the temporary memory at batch 4 drops
-from 17.4 GB to 0.62 GB. Compilation takes about 20 s per topology on CPU (differometor: 6 s).
+from 17.4 GB to 0.62 GB.
+
+### Footprint and startup
+
+Before the first evaluation, a CPU process used to spend ~43 s per topology. XLA compilation
+was 8.5 s of that; the rest was building the dfbench problem (9.7 s), the share-core guard
+(8.1 s) and tracing (13.5 s). The default now traces each sparse solve once (bitwise identical),
+and an opt-in cache removes almost all of the rest on a repeated topology or band:
+
+```python
+dff.enable_startup_caches()   # persistent XLA cache + dfbench reference memo, ~/.cache/differometor_fast or $DFF_CACHE_DIR
+```
+
+| `value_and_grad`, batch 1, Apple M4 Max | startup | per call | XLA temp | peak RSS |
+|---|---:|---:|---:|---:|
+| before (round 3) | 42.8 s | 46–49 ms | 0.17 GB | 3.0–3.5 GB |
+| default now | 32.8 s | 40–41 ms | 0.17 GB | 3.0–3.3 GB |
+| warm `enable_startup_caches` | **12.5 s** | 40 ms | 0.17 GB | 2.8 GB |
+
+Every option gives the same bits as before; per-call times are unchanged within the
+machine's run-to-run noise. `joint_entries=True` (opt-in) evaluates the component functions
+of the three modulation setups together: 4,009 → 3,309 kernels, bitwise identical on CPU,
+and a GPU latency candidate awaiting GPU parity. `dff.clear_caches()` frees in-process
+caches in long sweeps. Details, the rejected ideas and the queued GPU experiments are in
+[docs/performance.md](docs/performance.md).
 
 ## Tests
 
@@ -259,6 +285,8 @@ pytest -m "not slow"      # unit tests only, < 1 min
   locked bit for bit on 3 topologies × 2 points (`scripts/record_baseline.py`).
 * `test_grids.py`, `test_bands.py`: the grids, `GridUIFOProblem`, the registry guard and
   per-kind parity on a root band and a dense-only band.
+* `test_footprint.py`: trace sharing, joint evaluation, the compilation cache, the reference
+  and guard memos, and a hash-seed-independent lowering, all bitwise against the default.
 * `test_units.py`: the LU-solve wrapper (bitwise equal to JAX's), the sparse LU (both level
   forms, all transposes), indexing helpers, scope errors, the health screen and `kind="auto"`.
 
@@ -268,6 +296,8 @@ Scripts (`scripts/`):
   GPU job with PASS/FAIL gate, shardable, resumable). Design points can be added from a
   JSONL file; none are shipped.
 * `bench.py`: the throughput and memory benchmark (each config in its own process).
+* `bench_startup.py`: per-phase startup time (wall and CPU), peak RSS, latency and an output
+  hash per footprint option, cold and warm cache ([docs/performance.md](docs/performance.md)).
 * `truth.py`: the double-double truth check.
 * `parity.py`, `bench.py` and `truth.py` take `--grid`; `band_report.py` summarises the
   per-band parity runs ([docs/bands.md](docs/bands.md)).
