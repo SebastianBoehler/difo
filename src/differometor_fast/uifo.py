@@ -113,6 +113,16 @@ def can_share_core(problem, n_checks=3, seed=12345):
     (When it fails, both are factorised separately; results are exact either way.)"""
     if hasattr(problem, "_fast_share_core"):
         return problem._fast_share_core
+    from ._cache import default_reference_cache, memo_bool
+    arrays = [x for d in (problem._ampl_arrays, problem._freq_arrays) for k, v in sorted(d.items())
+              for x in (k, np.asarray(v))]
+    ok = memo_bool("share_core", [n_checks, seed, np.asarray(problem.bounds), *arrays],
+                   lambda: _share_check(problem, n_checks, seed), disk=default_reference_cache() or None)
+    problem._fast_share_core = ok
+    return ok
+
+
+def _share_check(problem, n_checks, seed):
     rng = np.random.default_rng(seed)
     ok = True
     for _ in range(n_checks):
@@ -126,7 +136,6 @@ def can_share_core(problem, n_checks=3, seed=12345):
                                              np.asarray(jax.device_get(SC.dense_schur(pf, sf["s"]))))):
             ok = False
             break
-    problem._fast_share_core = ok
     return ok
 
 

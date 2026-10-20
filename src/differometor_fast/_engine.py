@@ -32,6 +32,7 @@ from . import _indexing as C
 from . import _schur as SC
 from . import _sparselu as SL
 from ._entries import eval_entries, make_entry_plan
+from ._shared import shared
 from ._linalg import lu_solve
 
 KINDS = ("root", "dense")
@@ -184,13 +185,16 @@ def factor(st):
         lu, _, perm = lax.linalg.lu(SC.dense_schur(st["plan"], st["s"]))
         return lu, perm
     lp = st["lu_plan"]
-    return vmap(lambda v: SL.factor(lp, v))(lax.stop_gradient(st["s"]))
+    fac = shared("factor", lp, lambda v: SL.factor(lp, v))
+    return vmap(fac)(lax.stop_gradient(st["s"]))
 
 
 def _solver(st, f, trans):
     if st["kind"] == "dense":
         return lambda x: lu_solve(f[0], f[1], x, trans)
-    return lambda x: SL.solve(st["lu_plan"], f, x, trans)
+    lp = st["lu_plan"]
+    sol = shared(("solve", trans), lp, lambda f_, x: SL.solve(lp, f_, x, trans))
+    return lambda x: sol(f, x)
 
 
 def core_solve(st, f, s, b_k):

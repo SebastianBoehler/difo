@@ -8,6 +8,8 @@ Public API:
 * ``patch_uifo_problem(problem)`` -- install the fast core on an existing ``UIFOProblem``.
 * ``grids`` -- dfbench's broadband grid and the GraviTune bands; ``make_uifo_problem(grid, ...)``.
 * ``VERIFIED_CONFIGS`` -- the (size, grid, sensitivity) configurations that passed parity.
+* ``enable_startup_caches()`` -- persistent compilation cache and dfbench reference memo
+  (bitwise neutral; see docs/performance.md).
 
 Requires 64-bit JAX; importing this package enables ``jax_enable_x64`` (differometor does too).
 """
@@ -18,6 +20,8 @@ jax.config.update("jax_enable_x64", True)
 
 from ._engine import CARRIER_REFINE, CORE_REFINE, KINDS  # noqa: E402
 from . import grids  # noqa: E402
+from ._cache import cache_dir, enable_compilation_cache, enable_startup_caches  # noqa: E402
+from ._shared import set_shared_traces, shared_traces_enabled  # noqa: E402
 from .grids import frequency_grid, grid_ids, make_uifo_problem  # noqa: E402
 from .simulate import fast_simulate  # noqa: E402
 from .uifo import (  # noqa: E402
@@ -31,7 +35,10 @@ __all__ = [
     "KINDS",
     "VERIFIED_CONFIGS",
     "VerifiedConfig",
+    "cache_dir",
     "can_share_core",
+    "enable_compilation_cache",
+    "enable_startup_caches",
     "fast_simulate",
     "frequency_grid",
     "grid_ids",
@@ -42,5 +49,7 @@ __all__ = [
     "make_fast_problem",
     "make_uifo_problem",
     "patch_uifo_problem",
+    "set_shared_traces",
+    "shared_traces_enabled",
     "verified_config",
 ]
