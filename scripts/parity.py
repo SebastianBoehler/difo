@@ -13,6 +13,8 @@ Implementations:
   fastb   the default engine through vmap over all points of a topology (the optimizer path)
   plain   root LU with carrier refine 3 and no core refinement (diagnostic)
   dense   the dense-LU fallback (with the default refinement)
+  jointb  the default engine with joint component evaluation (``joint_entries=True``), vmap
+  noshare the default engine with trace sharing off (``shared_traces=False``)
 Also recorded: the conditioning floor (refin at x * (1 +- eps)) and static-pivot health.
 ``--grid`` runs on another frequency grid (``differometor_fast.grids``; the fast cores are
 built with allow_unverified=True so unregistered grids can be checked); ``--screen`` also
@@ -42,7 +44,9 @@ from differometor_fast.health import pivot_health
 GROUPS = ("hard", "soft", "detector")
 TOL_LOSS, TOL_GRAD = 1e-12, 1e-9
 CORES = {"fast": dict(kind="root"), "fastb": dict(kind="root"), "plain": dict(kind="root", core_refine=0),
-         "dense": dict(kind="dense")}
+         "dense": dict(kind="dense"), "jointb": dict(kind="root", joint_entries=True),
+         "noshare": dict(kind="root", shared_traces=False)}
+BATCHED = ("fastb", "jointb")
 
 
 def x_functions(prob, impls):
@@ -51,7 +55,7 @@ def x_functions(prob, impls):
         core = {"ref": lambda: R.differometor_eval_core(prob), "refin": lambda: R.refined_eval_core(prob)}.get(
             name, lambda: dff.make_eval_core(prob, allow_unverified=True, **CORES[name]))()
         vg = jax.value_and_grad(R.objective_x(prob, core), has_aux=True)
-        fns[name] = jax.jit(jax.vmap(vg)) if name == "fastb" else jax.jit(vg)
+        fns[name] = jax.jit(jax.vmap(vg)) if name in BATCHED else jax.jit(vg)
     return fns
 
 
@@ -111,15 +115,16 @@ def run_topology(seed, n_rand, n_edge, designs, impls, grid=dff.grids.DEFAULT_GR
     health = jax.jit(pivot_health(prob))
     t_build = time.perf_counter() - t0
     pts = points_for(seed, prob, n_rand, n_edge, designs)
-    batched = jax.device_get(fns["fastb"](jnp.asarray(np.stack([p[1] for p in pts])))) if "fastb" in fns else None
+    xs_all = jnp.asarray(np.stack([p[1] for p in pts]))
+    batched = {k: jax.device_get(fns[k](xs_all)) for k in BATCHED if k in fns}
     rows = []
     for i_pt, (tag, x, best) in enumerate(pts):
         x = jnp.asarray(x)
         jac = dxdz(x, prob.bounds)
         t1 = time.perf_counter()
-        out = {k: jax.device_get(f(x)) for k, f in fns.items() if k != "fastb"}
-        if batched is not None:
-            out["fastb"] = jax.tree_util.tree_map(lambda v: v[i_pt], batched)
+        out = {k: jax.device_get(f(x)) for k, f in fns.items() if k not in BATCHED}
+        for k, res in batched.items():
+            out[k] = jax.tree_util.tree_map(lambda v: v[i_pt], res)
         lo, hi = np.asarray(prob.bounds[0]), np.asarray(prob.bounds[1])
         s = np.clip((np.asarray(x) - lo) / (hi - lo), 1e-300, 1 - 1e-16)
         h = jax.device_get(health(jnp.asarray(np.log(s) - np.log1p(-s))))
