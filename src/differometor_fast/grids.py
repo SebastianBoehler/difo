@@ -122,10 +122,21 @@ def __getattr__(name):
     raise AttributeError(name)
 
 
-def make_uifo_problem(frequency_grid=DEFAULT_GRID, **kwargs):
+def make_uifo_problem(frequency_grid=DEFAULT_GRID, *, reference_cache=None, **kwargs):
     """A dfbench ``UIFOProblem`` on ``frequency_grid``; the plain ``UIFOProblem`` for the
-    dfbench default grid (so the default path is unchanged)."""
-    if frequency_grid == DEFAULT_GRID:
-        from dfbench.problems.uifo.uifo_problem import UIFOProblem
-        return UIFOProblem(**kwargs)
-    return _grid_problem_class()(frequency_grid=frequency_grid, **kwargs)
+    dfbench default grid (so the default path is unchanged).
+
+    reference_cache: reuse dfbench's Voyager reference simulation, which depends only on
+    the grid (``_cache.reusing_reference``): ``True`` (in process and in the default cache
+    directory), a directory, or ``"memory"`` (in process only).  Default: off, unless
+    ``enable_startup_caches()`` was called.  Bitwise identical either way."""
+    from contextlib import nullcontext
+
+    from ._cache import default_reference_cache, reusing_reference
+    rc = default_reference_cache() if reference_cache is None else reference_cache
+    ctx = reusing_reference(None if rc == "memory" else rc) if rc else nullcontext()
+    with ctx:
+        if frequency_grid == DEFAULT_GRID:
+            from dfbench.problems.uifo.uifo_problem import UIFOProblem
+            return UIFOProblem(**kwargs)
+        return _grid_problem_class()(frequency_grid=frequency_grid, **kwargs)
