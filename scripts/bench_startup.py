@@ -3,7 +3,7 @@
 Each (option set, mode, batch) runs in a fresh subprocess and records, per phase, the
 wall and process-CPU seconds: import, problem build (dfbench UIFOProblem, incl. the
 Voyager reference simulation), patch (fast core, incl. the share-core guard), trace,
-lower, compile, first call; then the steady per-call latency (median / min over reps,
+lower, compile, first call (with the peak RSS after each); then the steady per-call latency (median / min over reps,
 wall and CPU), the XLA temporary memory (memory_analysis) and the process peak RSS.
 CPU seconds are reported next to wall seconds because shared machines inflate wall time.
 
@@ -38,10 +38,15 @@ XLA_OPTS = {"xla1": "--xla_cpu_multi_thread_eigen=false intra_op_parallelism_thr
             "nollvm": "--xla_llvm_disable_expensive_passes=true"}
 
 
+def _rss():
+    r = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return r if sys.platform == "darwin" else r * 1024  # bytes on macOS, KiB on Linux
+
+
 def _clock(rows, name, fn):
     c, w = time.process_time(), time.perf_counter()
     out = fn()
-    rows[name] = dict(wall=time.perf_counter() - w, cpu=time.process_time() - c)
+    rows[name] = dict(wall=time.perf_counter() - w, cpu=time.process_time() - c, peak_rss=_rss())
     return out
 
 
@@ -65,7 +70,7 @@ def single(opts, mode, batch, reps, seed, grid, cache_dir):
     from differometor.utils import sigmoid_bounding
 
     import differometor_fast as dff
-    ph["import"] = dict(wall=time.perf_counter() - w0, cpu=time.process_time() - c0)
+    ph["import"] = dict(wall=time.perf_counter() - w0, cpu=time.process_time() - c0, peak_rss=_rss())
     if "noshare" in opts:
         dff.set_shared_traces(False)
     if "joint" in opts:
@@ -98,8 +103,7 @@ def single(opts, mode, batch, reps, seed, grid, cache_dir):
         walls.append(time.perf_counter() - w)
         cpus.append(time.process_time() - c)
     startup = dict(wall=sum(p["wall"] for p in ph.values()), cpu=sum(p["cpu"] for p in ph.values()))
-    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    rss = rss if sys.platform == "darwin" else rss * 1024  # bytes on macOS, KiB on Linux
+    rss = _rss()
     row = dict(opts=",".join(sorted(opts)), mode=mode, batch=batch, seed=seed, grid=grid,
                device=str(jax.devices()[0]), phases=ph, startup=startup, temp_bytes=temp,
                peak_rss_bytes=int(rss), call_ms_median=1e3 * statistics.median(walls),

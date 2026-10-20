@@ -227,9 +227,10 @@ different `--out` files to run them in parallel. To test every preset, omit `--v
 
 ## Next levers (not implemented)
 
-* **Merge component evaluation across setups.** q, ampl and freq evaluate largely the same
-  component functions on the same parameters, so one grouped pass could feed all three.
-  This would remove a large part of the ~800 component kernels.
+* **Merge component evaluation across setups.** Implemented on branch `perf-footprint` as
+  `joint_entries=True` (bench variants `v1-joint`, `r3-root96-joint`): one call per
+  component function for the carrier, signal and noise entries of all three setups.
+  Bitwise identical on CPU; 4,009 → 3,309 entry kernels. See [performance.md](performance.md).
 * **Supernodal levels.** Merge consecutive levels with few pivots into small dense blocks.
   This is a generalisation of the wider root, applied to interior separators.
 * **Optimiser side.** Once the core is fast, dfbench's per-call host work (aux
