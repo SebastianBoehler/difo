@@ -87,6 +87,26 @@ Bold marks a failure of the pass rule. Plain differometor was off by up to 3.5e-
 3.4e-3 in loss on every band, in each case at the saturated point `edge0` of 1428616627.
 It never flipped feasibility here.
 
+## Re-verification with the lean core (2026-10-24)
+
+The core changes of [profile-2026-10-24.md](profile-2026-10-24.md) (one carrier solve for all
+setups, exact sweep dependence, and on CPU the in-place level form and native complex indexing)
+were re-checked on every band with the protocol above: the same topologies, points and designs,
+the refined reference, the same pass rule. On the 7 dense-only bands only the dense fallback was
+run (the root engine is not registered there). Plain differometor and the health screen were not
+re-run; they do not gate.
+
+| | bands | points | default engine (root bands) | dense fallback | result |
+|---|---:|---:|---|---|---|
+| CPU (M4 Max) | 26 | 512 | worst loss 3.2e-11, grad 4.4e-8 | worst loss 2.2e-10, grad 8.6e-8 | **PASS**, no point beyond 10× the floor, identical feasibility |
+| A100 | 10 (7 dense-only, post_merger, supernova, 29_166) | 197 | worst loss 2.5e-11, grad 2.3e-8 | worst loss 1.5e-10, grad 5.9e-8 | **PASS**, same criteria |
+
+Per band the errors sit at the level of the 2026-10-18 run (above), sometimes slightly lower,
+sometimes slightly higher, as round-off differences do. This is also the first GPU parity on
+the bands. Raw rows and per-band summaries: `bands/parity_lean_raw.jsonl.gz`,
+`bands/parity_lean_summary.json` (CPU), `bands/parity_lean_gpu_raw.jsonl.gz`,
+`bands/parity_lean_gpu_summary.json` (A100).
+
 ## The low-frequency failure
 
 Every failure of the root engine happens at one point: the deep design `s2fe` of the
@@ -157,8 +177,9 @@ README were measured on broadband only.
   designs and 3 deep designs (18 points per band). The original broadband protocol ran 55
   topologies and 209 designs, on CPU and on an A100. The decisive point (`s2fe`) is in
   every band's set.
-* CPU only (Apple M4 Max). No GPU parity has been run on the bands; the GPU command is
-  below. It was not launched.
+* The 2026-10-18 run was CPU only. The 2026-10-24 re-verification added A100 parity on 10 bands
+  (the 7 dense-only bands, post_merger, supernova, 29_166); the other 16 root bands are
+  CPU-verified only.
 * The designs were optimised for broadband. Band-optimised designs, such as GraviTune's
   own runs, may reach other near-resonant regions.
 * `fast_simulate` (the differometor-level drop-in) still checks only the sweep shape (1
@@ -166,7 +187,7 @@ README were measured on broadband only.
   registry applies to the dfbench integration (`make_eval_core`, `patch_uifo_problem`,
   `make_fast_problem`, `make_fast_objective`).
 
-GPU parity for one band (each band is a separate job; none was launched). On a dense-only
+GPU parity for one band (each band is a separate job). On a dense-only
 band, gate only the dense fallback (`--impls ref refin dense`), because the root engine is
 known to fail there:
 
