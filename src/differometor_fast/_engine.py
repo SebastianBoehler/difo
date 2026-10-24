@@ -135,11 +135,13 @@ def signal_inputs(a, parameters):
     return parameters, ep, sm
 
 
-def signal_finish(a, parameters, ep, sm, carrier, v=None):
+def signal_positions(a, ep, sm, n_carrier):
+    """Positions of the dynamic signal entries (updated entries, then carrier-placed static
+    ones), the w slot of each carrier placement, the extra positions and the Schur plan
+    (numpy only; ``n_carrier``: length of the carrier solution)."""
     n, ncol = sm.shape
     place = C.static(a["signal_carrier_placing_indices"])
     p_rows, p_cols = place[0] % n, place[1] % ncol
-    cidx = C.static(a["signal_carrier_indices"]).ravel()
     key = {(int(r), int(c)): i for i, (r, c) in enumerate(zip(ep.rows, ep.cols))}
     if len(key) != len(ep.rows):
         raise NotImplementedError("duplicate updated signal-matrix positions")
@@ -152,16 +154,22 @@ def signal_finish(a, parameters, ep, sm, carrier, v=None):
     d_rows = np.concatenate([ep.rows, extra[:, 0]])
     d_cols = np.concatenate([ep.cols, extra[:, 1]])
     slot = np.array([key[(int(r), int(c))] for r, c in zip(p_rows, p_cols)], dtype=np.int64)
+    rr, cc = np.meshgrid(np.arange(n), np.arange(ncol), indexing="ij")
+    static = np.where(_conj_mask(rr, cc, n_carrier), np.conj(sm), sm)
+    return d_rows, d_cols, slot, extra, SC.make_plan(static, d_rows, d_cols)
+
+
+def signal_finish(a, parameters, ep, sm, carrier, v=None):
+    c = carrier.shape[1]
+    d_rows, d_cols, slot, extra, plan = signal_positions(a, ep, sm, c)
+    cidx = C.static(a["signal_carrier_indices"]).ravel()
     v = eval_entries(ep, parameters) if v is None else v
     rows = parameters.shape[0]
     w = jnp.concatenate([v, jnp.broadcast_to(jnp.asarray(sm[extra[:, 0], extra[:, 1]]), (rows, len(extra)))], 1)
     w = C.set_at(w, slot, -C.take(w, slot, 1) * C.take(carrier, cidx, 1), 1)
-    c = carrier.shape[1]
     conj = np.nonzero(_conj_mask(d_rows, d_cols, c))[0]
     w = C.set_at(w, conj, jnp.conj(C.take(w, conj, 1)), 1)
-    rr, cc = np.meshgrid(np.arange(n), np.arange(ncol), indexing="ij")
-    static = np.where(_conj_mask(rr, cc, c), np.conj(sm), sm)
-    return parameters, SC.make_plan(static, d_rows, d_cols), w
+    return parameters, plan, w
 
 
 def selections(a, qhd, carrier, rows):
@@ -185,10 +193,15 @@ def lu_plan(plan):
     return _LU_PLANS[key]
 
 
-def setup_state(a, x, kind="root", carrier_refine=CARRIER_REFINE, core_refine=CORE_REFINE):
+def setup_state(a, x, kind="root", carrier_refine=CARRIER_REFINE, core_refine=CORE_REFINE, carrier=None):
+    """carrier: the carrier solution of another setup that provably solves the same carrier
+    system (``_shareproof.same_carrier``); then only this setup's parameters are built."""
     if kind not in KINDS:
         raise ValueError(f"kind must be one of {KINDS}, got {kind!r}")
-    parameters, qhd, carrier = carrier_stage(a, x, carrier_refine)
+    if carrier is None:
+        parameters, qhd, carrier = carrier_stage(a, x, carrier_refine)
+    else:
+        parameters, qhd = carrier_inputs(a, x)[:2]
     parameters, plan, w = signal_stage(a, parameters, carrier)
     return make_state(a, parameters, qhd, carrier, plan, w, kind, core_refine)
 
@@ -206,16 +219,16 @@ def factor(st):
     if st["kind"] == "dense":
         lu, _, perm = lax.linalg.lu(SC.dense_schur(st["plan"], st["s"]))
         return lu, perm
-    lp = st["lu_plan"]
-    fac = shared("factor", lp, lambda v: SL.factor(lp, v))
+    lp, mode = st["lu_plan"], SL.level_mode()
+    fac = shared(("factor", mode), lp, lambda v: SL.factor(lp, v, mode))
     return vmap(fac)(lax.stop_gradient(st["s"]))
 
 
 def _solver(st, f, trans):
     if st["kind"] == "dense":
         return lambda x: lu_solve(f[0], f[1], x, trans)
-    lp = st["lu_plan"]
-    sol = shared(("solve", trans), lp, lambda f_, x: SL.solve(lp, f_, x, trans))
+    lp, mode = st["lu_plan"], SL.level_mode()
+    sol = shared(("solve", trans, mode), lp, lambda f_, x: SL.solve(lp, f_, x, trans, mode))
     return lambda x: sol(f, x)
 
 

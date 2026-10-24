@@ -20,6 +20,8 @@ options (comma-combinable, e.g. ``cache,noshare``):
   O0        XLA_FLAGS --xla_backend_optimization_level=0 (cheaper LLVM codegen)
   nollvm    XLA_FLAGS --xla_llvm_disable_expensive_passes=true
   objective dfbench Objective(jit_vmaps=True).vmap_value(_and_grad)_aux instead of raw jit
+  legacy    the defaults before docs/profile-2026-10-24.md: numerical share-core guard (static
+            proof off), concat level form, one carrier solve per setup
 --runs 2 runs every point twice with the same cache directory (cold, then warm).
 """
 import argparse
@@ -77,8 +79,13 @@ def single(opts, mode, batch, reps, seed, grid, cache_dir):
         dff.set_joint_entries(True)
     if "cache" in opts:
         dff.enable_startup_caches(cache_dir)
+    kw = {}
+    if "legacy" in opts:
+        from differometor_fast import _shareproof
+        _shareproof.same_s = lambda a, f: False
+        kw = dict(level_mode="concat", share_carrier=False)
     prob = _clock(ph, "build", lambda: dff.make_uifo_problem(grid, size=3, topology_seed=seed))
-    _clock(ph, "patch", lambda: dff.patch_uifo_problem(prob, "root"))
+    _clock(ph, "patch", lambda: dff.patch_uifo_problem(prob, "root", **kw))
     z = jnp.asarray(np.random.default_rng(0).normal(0, 2, (batch, prob.n_params)))
     if "objective" in opts:
         from dfbench import Objective

@@ -4,6 +4,11 @@ regression test ``tests/test_baseline.py``.
 
     python scripts/record_baseline.py            # writes tests/data/baseline_default.json
     python scripts/record_baseline.py --check    # compare instead of writing
+    python scripts/record_baseline.py --legacy --check   # the pre-2026-10-24 default, pinned
+
+``--legacy`` pins the options that were the default before docs/profile-2026-10-24.md
+(``level_mode="concat"``, ``share_carrier=False``); tests/data/baseline_legacy.json holds
+the bits that default produced, so the old path stays locked bit for bit.
 """
 from __future__ import annotations
 
@@ -26,7 +31,10 @@ from differometor_fast import reference as R  # noqa: E402
 
 SEEDS = [1491006541, 2026, 1428616627]
 TAGS = ["rand0", "edge0"]
-OUT = pathlib.Path(__file__).resolve().parents[1] / "tests" / "data" / "baseline_default.json"
+DATA = pathlib.Path(__file__).resolve().parents[1] / "tests" / "data"
+OUT = DATA / "baseline_default.json"
+LEGACY = DATA / "baseline_legacy.json"
+LEGACY_OPTIONS = dict(level_mode="concat", share_carrier=False)
 
 
 def _hex(a):
@@ -34,11 +42,11 @@ def _hex(a):
     return [float(v).hex() for v in np.ravel(np.asarray(a, dtype=float))]
 
 
-def compute(seeds=SEEDS, tags=TAGS):
+def compute(seeds=SEEDS, tags=TAGS, **core_kwargs):
     out = {}
     for seed in seeds:
         prob = problem(seed)
-        f = R.value_and_grad_x(prob, dff.make_eval_core(prob))
+        f = R.value_and_grad_x(prob, dff.make_eval_core(prob, **core_kwargs))
         pts = points(seed, prob)
         for tag in tags:
             (loss, aux), grad = jax.device_get(f(pts[tag]))
@@ -51,17 +59,19 @@ def compute(seeds=SEEDS, tags=TAGS):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--legacy", action="store_true", help="the pinned pre-2026-10-24 default (baseline_legacy.json)")
     a = ap.parse_args()
-    got = compute()
+    out = LEGACY if a.legacy else OUT
+    got = compute(**(LEGACY_OPTIONS if a.legacy else {}))
     if a.check:
-        ref = json.loads(OUT.read_text())["points"]
+        ref = json.loads(out.read_text())["points"]
         bad = [k for k in ref if ref[k] != got[k]]
         print("BIT-EXACT" if not bad else f"DIFFERS: {bad}")
         return 1 if bad else 0
     meta = dict(jax=jax.__version__, backend=jax.default_backend(), machine=platform.machine(),
-                system=platform.system(), note="recorded before the verified-configuration registry change")
-    OUT.write_text(json.dumps(dict(meta=meta, points=got), indent=0) + "\n")
-    print(f"wrote {OUT}")
+                system=platform.system(), options=LEGACY_OPTIONS if a.legacy else "defaults")
+    out.write_text(json.dumps(dict(meta=meta, points=got), indent=0) + "\n")
+    print(f"wrote {out}")
     return 0
 
 
