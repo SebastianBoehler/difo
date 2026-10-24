@@ -5,10 +5,17 @@ XLA:GPU cannot scatter elements wider than 64 bits natively; it rewrites such sc
 into a serial loop over the scatter indices.  Every helper here moves complex data as a
 trailing (re, im) float64 pair, so scatters stay parallel and the autodiff transposes of
 the gathers are float64 scatter-adds.  Real arrays pass through unchanged.
+
+Other backends (CPU) gather and scatter complex data natively: the views only cost copies
+there (~30 % of a CPU value_and_grad was (re, im) packing, docs/profile-2026-10-24.md).
+Gathers and copies move the same bits either way, and a complex scatter-add adds the real
+and imaginary parts in the same order; XLA fuses the two forms differently, so results agree
+to round-off.
 """
 
 from __future__ import annotations
 
+import jax
 import jax.numpy as jnp
 import numpy as np
 from jax import lax
@@ -22,6 +29,11 @@ def static(x, name="array"):
         raise TypeError(
             f"differometor_fast needs a concrete `{name}`: close over the arrays built by "
             "run_build_step instead of passing them through jit/vmap") from exc
+
+
+def complex_views():
+    """Complex data moves through float64 views on GPU only."""
+    return jax.default_backend() == "gpu"
 
 
 def ri(x):
@@ -39,7 +51,7 @@ def _ix(axis, idx):
 def take(x, idx, axis=0):
     """x[..., idx, ...] along ``axis`` (idx: static numpy or traced int array)."""
     axis = axis % x.ndim
-    if jnp.iscomplexobj(x):
+    if jnp.iscomplexobj(x) and complex_views():
         return cx(ri(x).at[_ix(axis, idx)].get(mode="promise_in_bounds"))
     return x.at[_ix(axis, idx)].get(mode="promise_in_bounds")
 
@@ -49,6 +61,8 @@ def add_at(x, idx, vals, axis=0):
     axis = axis % x.ndim
     if jnp.iscomplexobj(x) or jnp.iscomplexobj(vals):
         x, vals = jnp.asarray(x, jnp.complex128), jnp.asarray(vals, jnp.complex128)
+        if not complex_views():
+            return x.at[_ix(axis, idx)].add(vals)
         return cx(ri(x).at[_ix(axis, idx)].add(ri(vals)))
     return x.at[_ix(axis, idx)].add(vals)
 

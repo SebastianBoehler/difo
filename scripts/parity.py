@@ -15,11 +15,9 @@ Implementations:
   dense   the dense-LU fallback (with the default refinement)
   jointb  the default engine with joint component evaluation (``joint_entries=True``), vmap
   noshare the default engine with trace sharing off (``shared_traces=False``)
-  scatter / scatterb  the in-place ("scatter") sparse-LU level form (the CPU default since
-          2026-10-24), per point / vmap
-  sharecb one carrier solve for all three setups (``share_carrier``, default since 2026-10-24), vmap
-  leanb   scatter + share_carrier, vmap
-  legacyb the default before 2026-10-24 (concat level form, one carrier solve per setup), vmap
+  scatter / scatterb  the in-place ("scatter") sparse-LU level form (the CPU default; opt-in
+          on GPU), per point / vmap
+  ewb     the "elementwise" level form (the GPU default), vmap
 Also recorded: the conditioning floor (refin at x * (1 +- eps)) and static-pivot health.
 ``--grid`` runs on another frequency grid (``differometor_fast.grids``; the fast cores are
 built with allow_unverified=True so unregistered grids can be checked); ``--screen`` also
@@ -51,20 +49,15 @@ TOL_LOSS, TOL_GRAD = 1e-12, 1e-9
 CORES = {"fast": dict(kind="root"), "fastb": dict(kind="root"), "plain": dict(kind="root", core_refine=0),
          "dense": dict(kind="dense"), "jointb": dict(kind="root", joint_entries=True),
          "noshare": dict(kind="root", shared_traces=False), "scatter": dict(kind="root", level_mode="scatter"),
-         "scatterb": dict(kind="root", level_mode="scatter"), "sharecb": dict(kind="root", share_carrier=True),
-         "leanb": dict(kind="root", level_mode="scatter", share_carrier=True),
-         "legacyb": dict(kind="root", share_carrier=False)}  # + concat on CPU (x_functions)
-BATCHED = ("fastb", "jointb", "scatterb", "sharecb", "leanb", "legacyb")
+         "scatterb": dict(kind="root", level_mode="scatter"), "ewb": dict(kind="root", level_mode="elementwise")}
+BATCHED = ("fastb", "jointb", "scatterb", "ewb")
 
 
 def x_functions(prob, impls):
     fns = {}
     for name in impls:
-        kw = dict(CORES.get(name, {}))
-        if name == "legacyb" and jax.default_backend() == "cpu":
-            kw["level_mode"] = "concat"  # the CPU default before 2026-10-24 (GPU: elementwise, unchanged)
         core = {"ref": lambda: R.differometor_eval_core(prob), "refin": lambda: R.refined_eval_core(prob)}.get(
-            name, lambda: dff.make_eval_core(prob, allow_unverified=True, **kw))()
+            name, lambda: dff.make_eval_core(prob, allow_unverified=True, **CORES[name]))()
         vg = jax.value_and_grad(R.objective_x(prob, core), has_aux=True)
         fns[name] = jax.jit(jax.vmap(vg)) if name in BATCHED else jax.jit(vg)
     return fns

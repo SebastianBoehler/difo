@@ -5,12 +5,13 @@ All variants are compiled in one process on the same inputs, then called in alte
 temp bytes, and the agreement with the first variant (loss bit-equal, max relative loss and
 gradient differences).
 
-    python scripts/bench_lean.py --variants concat scatter concat+sc scatter+sc --modes vg value \
-        --batches 1 2 8 16 32 --out bench_lean_cpu.json
+    python scripts/bench_lean.py --variants elementwise scatter --modes vg value \
+        --batches 1 2 8 16 32 --out bench_lean_gpu.json
 
-A variant is "<level form>[+sc][+joint]": level form concat | scatter | elementwise | auto (the
-backend default); "+sc" one carrier solve for all setups (share_carrier); "+joint" joint
-component evaluation.  Options not named are off, so rows stay comparable across defaults.
+A variant is "<level form>[+joint]": level form scatter | elementwise | auto (the backend
+default); "+joint" joint component evaluation.  The rows in docs/profile/bench_lean_*.json
+also name options that were removed after that study (concat, +sc, +nodeps, +views; see the
+git history before the cleanup commit).
 """
 from __future__ import annotations
 
@@ -25,13 +26,12 @@ os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
 
 def options(variant):
     level, *flags = variant.split("+")
-    return dict(level_mode=None if level == "auto" else level, share_carrier="sc" in flags,
-                joint_entries="joint" in flags)
+    return dict(level_mode=None if level == "auto" else level, joint_entries="joint" in flags)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--variants", nargs="+", default=["concat", "scatter+sc"])
+    ap.add_argument("--variants", nargs="+", default=["elementwise", "scatter"])
     ap.add_argument("--modes", nargs="+", default=["vg", "value"])
     ap.add_argument("--batches", type=int, nargs="+", default=[1, 8])
     ap.add_argument("--seed", type=int, default=1491006541)

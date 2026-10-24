@@ -1,0 +1,61 @@
+{
+ "note": "CPU parity of the Round-2 default (native complex indexing on CPU, exact sweep dependence); fastb is that default",
+ "core": {
+  "n_points": 24,
+  "n_topologies": 8,
+  "fastb_vs_refin.loss_rel.max": 2.0319380999097717e-14,
+  "fastb_vs_refin.loss_rel.p50": 0.0,
+  "fastb_vs_refin.grad_rel.max": 2.0417309761230078e-14,
+  "fastb_vs_refin.grad_rel.p50": 7.186758616202623e-16,
+  "fastb_vs_refin.gradz_rel.max": 1.1875161714333247e-11,
+  "fastb_vs_refin.gradz_rel.p50": 1.31205368910126e-15,
+  "fastb_vs_refin.powers_rel.max": 7.623584973846541e-15,
+  "fastb_vs_refin.powers_rel.p50": 0.0,
+  "fastb_vs_refin.violations_abs.max": 5.551115123125783e-16,
+  "fastb_vs_refin.violations_abs.p50": 0.0,
+  "fastb_vs_refin.feasible_equal.all": true,
+  "fastb_vs_refin.finite.all": true,
+  "fastb_vs_refin.failures_beyond_10x_floor": [],
+  "floor.loss_rel.max": 4.838768099057072e-07,
+  "floor.loss_rel.p50": 7.211704777460445e-16,
+  "floor.grad_rel.max": 4.155795093274537e-05,
+  "floor.grad_rel.p50": 2.8267163810015683e-14,
+  "pivot.q.max_growth": 94.11453829442814,
+  "pivot.ampl.max_growth": 188.1961014475749,
+  "pivot.freq.max_growth": 188.1961014475749,
+  "share_core.topologies_false": [],
+  "grids": [
+   "dfbench:broadband"
+  ],
+  "errors": []
+ },
+ "designs": {
+  "n_points": 21,
+  "n_topologies": 16,
+  "fastb_vs_refin.loss_rel.max": 1.9300306170941943e-11,
+  "fastb_vs_refin.loss_rel.p50": 3.4962295350442143e-12,
+  "fastb_vs_refin.grad_rel.max": 3.019561497774089e-08,
+  "fastb_vs_refin.grad_rel.p50": 6.456630281994464e-10,
+  "fastb_vs_refin.gradz_rel.max": 2.1962185392558198e-08,
+  "fastb_vs_refin.gradz_rel.p50": 8.033849884438135e-10,
+  "fastb_vs_refin.powers_rel.max": 5.000988128737996e-11,
+  "fastb_vs_refin.powers_rel.p50": 0.0,
+  "fastb_vs_refin.violations_abs.max": 0.0,
+  "fastb_vs_refin.violations_abs.p50": 0.0,
+  "fastb_vs_refin.feasible_equal.all": true,
+  "fastb_vs_refin.finite.all": true,
+  "fastb_vs_refin.failures_beyond_10x_floor": [],
+  "floor.loss_rel.max": 1.4496951720819648e-06,
+  "floor.loss_rel.p50": 7.388630793937101e-09,
+  "floor.grad_rel.max": 0.00873028452981241,
+  "floor.grad_rel.p50": 5.8640534547178075e-05,
+  "pivot.q.max_growth": 6935154526.454274,
+  "pivot.ampl.max_growth": 12205909.799728362,
+  "pivot.freq.max_growth": 12205909.799728362,
+  "share_core.topologies_false": [],
+  "grids": [
+   "dfbench:broadband"
+  ],
+  "errors": []
+ }
+}

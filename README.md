@@ -259,22 +259,23 @@ dff.enable_startup_caches()   # persistent XLA cache + dfbench reference memo, ~
 |---|---:|---:|---:|---:|
 | before (round 3) | 42.8 s | 46–49 ms | 0.17 GB | 3.0–3.5 GB |
 | perf-footprint default | 32.8 s | 39–41 ms | 0.17 GB | 3.0–3.3 GB |
-| **default now** (2026-10-24) | **24–25 s** | **24 ms** | 0.16 GB | 2.4–2.5 GB |
-| warm `enable_startup_caches` | **11.7 s** | 24 ms | 0.16 GB | 2.8 GB |
+| **default now** (2026-10-24) | **24–25 s** | **23 ms** | 0.16 GB | 2.4–2.5 GB |
+| warm `enable_startup_caches` | **11.7 s** | 23 ms | 0.16 GB | 2.8 GB |
 
 Since 2026-10-24 ([docs/profile-2026-10-24.md](docs/profile-2026-10-24.md), the profile against
-differometor and Finesse) the default core also solves the carrier system once for all three
-setups when a static proof shows they are the same (the loss is bitwise unchanged), and on CPU
-updates the sparse factor and solves in place instead of re-gathering them per level. CPU calls
-are 1.6–3.2× faster (value_and_grad 39 → 24 ms at batch 1, 382 → 144 ms at batch 8); on an A100
-value_and_grad at batch 1 drops from 15.3 to 11.3 ms and its cold start from 193 to 160 s. Gradients
-move by ≤ 1e-14 relative; both changes passed the parity protocol (CPU and A100). The previous
-default is `make_fast_objective(..., level_mode="concat", share_carrier=False)` and stays locked
-bit for bit by `tests/test_baseline.py`.
+differometor and Finesse) the default core solves the carrier system once for all three setups
+when a static proof shows they are the same, evaluates a component entry once per design unless
+it actually reads a swept parameter, and on CPU updates the sparse factor and solves in place and
+moves complex data natively (the (re, im) packing is kept for XLA:GPU, which needs it). CPU
+calls are 1.7–4× faster than before (value_and_grad 39 → 23 ms at batch 1, 382 → 120 ms at batch
+8); on an A100 value_and_grad at batch 1 drops from 15.3 to 11.3 ms and its cold start from 193 to
+160 s. Results move by round-off (gradients ≤ 1e-14 relative); every change passed the parity
+protocol on CPU and A100. The superseded code paths were removed; they are in the git history.
 
 `joint_entries=True` (opt-in) evaluates the component functions of the three modulation setups
-together (bitwise identical). On a GPU, `level_mode="scatter"` speeds up large batches (value at
-batch 8: 1.57×) but not batch 1. `dff.clear_caches()` frees in-process caches in long sweeps.
+together (bitwise identical). On a GPU, `level_mode="scatter"` speeds up large batches (1.4–2.2×
+from batch 8, 420 designs/s at batch 32 on one A100) but is ~10 % slower at batch 1, so it is the
+caller's choice (dfbench's inner `jit` hides the batch size from the core). `dff.clear_caches()` frees in-process caches in long sweeps.
 Details, the rejected ideas and the earlier GPU experiments are in
 [docs/performance.md](docs/performance.md).
 
@@ -293,16 +294,15 @@ pytest -m "not slow"      # unit tests only, < 1 min
   space-, amplitude- and frequency-modulation setups (carrier, signal, noise ≤ 1e-11).
 * `test_objective_swap.py`: the Objective-swap check above.
 * `test_baseline.py`: the default configuration's loss, gradient and violations are
-  locked bit for bit on 3 topologies × 2 points, and so is the pre-2026-10-24 default through
-  explicit options (`scripts/record_baseline.py [--legacy]`).
+  locked bit for bit on 3 topologies × 2 points (`scripts/record_baseline.py`).
 * `test_grids.py`, `test_bands.py`: the grids, `GridUIFOProblem`, the registry guard and
   per-kind parity on a root band and a dense-only band.
 * `test_footprint.py`: trace sharing, joint evaluation, the compilation cache, the reference
   and guard memos, and a hash-seed-independent lowering, all bitwise against the default.
-* `test_lean.py`: the static share proofs (and their rejection of real differences), the
-  scatter level form, and the new defaults against the legacy options.
-* `test_units.py`: the LU-solve wrapper (bitwise equal to JAX's), the sparse LU (both level
-  forms, all transposes), indexing helpers, scope errors, the health screen and `kind="auto"`.
+* `test_lean.py`: the static share proofs (and their rejection of real differences), the exact
+  sweep-dependence rule, and the two sparse-LU level forms against each other.
+* `test_units.py`: the LU-solve wrapper (bitwise equal to JAX's), the sparse LU (scatter and
+  elementwise level forms, all transposes), indexing helpers, scope errors, the health screen and `kind="auto"`.
 
 Scripts (`scripts/`):
 

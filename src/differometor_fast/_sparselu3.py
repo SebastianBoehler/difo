@@ -170,6 +170,17 @@ def _scan_run(tab, coef, x):
     return lax.scan(body, x, (ts, ci))[0]
 
 
+def _run_c(ops, coef, x, offs, base):
+    """The "concat" level form (the default engine dropped it; the round-3 engines keep it).
+    x: (n+1, k) with a zero last row; coef: all coefficients, op i at offs[base+i]."""
+    for i, (t, ts, tl, td, out) in enumerate(ops):
+        c = coef[offs[base + i]:offs[base + i + 1]].reshape(tl.shape)
+        tv = x[t] - jnp.sum(c[..., None] * x[ts], axis=1)
+        x = jnp.concatenate([x, tv], 0)[out]
+    return x
+
+
+
 def solve(plan: SL.LUPlan, factors, b, trans=0, mode="auto", tables: ScanTables | None = None):
     """As v1 ``solve`` with precomputed coefficients (and optionally scanned levels)."""
     lu, rlu, rperm, c0, c1 = factors
@@ -189,7 +200,7 @@ def solve(plan: SL.LUPlan, factors, b, trans=0, mode="auto", tables: ScanTables 
     else:
         ew = SL._mode(mode) == "elementwise"
         pre, post = (plan.esolve if ew else plan.fsolve)[min(trans, 1)]
-        x = (SL._run_e if ew else SL._run_c)(pre, coef, x, plan.scoef[min(trans, 1)][2], 0)
+        x = (SL._run_e if ew else _run_c)(pre, coef, x, plan.scoef[min(trans, 1)][2], 0)
     if n0 < n:
         x = jnp.concatenate([x[:n0], lu_solve(rlu, rperm, x[n0:n], trans), x[n:]], 0)
     if not trans:
@@ -197,6 +208,6 @@ def solve(plan: SL.LUPlan, factors, b, trans=0, mode="auto", tables: ScanTables 
     if tables is not None:
         x = _scan_run(post_t, coef, x)
     else:
-        x = (SL._run_e if ew else SL._run_c)(post, coef, x, plan.scoef[min(trans, 1)][2], len(pre))
+        x = (SL._run_e if ew else _run_c)(post, coef, x, plan.scoef[min(trans, 1)][2], len(pre))
     x = x[np.argsort(plan.order)]
     return x[:, 0] if vec else x

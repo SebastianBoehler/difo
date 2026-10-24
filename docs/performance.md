@@ -1,10 +1,10 @@
 # Footprint and speed (branch `perf-footprint`)
 
 > **Update 2026-10-24.** The profile in [profile-2026-10-24.md](profile-2026-10-24.md) changed
-> three defaults: the share-core guard is decided by a static proof (bitwise), one carrier solve
-> serves all three setups (`share_carrier`), and the CPU uses the in-place "scatter" level form.
-> The CPU per-call numbers below are the pre-change default, which is still available as
-> `level_mode="concat", share_carrier=False`.
+> the core: a static share-core proof, one carrier solve for all three setups, exact sweep
+> dependence of component entries, and on CPU the in-place "scatter" level form and native
+> complex indexing. The CPU per-call numbers below are the earlier default; the superseded code
+> paths were removed (git history before the 2026-10-24 cleanup commit).
 
 Goal: make differometor-fast pleasant on a laptop (startup, memory) and cheaper per call on a
 GPU, without moving a single bit of the default results. Everything below either is
