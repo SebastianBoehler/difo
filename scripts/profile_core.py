@@ -48,14 +48,11 @@ import time
 
 os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
 PHASES = ("entries", "carrier", "signal", "schur", "factor", "trisolve", "refine", "rhs", "noise", "other")
-VARIANTS = {"v1": {}, "v1-legacy": dict(share_carrier=False),  # + level_mode="concat" on CPU (build)
+VARIANTS = {"v1": {},
             "v1-joint": dict(joint_entries=True), "v1-dense": dict(kind="dense"),
             "v1-noshare": dict(shared_traces=False), "r3-root96": dict(engine="r3-root96"),
-            "v1-scatter": dict(level_mode="scatter", share_carrier=False),
-            "v1-sharec": dict(share_carrier=True),
-            "v1-lean": dict(level_mode="scatter", share_carrier=True)}
-# "v1" is the package default at run time (rows record the core's info); "v1-legacy" is the
-# default before 2026-10-24: one carrier solve per setup, concat level form on CPU.
+            "v1-scatter": dict(level_mode="scatter"), "v1-elementwise": dict(level_mode="elementwise")}
+# "v1" is the package default at run time (rows record the core's info).
 
 
 def _rss():
@@ -130,7 +127,6 @@ def op_names(hlo_text):
 
 # ------------------------------------------------------------------ one row
 def build(seed, variant, size, nfreq):
-    import jax
     from dfbench.problems.uifo.uifo_problem import UIFOProblem
 
     import differometor_fast as dff
@@ -138,10 +134,7 @@ def build(seed, variant, size, nfreq):
     if variant == "differometor":
         return prob
     unverified = size != 3 or nfreq != 50
-    kw = dict(VARIANTS[variant])
-    if variant == "v1-legacy" and jax.default_backend() == "cpu":
-        kw["level_mode"] = "concat"
-    return dff.patch_uifo_problem(prob, allow_unverified=unverified, **kw)
+    return dff.patch_uifo_problem(prob, allow_unverified=unverified, **VARIANTS[variant])
 
 
 def parse_trace(trace_dir, module, names, calls):

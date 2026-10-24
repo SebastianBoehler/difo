@@ -42,7 +42,7 @@ def _sparse_system(rng, n=60, density=0.06):
     return rows, cols, vals, dense
 
 
-@pytest.mark.parametrize("mode", ["concat", "elementwise"])
+@pytest.mark.parametrize("mode", ["scatter", "elementwise"])
 @pytest.mark.parametrize("trans", [0, 1, 2])
 def test_sparse_lu_solves(mode, trans):
     rng = np.random.default_rng(7)

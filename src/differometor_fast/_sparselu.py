@@ -82,7 +82,7 @@ class LUPlan:
     root_slots: np.ndarray  # (m, m)
     n_levels: int
     entry_map: np.ndarray  # (nnz+2,) slot -> input entry (pads: zero, one)
-    ffactor: tuple  # "concat" levels: (l_num, l_den, t_slot, t_l, t_d, t_u, out_map)
+    ffactor: tuple  # fused levels: (l_num, l_den, t_slot, t_l, t_d, t_u, out_map)
     fsolve: dict  # trans -> (pre ops, post ops); op: (t, ts, tl, td, out_map)
     efactor: tuple  # "elementwise" levels: (den, TL, TD, TU), each over all nnz+2 slots
     esolve: dict  # trans -> (pre, post); op: (TS, CI) over all n+1 rows
@@ -235,19 +235,17 @@ def _full_solve(n, op, off):
 
 
 # ------------------------------------------------------------------ numeric phase (one matrix)
-# Three level forms with the same arithmetic per written slot (unwritten slots get
+# Two level forms with the same arithmetic per written slot (unwritten slots get
 # x / 1 - 0 = x exactly); XLA may fuse, reduce and contract them differently, so their
 # results agree to round-off, not bit for bit:
-# * "concat": gather the T written slots, compute, re-gather [old | new] (work ~ T K, but
-#   every level copies the whole value vector: memory-bound at large batch on CPU);
-# * "scatter": the same T slots written in place (work ~ T K, no copy; on GPU through a
-#   float64 (re, im) view, since XLA:GPU serialises complex128 scatters);
+# * "scatter": gather the T written slots, compute, write them in place (work ~ T K; on GPU
+#   through a float64 (re, im) view, since XLA:GPU serialises complex128 scatters);
 # * "elementwise": one pass over all slots with padded tables (work ~ nnz K, a single
-#   loop fusion per level: preferred on GPU, where launches rather than flops dominate).
-# "auto" uses the form set per backend by ``set_level_mode`` (default: scatter on CPU,
-# elementwise on GPU, concat elsewhere; CPU used concat before docs/profile-2026-10-24.md).
-_AUTO = {"cpu": "scatter", "gpu": "elementwise"}
-LEVEL_MODES = ("concat", "scatter", "elementwise")
+#   loop fusion per level: faster on a GPU while it is launch-bound, i.e. at batch 1-2).
+# "auto" uses the form set per backend by ``set_level_mode``: scatter, except elementwise on
+# GPU (docs/profile-2026-10-24.md has the measurements).
+_AUTO = {"gpu": "elementwise"}
+LEVEL_MODES = ("scatter", "elementwise")
 
 
 def set_level_mode(mode, backend="cpu"):
@@ -255,13 +253,13 @@ def set_level_mode(mode, backend="cpu"):
     afterwards; returns the previous one."""
     if mode not in LEVEL_MODES:
         raise ValueError(f"mode must be one of {LEVEL_MODES}, got {mode!r}")
-    old = _AUTO.get(backend, "concat")
+    old = level_mode(backend)
     _AUTO[backend] = mode
     return old
 
 
 def level_mode(backend=None):
-    return _AUTO.get(backend or jax.default_backend(), "concat")
+    return _AUTO.get(backend or jax.default_backend(), "scatter")
 
 
 @contextlib.contextmanager
@@ -298,16 +296,11 @@ def factor(plan: LUPlan, values, mode="auto"):
     if mode == "elementwise":
         for den, tl, td, tu in plan.efactor:
             a = a / a[den] - jnp.sum(a[tl] / a[td] * a[tu], axis=-1)
-    elif mode == "scatter":
+    else:
         for l_num, l_den, t, tl, td, tu, _ in plan.ffactor:
             lv = a[l_num] / a[l_den]
             tv = a[t] - jnp.sum(a[tl] / a[td] * a[tu], axis=-1)
             a = _set(_set(a, l_num, lv), t, tv)
-    else:
-        for l_num, l_den, t, tl, td, tu, out in plan.ffactor:
-            lv = a[l_num] / a[l_den]
-            tv = a[t] - jnp.sum(a[tl] / a[td] * a[tu], axis=-1)
-            a = jnp.concatenate([a, lv, tv])[out]
     if plan.root_slots.size:
         rlu, _, rperm = lax.linalg.lu(a[plan.root_slots])
     else:
@@ -321,17 +314,9 @@ def _run_e(ops, coef, x, offs, base):
     return x
 
 
-def _run_c(ops, coef, x, offs, base):
-    """x: (n+1, k) with a zero last row; coef: all coefficients, op i at offs[base+i]."""
-    for i, (t, ts, tl, td, out) in enumerate(ops):
-        c = coef[offs[base + i]:offs[base + i + 1]].reshape(tl.shape)
-        tv = x[t] - jnp.sum(c[..., None] * x[ts], axis=1)
-        x = jnp.concatenate([x, tv], 0)[out]
-    return x
-
-
 def _run_s(ops, coef, x, offs, base):
-    """As ``_run_c`` with the T rows written in place."""
+    """x: (n+1, k) with a zero last row; coef: all coefficients, op i at offs[base+i]; the T
+    rows of each level are written in place."""
     for i, (t, ts, tl, td, out) in enumerate(ops):
         c = coef[offs[base + i]:offs[base + i + 1]].reshape(tl.shape)
         x = _set(x, t, x[t] - jnp.sum(c[..., None] * x[ts], axis=1))
@@ -350,7 +335,7 @@ def solve(plan: LUPlan, factors, b, trans=0, mode="auto"):
     pre, post = (plan.esolve if ew else plan.fsolve)[min(trans, 1)]
     tl, td, offs = plan.scoef[min(trans, 1)]
     coef = lu[tl] / lu[td]  # every L/U ratio of this solve, divided once
-    run = {"elementwise": _run_e, "scatter": _run_s}.get(mode, _run_c)
+    run = _run_e if ew else _run_s
     n0, n = plan.n0, plan.n
     scale = np.full(n + 1, plan.nnz + 1, np.int32)
     scale[:n0] = plan.diag[:n0]

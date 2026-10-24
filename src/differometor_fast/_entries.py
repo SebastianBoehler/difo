@@ -9,6 +9,7 @@ parameter (e.g. the frequency) are evaluated once instead of once per sweep row.
 
 from __future__ import annotations
 
+import functools
 from dataclasses import dataclass
 
 import jax.numpy as jnp
@@ -29,6 +30,22 @@ class EntryPlan:
     cols: np.ndarray  # (M,) matrix column of output m
 
 
+@functools.lru_cache(maxsize=None)
+def used_inputs(g, n):
+    """Which of the ``n`` input slots ``FUNCTIONS[g]`` reads (structurally: the inputs the
+    traced function's outputs depend on), as a bool tuple.  Unused slots are padding, which
+    differometor fills with parameter 0; a function that cannot be traced on a tuple of
+    scalars counts as reading every slot."""
+    import jax
+    from jax._src.interpreters import partial_eval as pe
+    try:
+        closed = jax.make_jaxpr(lambda *s: FUNCTIONS[g](tuple(s)))(*([np.float64(0.5)] * n))
+    except Exception:  # noqa: BLE001  (a function that needs a real array: assume all inputs)
+        return (True,) * n
+    _, used = pe.dce_jaxpr(closed.jaxpr, [True] * len(closed.jaxpr.outvars))
+    return tuple(bool(u) for u in used)
+
+
 def make_entry_plan(fii, fidx, out, mat, shape, changing, canonical=False):
     """Group the K component evaluations by function index and by sweep dependence.
 
@@ -37,10 +54,17 @@ def make_entry_plan(fii, fidx, out, mat, shape, changing, canonical=False):
     order the entries by position, provided no row receives more than two entries (then
     any order gives the same bits: (0 + a) + b == (0 + b) + a).  differometor's build
     orders such duplicates by Python's string hash (``PYTHONHASHSEED``), which otherwise
-    changes the lowered program, and so the persistent-cache key, between processes."""
+    changes the lowered program, and so the persistent-cache key, between processes.
+
+    An entry depends on the sweep only if a slot its function actually reads (``used_inputs``)
+    holds a swept parameter; the unused padding slots hold parameter 0 (the carrier sweep)
+    and would otherwise make every entry sweep-dependent (evaluated once per sweep row)."""
     fii, fidx, out, mat = (C.static(v) for v in (fii, fidx, out, mat))
     fidx = np.clip(fidx, 0, len(FUNCTIONS) - 1)  # lax.switch clamps out-of-range indices
-    dep = np.isin(fii, np.asarray(changing).ravel()).any(axis=1) if fii.size else np.zeros(len(fidx), bool)
+    reads = np.isin(fii, np.asarray(changing).ravel()) if fii.size else np.zeros((len(fidx), 0), bool)
+    if fii.size:
+        reads &= np.array([used_inputs(int(g), fii.shape[1]) for g in fidx], bool).reshape(reads.shape)
+    dep = reads.any(axis=1) if fii.size else np.zeros(len(fidx), bool)
     groups, offset, slot = [], 0, np.full((len(fidx), 4), -1)
     for g in np.unique(fidx):
         for is_dep in (False, True):

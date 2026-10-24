@@ -152,7 +152,7 @@ def main():
         fig_scaling(plt, series, os.path.join(a.out, fname), key, ylabel, per)
     abc, abg = load(a.ab_cpu), load(a.ab_gpu)
     if abc or abg:
-        cpu_l = {("concat", m): f"{m} before" for m in ("vg", "value")}
+        cpu_l = {("concat", m): f"{m} before" for m in ("vg", "value")}  # rows recorded before the cleanup
         cpu_l.update({("scatter+sc", m): f"{m} now" for m in ("vg", "value")})
         gpu_l = {("auto", m): f"{m} before" for m in ("vg", "value")}
         gpu_l.update({("auto+sc", m): f"{m} now" for m in ("vg", "value")})
