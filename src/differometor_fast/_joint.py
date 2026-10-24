@@ -29,30 +29,33 @@ def joint_entries_enabled() -> bool:
 
 
 def setup_states(dicts, x, kind="root", carrier_refine=E.CARRIER_REFINE, core_refine=E.CORE_REFINE,
-                 noise=(True, False, False), finish=None):
+                 noise=(True, False, False), finish=None, share_carrier=False):
     """``[E.setup_state(a, x, kind, ...) for a in dicts]`` with joint entry evaluation;
     ``noise[i]``: also precompute the noise-source entries of setup i (``st["nv"]``).
     ``finish(a, parameters, qhd, carrier, plan, w, nv=...)`` builds each state (default:
-    the v1 state for ``kind`` / ``core_refine``; the round-3 engines pass their own)."""
+    the v1 state for ``kind`` / ``core_refine``; the round-3 engines pass their own).
+    share_carrier: every setup reuses the carrier solution of the first one (only when
+    ``_shareproof.same_carrier`` holds for them)."""
     if kind not in E.KINDS:
         raise ValueError(f"kind must be one of {E.KINDS}, got {kind!r}")
     if finish is None:
         def finish(*args, nv):
             return E.make_state(*args, kind, core_refine, nv=nv)
     pre, jobs = [], []
-    for a, want_noise in zip(dicts, noise):
+    for i, (a, want_noise) in enumerate(zip(dicts, noise)):
         pc, qhd, epc, cm = E.carrier_inputs(a, x)
         ps, eps, sm = E.signal_inputs(a, pc)
-        jobs += [(epc, pc), (eps, ps)]
+        jobs += ([] if share_carrier and i else [(epc, pc)]) + [(eps, ps)]
         if want_noise:
             jobs.append((E.noise_plan(a)[0], ps))
         pre.append((a, pc, qhd, epc, cm, ps, eps, sm, want_noise))
     vals = iter(eval_entries_many(jobs))
-    states = []
+    states, carrier = [], None
     for a, pc, qhd, epc, cm, ps, eps, sm, want_noise in pre:
-        wc, vs = next(vals), next(vals)
+        if not (share_carrier and states):
+            _, _, carrier = E.carrier_solve(a, pc, qhd, epc, cm, carrier_refine, w=next(vals))
+        vs = next(vals)
         nv = next(vals) if want_noise else None
-        _, _, carrier = E.carrier_solve(a, pc, qhd, epc, cm, carrier_refine, w=wc)
         parameters, plan, w = E.signal_finish(a, ps, eps, sm, carrier, v=vs)
         states.append(finish(a, parameters, qhd, carrier, plan, w, nv=nv))
     return states

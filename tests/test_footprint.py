@@ -104,16 +104,19 @@ def test_reference_memo_bitwise(tmp_path):
 
 
 @pytest.mark.slow
-def test_share_core_memo_same_decision():
+def test_share_core_memo_same_decision(monkeypatch):
+    """With the static proof disabled, the numerical guard decides and its memo is used."""
     import differometor_fast as dff
-    from differometor_fast import _cache, uifo
+    from differometor_fast import _cache, _shareproof, uifo
     prob = problem(2026)
     vars(prob).pop("_fast_share_core", None)
     expect = uifo._share_check(prob, 3, 12345)
+    monkeypatch.setattr(_shareproof, "same_s", lambda a, f: False)
     _cache._MEMO.clear()
     assert dff.can_share_core(prob) == expect
     vars(prob).pop("_fast_share_core", None)
     assert dff.can_share_core(prob) == expect  # in-process memo
+    vars(prob).pop("_fast_share_core", None)
 
 
 @pytest.mark.slow

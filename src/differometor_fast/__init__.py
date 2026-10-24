@@ -23,10 +23,11 @@ from . import grids  # noqa: E402
 from ._cache import cache_dir, clear_caches, enable_compilation_cache, enable_startup_caches  # noqa: E402
 from ._joint import joint_entries_enabled, set_joint_entries  # noqa: E402
 from ._shared import set_shared_traces, shared_traces_enabled  # noqa: E402
+from ._sparselu import level_mode, set_level_mode  # noqa: E402
 from .grids import frequency_grid, grid_ids, make_uifo_problem  # noqa: E402
 from .simulate import fast_simulate  # noqa: E402
 from .uifo import (  # noqa: E402
-    VERIFIED_CONFIGS, VerifiedConfig, can_share_core, verified_config, jit_objective_vmaps, make_eval_core, make_fast_objective, make_fast_problem, patch_uifo_problem)
+    VERIFIED_CONFIGS, VerifiedConfig, can_share_carrier, can_share_core, verified_config, jit_objective_vmaps, make_eval_core, make_fast_objective, make_fast_problem, patch_uifo_problem)
 
 __version__ = "0.1.0"
 
@@ -37,6 +38,7 @@ __all__ = [
     "VERIFIED_CONFIGS",
     "VerifiedConfig",
     "cache_dir",
+    "can_share_carrier",
     "can_share_core",
     "clear_caches",
     "enable_compilation_cache",
@@ -46,6 +48,7 @@ __all__ = [
     "grid_ids",
     "grids",
     "joint_entries_enabled",
+    "level_mode",
     "jit_objective_vmaps",
     "make_eval_core",
     "make_fast_objective",
@@ -53,6 +56,7 @@ __all__ = [
     "make_uifo_problem",
     "patch_uifo_problem",
     "set_joint_entries",
+    "set_level_mode",
     "set_shared_traces",
     "shared_traces_enabled",
     "verified_config",

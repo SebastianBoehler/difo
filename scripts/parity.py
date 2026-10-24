@@ -15,6 +15,11 @@ Implementations:
   dense   the dense-LU fallback (with the default refinement)
   jointb  the default engine with joint component evaluation (``joint_entries=True``), vmap
   noshare the default engine with trace sharing off (``shared_traces=False``)
+  scatter / scatterb  the in-place ("scatter") sparse-LU level form (the CPU default since
+          2026-10-24), per point / vmap
+  sharecb one carrier solve for all three setups (``share_carrier``, default since 2026-10-24), vmap
+  leanb   scatter + share_carrier, vmap
+  legacyb the default before 2026-10-24 (concat level form, one carrier solve per setup), vmap
 Also recorded: the conditioning floor (refin at x * (1 +- eps)) and static-pivot health.
 ``--grid`` runs on another frequency grid (``differometor_fast.grids``; the fast cores are
 built with allow_unverified=True so unregistered grids can be checked); ``--screen`` also
@@ -45,8 +50,11 @@ GROUPS = ("hard", "soft", "detector")
 TOL_LOSS, TOL_GRAD = 1e-12, 1e-9
 CORES = {"fast": dict(kind="root"), "fastb": dict(kind="root"), "plain": dict(kind="root", core_refine=0),
          "dense": dict(kind="dense"), "jointb": dict(kind="root", joint_entries=True),
-         "noshare": dict(kind="root", shared_traces=False)}
-BATCHED = ("fastb", "jointb")
+         "noshare": dict(kind="root", shared_traces=False), "scatter": dict(kind="root", level_mode="scatter"),
+         "scatterb": dict(kind="root", level_mode="scatter"), "sharecb": dict(kind="root", share_carrier=True),
+         "leanb": dict(kind="root", level_mode="scatter", share_carrier=True),
+         "legacyb": dict(kind="root", level_mode="concat", share_carrier=False)}
+BATCHED = ("fastb", "jointb", "scatterb", "sharecb", "leanb", "legacyb")
 
 
 def x_functions(prob, impls):
