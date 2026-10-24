@@ -47,7 +47,7 @@ class VerifiedConfig(NamedTuple):
 # default entry stays first.
 ALL_KINDS = ("root", "dense", "auto", "r3")
 _SENS = "sensitivity_qamplfreq_noise"
-_BANDS = "docs/bands.md (CPU band parity, 2026-10-18)"
+_BANDS = "docs/bands.md (CPU band parity 2026-10-18; lean core re-verified 2026-10-24, CPU all bands, A100 10 bands)"
 # GraviTune bands whose lowest frequency is >= 20 Hz: every engine passed.
 _ROOT_BANDS = ("broadband", "supernova", "post_merger", "narrow_post_merger",
                *(f"continuous_{i}" for i in range(2, 11)),
