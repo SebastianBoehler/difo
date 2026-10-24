@@ -53,15 +53,18 @@ CORES = {"fast": dict(kind="root"), "fastb": dict(kind="root"), "plain": dict(ki
          "noshare": dict(kind="root", shared_traces=False), "scatter": dict(kind="root", level_mode="scatter"),
          "scatterb": dict(kind="root", level_mode="scatter"), "sharecb": dict(kind="root", share_carrier=True),
          "leanb": dict(kind="root", level_mode="scatter", share_carrier=True),
-         "legacyb": dict(kind="root", level_mode="concat", share_carrier=False)}
+         "legacyb": dict(kind="root", share_carrier=False)}  # + concat on CPU (x_functions)
 BATCHED = ("fastb", "jointb", "scatterb", "sharecb", "leanb", "legacyb")
 
 
 def x_functions(prob, impls):
     fns = {}
     for name in impls:
+        kw = dict(CORES.get(name, {}))
+        if name == "legacyb" and jax.default_backend() == "cpu":
+            kw["level_mode"] = "concat"  # the CPU default before 2026-10-24 (GPU: elementwise, unchanged)
         core = {"ref": lambda: R.differometor_eval_core(prob), "refin": lambda: R.refined_eval_core(prob)}.get(
-            name, lambda: dff.make_eval_core(prob, allow_unverified=True, **CORES[name]))()
+            name, lambda: dff.make_eval_core(prob, allow_unverified=True, **kw))()
         vg = jax.value_and_grad(R.objective_x(prob, core), has_aux=True)
         fns[name] = jax.jit(jax.vmap(vg)) if name in BATCHED else jax.jit(vg)
     return fns
