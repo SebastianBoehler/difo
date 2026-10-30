@@ -1,15 +1,10 @@
 # Builds and uploads to PyPI with trusted publishing when a GitHub release is published.
-# Needs a "pypi" environment and a trusted publisher on pypi.org for this repository and workflow.
+# PyPI has a (pending) trusted publisher for this repository, this workflow and the "pypi" environment.
 name: publish
 
 on:
   release:
     types: [published]
-  workflow_dispatch:
-    inputs:
-      repository:
-        description: "testpypi or pypi"
-        default: testpypi
 
 jobs:
   build:
@@ -27,7 +22,7 @@ jobs:
   upload:
     needs: build
     runs-on: ubuntu-latest
-    environment: ${{ github.event_name == 'release' && 'pypi' || inputs.repository }}
+    environment: pypi
     permissions:
       id-token: write
     steps:
@@ -36,5 +31,3 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          repository-url: ${{ (github.event_name == 'workflow_dispatch' && inputs.repository == 'testpypi') && 'https://test.pypi.org/legacy/' || 'https://upload.pypi.org/legacy/' }}
