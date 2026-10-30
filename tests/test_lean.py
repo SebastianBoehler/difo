@@ -5,12 +5,12 @@ sparse-LU level forms agree to round-off; joint evaluation stays bitwise neutral
 import jax
 import numpy as np
 import pytest
-
 from conftest import TOL_GRAD, TOL_LOSS, points, problem
 
 
 def test_same_s_and_carrier_proofs():
     from differometor_fast import _shareproof as P
+
     prob = problem(1491006541)
     q, a, f = dict(prob._q_arrays), dict(prob._ampl_arrays), dict(prob._freq_arrays)
     assert P.same_s(a, f)
@@ -22,12 +22,19 @@ def test_proofs_reject_a_difference_that_reaches_s():
     from differometor_fast import _engine as E
     from differometor_fast import _shareproof as P
     from differometor_fast._entries import make_entry_plan
+
     prob = problem(1491006541)
     a, f = dict(prob._ampl_arrays), dict(prob._freq_arrays)
     # change the function of a signal entry that feeds S: the proof must fail
     sm = np.asarray(a["signal_matrix"])
-    ep = make_entry_plan(a["signal_function_input_indices"], a["signal_function_indices"], a["signal_output_indices"],
-                         a["signal_matrix_indices"], sm.shape, E._changing(a))
+    ep = make_entry_plan(
+        a["signal_function_input_indices"],
+        a["signal_function_indices"],
+        a["signal_output_indices"],
+        a["signal_matrix_indices"],
+        sm.shape,
+        E._changing(a),
+    )
     plan = E.signal_positions(a, ep, sm, np.asarray(a["carrier_matrix"]).shape[0])[-1]
     u = int(plan.direct[0][np.argmax(plan.direct[0] >= plan.u_static.size)]) - plan.u_static.size
     k = int(np.asarray(a["signal_output_indices"])[0][plan.a_sel[u]])
@@ -44,6 +51,7 @@ def test_proofs_reject_a_difference_that_reaches_s():
 @pytest.mark.slow
 def test_share_proof_matches_guard():
     from differometor_fast import _shareproof as P
+
     for seed in (42, 2140138500):
         prob = problem(seed)
         assert P.same_s(dict(prob._ampl_arrays), dict(prob._freq_arrays)) == P._share_check(prob, 3, 12345)
@@ -51,6 +59,7 @@ def test_share_proof_matches_guard():
 
 def test_level_mode_settings():
     from differometor_fast import _sparselu as SL
+
     with pytest.raises(ValueError):
         SL.set_level_mode("bogus")
     before = SL.level_mode("cpu")
@@ -61,7 +70,9 @@ def test_level_mode_settings():
 
 def test_scatter_factor_and_solve_match_elementwise():
     import jax.numpy as jnp
+
     from differometor_fast import _sparselu as SL
+
     rng = np.random.default_rng(0)
     n = 40
     a = np.where(rng.random((n, n)) < 0.08, rng.normal(size=(n, n)) + 1j * rng.normal(size=(n, n)), 0)
@@ -82,6 +93,7 @@ def test_used_inputs_and_sweep_dependence():
 
     from differometor_fast import _engine as E
     from differometor_fast._entries import make_entry_plan, used_inputs
+
     names = [f.__name__ for f in FUNCTIONS]
     assert used_inputs(names.index("force_calculation_right"), 7) == (True,) * 3 + (False,) * 4
     assert not any(used_inputs(names.index("vacuum_quantum_noise"), 7))
@@ -90,8 +102,14 @@ def test_used_inputs_and_sweep_dependence():
     ep = E.noise_plan(a)[0]
     assert not any(dep for _, _, dep in ep.groups)  # noise sources read no swept parameter
     sm = np.asarray(a["signal_matrix"])
-    sp = make_entry_plan(a["signal_function_input_indices"], a["signal_function_indices"], a["signal_output_indices"],
-                         a["signal_matrix_indices"], sm.shape, E._changing(a))
+    sp = make_entry_plan(
+        a["signal_function_input_indices"],
+        a["signal_function_indices"],
+        a["signal_output_indices"],
+        a["signal_matrix_indices"],
+        sm.shape,
+        E._changing(a),
+    )
     n_dep = sum(len(ks) for _, ks, dep in sp.groups if dep)
     assert 0 < n_dep < len(np.asarray(a["signal_function_indices"]))
 
@@ -100,12 +118,16 @@ def test_used_inputs_and_sweep_dependence():
 def test_level_forms_and_joint_agree():
     import differometor_fast as dff
     from differometor_fast import reference as R
+
     prob = problem(1428616627)
     pts = points(1428616627, prob)
     xs = np.stack([pts[t] for t in ("rand0", "edge0")])
     out = {}
-    for name, kw in {"default": {}, "elementwise": dict(level_mode="elementwise"),
-                     "joint": dict(joint_entries=True)}.items():
+    for name, kw in {
+        "default": {},
+        "elementwise": dict(level_mode="elementwise"),
+        "joint": dict(joint_entries=True),
+    }.items():
         core = dff.make_eval_core(prob, **kw)
         assert core.info["share_carrier"] and core.info["level_mode"] == kw.get("level_mode", "scatter")
         f = jax.jit(jax.vmap(jax.value_and_grad(R.objective_x(prob, core), has_aux=True)))

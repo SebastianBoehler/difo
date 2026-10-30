@@ -18,11 +18,30 @@ def problem(seed):
     """A plain dfbench UIFOProblem (size 3), cached across tests."""
     pytest.importorskip("dfbench")
     from dfbench.problems.uifo.uifo_problem import UIFOProblem
+
     return UIFOProblem(size=3, topology_seed=seed)
+
+
+def _missing_dfbench(excinfo):
+    exc = excinfo.value if excinfo is not None else None
+    while exc is not None:
+        if isinstance(exc, ModuleNotFoundError) and (exc.name or "").split(".")[0] == "dfbench":
+            return True
+        exc = exc.__cause__ or exc.__context__
+    return False
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    """Without the optional dfbench, tests of the UIFO integration skip instead of failing."""
+    report = (yield).get_result()
+    if report.failed and _missing_dfbench(call.excinfo):
+        report.outcome, report.longrepr = "skipped", (str(item.path), item.location[1], "needs dfbench")
 
 
 def logit_x(z, bounds):
     from differometor.utils import sigmoid_bounding
+
     return np.asarray(sigmoid_bounding(jnp.asarray(z), jnp.asarray(bounds)))
 
 

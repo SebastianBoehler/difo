@@ -22,6 +22,7 @@ options (comma-combinable, e.g. ``cache,noshare``):
   objective dfbench Objective(jit_vmaps=True).vmap_value(_and_grad)_aux instead of raw jit
 --runs 2 runs every point twice with the same cache directory (cold, then warm).
 """
+
 import argparse
 import json
 import os
@@ -33,9 +34,11 @@ import sys
 import tempfile
 import time
 
-XLA_OPTS = {"xla1": "--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1",
-            "O0": "--xla_backend_optimization_level=0",
-            "nollvm": "--xla_llvm_disable_expensive_passes=true"}
+XLA_OPTS = {
+    "xla1": "--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1",
+    "O0": "--xla_backend_optimization_level=0",
+    "nollvm": "--xla_llvm_disable_expensive_passes=true",
+}
 
 
 def _rss():
@@ -55,6 +58,7 @@ def _sha(tree):
 
     import jax
     import numpy as np
+
     h = hashlib.sha256()
     for leaf in jax.tree_util.tree_leaves(jax.device_get(tree)):
         h.update(np.ascontiguousarray(leaf).tobytes())
@@ -70,6 +74,7 @@ def single(opts, mode, batch, reps, seed, grid, cache_dir):
     from differometor.utils import sigmoid_bounding
 
     import differometor_fast as dff
+
     ph["import"] = dict(wall=time.perf_counter() - w0, cpu=time.process_time() - c0, peak_rss=_rss())
     if "noshare" in opts:
         dff.set_shared_traces(False)
@@ -83,6 +88,7 @@ def single(opts, mode, batch, reps, seed, grid, cache_dir):
     z = jnp.asarray(np.random.default_rng(0).normal(0, 2, (batch, prob.n_params)))
     if "objective" in opts:
         from dfbench import Objective
+
         obj = dff.jit_objective_vmaps(Objective(prob, max_time=1e9, verbose=0))
         call = obj.vmap_value_and_grad_aux if mode == "vg" else obj.vmap_value_aux
         out = _clock(ph, "first_call", lambda: jax.block_until_ready(call(z)))
@@ -105,11 +111,24 @@ def single(opts, mode, batch, reps, seed, grid, cache_dir):
         cpus.append(time.process_time() - c)
     startup = dict(wall=sum(p["wall"] for p in ph.values()), cpu=sum(p["cpu"] for p in ph.values()))
     rss = _rss()
-    row = dict(opts=",".join(sorted(opts)), mode=mode, batch=batch, seed=seed, grid=grid,
-               device=str(jax.devices()[0]), phases=ph, startup=startup, temp_bytes=temp,
-               peak_rss_bytes=int(rss), call_ms_median=1e3 * statistics.median(walls),
-               call_ms_min=1e3 * min(walls), call_cpu_ms_median=1e3 * statistics.median(cpus),
-               designs_per_s=batch / statistics.median(walls), load=os.getloadavg()[0], out_sha=_sha(out))
+    row = dict(
+        opts=",".join(sorted(opts)),
+        mode=mode,
+        batch=batch,
+        seed=seed,
+        grid=grid,
+        device=str(jax.devices()[0]),
+        phases=ph,
+        startup=startup,
+        temp_bytes=temp,
+        peak_rss_bytes=int(rss),
+        call_ms_median=1e3 * statistics.median(walls),
+        call_ms_min=1e3 * min(walls),
+        call_cpu_ms_median=1e3 * statistics.median(cpus),
+        designs_per_s=batch / statistics.median(walls),
+        load=os.getloadavg()[0],
+        out_sha=_sha(out),
+    )
     print("ROW " + json.dumps(row), flush=True)
 
 
@@ -143,17 +162,50 @@ def main():
         for mode in a.modes:
             for batch in a.batches:
                 for run in range(a.runs):
-                    cmd = [sys.executable, os.path.abspath(__file__), "--seed", str(a.seed), "--grid", a.grid,
-                           "--reps", str(a.reps), "--single", opt, mode, str(batch), cdir]
+                    cmd = [
+                        sys.executable,
+                        os.path.abspath(__file__),
+                        "--seed",
+                        str(a.seed),
+                        "--grid",
+                        a.grid,
+                        "--reps",
+                        str(a.reps),
+                        "--single",
+                        opt,
+                        mode,
+                        str(batch),
+                        cdir,
+                    ]
                     p = subprocess.run(cmd, capture_output=True, text=True, env=env)
                     ln = [x for x in p.stdout.splitlines() if x.startswith("ROW ")]
-                    row = json.loads(ln[-1][4:]) if ln else dict(opts=opt, mode=mode, batch=batch,
-                                                                 error=(p.stderr or p.stdout)[-800:])
+                    row = (
+                        json.loads(ln[-1][4:])
+                        if ln
+                        else dict(opts=opt, mode=mode, batch=batch, error=(p.stderr or p.stdout)[-800:])
+                    )
                     row["run"] = run
                     rows.append(row)
-                    print(json.dumps({k: row.get(k) for k in ("opts", "mode", "batch", "run", "startup",
-                                                             "call_ms_median", "temp_bytes", "peak_rss_bytes",
-                                                             "out_sha", "error")}), flush=True)
+                    print(
+                        json.dumps(
+                            {
+                                k: row.get(k)
+                                for k in (
+                                    "opts",
+                                    "mode",
+                                    "batch",
+                                    "run",
+                                    "startup",
+                                    "call_ms_median",
+                                    "temp_bytes",
+                                    "peak_rss_bytes",
+                                    "out_sha",
+                                    "error",
+                                )
+                            }
+                        ),
+                        flush=True,
+                    )
                     with open(a.out, "w") as fh:
                         json.dump(rows, fh, indent=1)
         if a.cache_dir is None:

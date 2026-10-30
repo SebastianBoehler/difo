@@ -5,6 +5,7 @@ regression test ``tests/test_baseline.py``.
     python scripts/record_baseline.py            # writes tests/data/baseline_default.json
     python scripts/record_baseline.py --check    # compare instead of writing
 """
+
 from __future__ import annotations
 
 import argparse
@@ -31,6 +32,7 @@ OUT = pathlib.Path(__file__).resolve().parents[1] / "tests" / "data" / "baseline
 
 def _hex(a):
     import numpy as np
+
     return [float(v).hex() for v in np.ravel(np.asarray(a, dtype=float))]
 
 
@@ -42,9 +44,13 @@ def compute(seeds=SEEDS, tags=TAGS, **core_kwargs):
         pts = points(seed, prob)
         for tag in tags:
             (loss, aux), grad = jax.device_get(f(pts[tag]))
-            out[f"{seed}:{tag}"] = dict(x=_hex(pts[tag]), loss=_hex(loss), grad=_hex(grad),
-                                        violations=_hex(aux["violations"]),
-                                        is_feasible=bool(aux["is_feasible"]))
+            out[f"{seed}:{tag}"] = dict(
+                x=_hex(pts[tag]),
+                loss=_hex(loss),
+                grad=_hex(grad),
+                violations=_hex(aux["violations"]),
+                is_feasible=bool(aux["is_feasible"]),
+            )
     return out
 
 
@@ -58,8 +64,9 @@ def main():
         bad = [k for k in ref if ref[k] != got[k]]
         print("BIT-EXACT" if not bad else f"DIFFERS: {bad}")
         return 1 if bad else 0
-    meta = dict(jax=jax.__version__, backend=jax.default_backend(), machine=platform.machine(),
-                system=platform.system())
+    meta = dict(
+        jax=jax.__version__, backend=jax.default_backend(), machine=platform.machine(), system=platform.system()
+    )
     OUT.write_text(json.dumps(dict(meta=meta, points=got), indent=0) + "\n")
     print(f"wrote {OUT}")
     return 0

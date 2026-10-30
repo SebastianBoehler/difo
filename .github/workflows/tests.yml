@@ -1,0 +1,38 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uvx ruff check . && uvx ruff format --check .
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # the dfbench integration pins jax 0.9.0.1 and differometor 0.0.5
+          - {python: "3.11", extras: "dev", pins: ""}
+          # the drop-in on the newest jax and differometor
+          - {python: "3.13", extras: "test", pins: "jax differometor"}
+    env:
+      JAX_PLATFORMS: cpu
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv pip install --system -e ".[${{ matrix.extras }}]"
+      - if: matrix.pins != ''
+        run: uv pip install --system --upgrade ${{ matrix.pins }}
+      - run: python -m pytest -m "not slow"
+      - run: python -m pytest tests/test_dropin.py

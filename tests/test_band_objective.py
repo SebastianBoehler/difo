@@ -18,6 +18,7 @@ KW = dict(max_time=None, verbose=0)
 
 def test_default_path_is_plain_uifo_problem():
     from dfbench.problems.uifo.uifo_problem import UIFOProblem
+
     prob = dff.make_fast_problem(SEED)
     assert type(prob) is UIFOProblem
     assert dff.grids.identify_grid(prob._frequencies) == dff.grids.DEFAULT_GRID
@@ -37,10 +38,13 @@ def test_band_argument_resolution():
 @pytest.mark.parametrize("band,kind", [("post_merger", "root"), ("cosmology", "dense")])
 def test_band_objective_matches_differometor(band, kind):
     from dfbench import Objective
+
     obj = dff.make_fast_objective(SEED, band=band, kind=kind, **KW)
     ref = Objective(dff.make_uifo_problem(f"gravitune:{band}", size=3, topology_seed=SEED), **KW)
     assert type(obj._problem).__name__ == "GridUIFOProblem" and obj._problem.frequency_grid == f"gravitune:{band}"
     z = jnp.asarray(np.random.default_rng(0).normal(0, 2, (3, ref.n_params)))
+    obj.start_logging()
+    ref.start_logging()
     lf, gf = jax.device_get(obj.vmap_value_and_grad(z))
     lr, gr = jax.device_get(ref.vmap_value_and_grad(z))
     for i in range(z.shape[0]):

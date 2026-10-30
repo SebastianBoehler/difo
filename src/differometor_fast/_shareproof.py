@@ -30,13 +30,33 @@ from . import _schur as SC
 from ._entries import make_entry_plan
 
 # Arrays that may differ between the setups; everything else setup_state reads must match.
-_MAY_DIFFER = ("parameters", "linked_indices", "linking_function_indices", "indices_to_link",
-               "signal_function_indices", "qhd_parameter_indices")
-_READ = ("optimized_parameter_indices", "optimized_value_indices", "carrier_changing_parameter_indices",
-         "carrier_changing_values", "carrier_matrix", "carrier_function_input_indices", "carrier_function_indices",
-         "carrier_output_indices", "carrier_matrix_indices", "signal_changing_parameter_indices",
-         "signal_changing_values", "signal_matrix", "signal_function_input_indices", "signal_output_indices",
-         "signal_matrix_indices", "signal_carrier_placing_indices", "signal_carrier_indices")
+_MAY_DIFFER = (
+    "parameters",
+    "linked_indices",
+    "linking_function_indices",
+    "indices_to_link",
+    "signal_function_indices",
+    "qhd_parameter_indices",
+)
+_READ = (
+    "optimized_parameter_indices",
+    "optimized_value_indices",
+    "carrier_changing_parameter_indices",
+    "carrier_changing_values",
+    "carrier_matrix",
+    "carrier_function_input_indices",
+    "carrier_function_indices",
+    "carrier_output_indices",
+    "carrier_matrix_indices",
+    "signal_changing_parameter_indices",
+    "signal_changing_values",
+    "signal_matrix",
+    "signal_function_input_indices",
+    "signal_output_indices",
+    "signal_matrix_indices",
+    "signal_carrier_placing_indices",
+    "signal_carrier_indices",
+)
 
 
 def _equal(x, y):
@@ -71,8 +91,14 @@ def same_s(a, f):
     # a differing entry may only reach u entries that S does not read (e.g. A_KE couplings of
     # source rows, which enter the right-hand side b_K - A_KE b_E but not S)
     sm = np.asarray(a["signal_matrix"])
-    ep = make_entry_plan(a["signal_function_input_indices"], fa, a["signal_output_indices"],
-                         a["signal_matrix_indices"], sm.shape, E._changing(a))
+    ep = make_entry_plan(
+        a["signal_function_input_indices"],
+        fa,
+        a["signal_output_indices"],
+        a["signal_matrix_indices"],
+        sm.shape,
+        E._changing(a),
+    )
     d_rows, *_, plan = E.signal_positions(a, ep, sm, np.asarray(a["carrier_matrix"]).shape[0])
     out = np.asarray(a["signal_output_indices"], np.int64)
     w_bad = np.zeros(len(d_rows), bool)  # updated entries, then the carrier-placed static ones
@@ -84,23 +110,33 @@ def same_s(a, f):
 
 
 # ------------------------------------------------------------------ carrier
-_CARRIER_EQUAL = ("carrier_matrix", "carrier_function_indices", "carrier_output_indices", "carrier_matrix_indices",
-                  "carrier_changing_values")
+_CARRIER_EQUAL = (
+    "carrier_matrix",
+    "carrier_function_indices",
+    "carrier_output_indices",
+    "carrier_matrix_indices",
+    "carrier_changing_values",
+)
 
 
 def _sources(d):
     """What each parameter slot holds when the carrier entries read it (``carrier_inputs``
     order: optimised values, then linking, then the carrier sweep), as hashable tokens."""
     p0 = np.asarray(d["parameters"])[0]
-    opt = dict(zip(np.asarray(d["optimized_parameter_indices"]).ravel().tolist(),
-                   np.asarray(d["optimized_value_indices"]).ravel().tolist()))
+    opt = dict(
+        zip(
+            np.asarray(d["optimized_parameter_indices"]).ravel().tolist(),
+            np.asarray(d["optimized_value_indices"]).ravel().tolist(),
+        )
+    )
 
     def pre(i):
         return ("x", opt[i]) if i in opt else ("c", complex(p0[i]))
 
     src = {}
-    for t, li, fn in zip(*(np.asarray(d[k]).ravel().tolist()
-                           for k in ("indices_to_link", "linked_indices", "linking_function_indices"))):
+    for t, li, fn in zip(
+        *(np.asarray(d[k]).ravel().tolist() for k in ("indices_to_link", "linked_indices", "linking_function_indices"))
+    ):
         src[t] = ("link", fn, pre(li))
     for j, i in enumerate(np.asarray(d["carrier_changing_parameter_indices"]).ravel().tolist()):
         src[i] = ("sweep", j)
@@ -134,12 +170,22 @@ def can_share_core(problem, n_checks=3, seed=12345):
         problem._fast_share_core = True
         return True
     from ._cache import default_reference_cache, memo_bool
+
     # the arrays setup_state reads (noise_* and the initial optimized_parameters are not read,
     # and differometor orders some of them by Python's string hash)
-    arrays = [x for d in (problem._ampl_arrays, problem._freq_arrays) for k, v in sorted(d.items())
-              if not k.startswith("noise_") and k != "optimized_parameters" for x in (k, np.asarray(v))]
-    ok = memo_bool("share_core", [n_checks, seed, np.asarray(problem.bounds), *arrays],
-                   lambda: _share_check(problem, n_checks, seed), disk=default_reference_cache() or None)
+    arrays = [
+        x
+        for d in (problem._ampl_arrays, problem._freq_arrays)
+        for k, v in sorted(d.items())
+        if not k.startswith("noise_") and k != "optimized_parameters"
+        for x in (k, np.asarray(v))
+    ]
+    ok = memo_bool(
+        "share_core",
+        [n_checks, seed, np.asarray(problem.bounds), *arrays],
+        lambda: _share_check(problem, n_checks, seed),
+        disk=default_reference_cache() or None,
+    )
     problem._fast_share_core = ok
     return ok
 
@@ -152,10 +198,19 @@ def _share_check(problem, n_checks, seed):
         sa = E.setup_state(dict(problem._ampl_arrays), x, "dense")
         sf = E.setup_state(dict(problem._freq_arrays), x, "dense")
         pa, pf = sa["plan"], sf["plan"]
-        same_plan = (pa.n == pf.n and np.array_equal(pa.keep, pf.keep)
-                     and np.array_equal(pa.s_rows, pf.s_rows) and np.array_equal(pa.s_cols, pf.s_cols))
-        if not (same_plan and np.array_equal(np.asarray(jax.device_get(SC.dense_schur(pa, sa["s"]))),
-                                             np.asarray(jax.device_get(SC.dense_schur(pf, sf["s"]))))):
+        same_plan = (
+            pa.n == pf.n
+            and np.array_equal(pa.keep, pf.keep)
+            and np.array_equal(pa.s_rows, pf.s_rows)
+            and np.array_equal(pa.s_cols, pf.s_cols)
+        )
+        if not (
+            same_plan
+            and np.array_equal(
+                np.asarray(jax.device_get(SC.dense_schur(pa, sa["s"]))),
+                np.asarray(jax.device_get(SC.dense_schur(pf, sf["s"]))),
+            )
+        ):
             ok = False
             break
     return ok

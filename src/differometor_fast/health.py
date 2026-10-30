@@ -85,8 +85,16 @@ def backward_probe(problem, carrier_refine=3):
     return f
 
 
-def screen(problem, n_random=8, n_edge=8, x_points=None, seed=0, growth_max=GROWTH_MAX,
-           backward_max=BACKWARD_MAX, carrier_refine=3):
+def screen(
+    problem,
+    n_random=8,
+    n_edge=8,
+    x_points=None,
+    seed=0,
+    growth_max=GROWTH_MAX,
+    backward_max=BACKWARD_MAX,
+    carrier_refine=3,
+):
     """Screen ``problem`` (n_random + n_edge sampled points plus bounded ``x_points``); returns a report dict."""
     import jax
     import jax.numpy as jnp
@@ -118,7 +126,18 @@ def screen(problem, n_random=8, n_edge=8, x_points=None, seed=0, growth_max=GROW
             q = per.setdefault(k, [np.inf, 0.0])
             q[0], q[1] = min(q[0], p), max(q[1], g)
     share = bool(can_share_core(problem))
-    ok = bool(np.isfinite(piv) and np.isfinite(growth) and np.isfinite(bwd)
-              and growth <= growth_max and bwd <= backward_max)
-    return dict(ok=ok, share_core=share, min_rel_pivot=piv, max_growth=growth, backward=bwd, forward_vs_dense=fwd,
-                per_setup=per, n_points=len(zs), growth_max=growth_max, backward_max=backward_max)
+    ok = bool(
+        np.isfinite(piv) and np.isfinite(growth) and np.isfinite(bwd) and growth <= growth_max and bwd <= backward_max
+    )
+    return dict(
+        ok=ok,
+        share_core=share,
+        min_rel_pivot=piv,
+        max_growth=growth,
+        backward=bwd,
+        forward_vs_dense=fwd,
+        per_setup=per,
+        n_points=len(zs),
+        growth_max=growth_max,
+        backward_max=backward_max,
+    )

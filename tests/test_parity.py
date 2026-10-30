@@ -23,9 +23,11 @@ SEEDS = [1491006541, 42, 2026, 1428616627]  # 2026 is non-homodyne; 1428616627 h
 def evaluated(request):
     seed = request.param
     prob = problem(seed)
-    fns = {"fast": R.value_and_grad_x(prob, dff.make_eval_core(prob)),
-           "refin": R.value_and_grad_x(prob, R.refined_eval_core(prob)),
-           "ref": R.value_and_grad_x(prob, R.differometor_eval_core(prob))}
+    fns = {
+        "fast": R.value_and_grad_x(prob, dff.make_eval_core(prob)),
+        "refin": R.value_and_grad_x(prob, R.refined_eval_core(prob)),
+        "ref": R.value_and_grad_x(prob, R.differometor_eval_core(prob)),
+    }
     out = {}
     for tag, x in points(seed, prob).items():
         out[tag] = {k: jax.device_get(f(x)) for k, f in fns.items()}
@@ -75,7 +77,11 @@ def test_dense_fallback_matches(evaluated):
         x = pts[tag]
         (ld, ad), gd = jax.device_get(f(x))
         (lr, ar), gr = out[tag]["refin"]
-        assert abs(ld - lr) / abs(lr) <= TOL_LOSS and rel(gd, gr) <= TOL_GRAD, (tag, abs(ld - lr) / abs(lr), rel(gd, gr))
+        assert abs(ld - lr) / abs(lr) <= TOL_LOSS and rel(gd, gr) <= TOL_GRAD, (
+            tag,
+            abs(ld - lr) / abs(lr),
+            rel(gd, gr),
+        )
         assert bool(ad["is_feasible"]) == bool(ar["is_feasible"])
 
 

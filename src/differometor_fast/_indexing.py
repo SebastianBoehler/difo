@@ -28,7 +28,8 @@ def static(x, name="array"):
     except Exception as exc:  # TracerArrayConversionError
         raise TypeError(
             f"differometor_fast needs a concrete `{name}`: close over the arrays built by "
-            "run_build_step instead of passing them through jit/vmap") from exc
+            "run_build_step instead of passing them through jit/vmap"
+        ) from exc
 
 
 def complex_views():
@@ -73,8 +74,7 @@ def set_at(x, idx, vals, axis=0):
     axis = axis % x.ndim
     idx = np.asarray(idx).ravel()
     n = x.shape[axis]
-    vals = jnp.broadcast_to(vals, x.shape[:axis] + (idx.size,) + x.shape[axis + 1:]).astype(
-        jnp.result_type(x, vals))
+    vals = jnp.broadcast_to(vals, x.shape[:axis] + (idx.size,) + x.shape[axis + 1 :]).astype(jnp.result_type(x, vals))
     assert np.unique(idx).size == idx.size, "set_at needs unique indices"
     src = np.arange(n)
     src[idx] = n + np.arange(idx.size)

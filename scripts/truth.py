@@ -12,6 +12,7 @@ adjudicate points where differometor, the refined reference and the fast engine 
     python scripts/truth.py 1428616627 edge0      # the saturated point of the accuracy finding
     python scripts/truth.py SEED design:TASK --designs designs.jsonl --grid gravitune:4_8
 """
+
 import json
 import os
 import sys
@@ -101,8 +102,10 @@ truth_solve.defvjp(_fwd, _bwd)
 
 
 def truth_eval_core(problem):
-    from differometor_fast.reference import differometor_eval_core
     import differometor.simulate  # noqa: F401
+
+    from differometor_fast.reference import differometor_eval_core
+
     sim = sys.modules["differometor.simulate"]
     base = differometor_eval_core(problem)
 
@@ -113,6 +116,7 @@ def truth_eval_core(problem):
             return base(x)
         finally:
             sim.solve = original
+
     return eval_core
 
 
@@ -120,8 +124,9 @@ def main():
     import argparse
     import warnings
 
-    import differometor_fast as dff
     import parity
+
+    import differometor_fast as dff
     from differometor_fast import reference as R
 
     ap = argparse.ArgumentParser()
@@ -135,10 +140,12 @@ def main():
     prob = dff.make_uifo_problem(a.grid, size=3, topology_seed=seed)
     designs = parity.load_designs(a.designs, 0).get(seed, [])
     pts = {t: x for t, x, _ in parity.points_for(seed, prob, 2, 1, designs)}
-    fns = {"differometor": R.value_and_grad_x(prob, R.differometor_eval_core(prob)),
-           "refin": R.value_and_grad_x(prob, R.refined_eval_core(prob)),
-           "fast": R.value_and_grad_x(prob, dff.make_eval_core(prob, allow_unverified=True)),
-           "dense": R.value_and_grad_x(prob, dff.make_eval_core(prob, "dense", allow_unverified=True))}
+    fns = {
+        "differometor": R.value_and_grad_x(prob, R.differometor_eval_core(prob)),
+        "refin": R.value_and_grad_x(prob, R.refined_eval_core(prob)),
+        "fast": R.value_and_grad_x(prob, dff.make_eval_core(prob, allow_unverified=True)),
+        "dense": R.value_and_grad_x(prob, dff.make_eval_core(prob, "dense", allow_unverified=True)),
+    }
     tf = R.value_and_grad_x(prob, truth_eval_core(prob))
     for t in tags:
         x = jnp.asarray(pts[t])

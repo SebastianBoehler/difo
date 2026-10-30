@@ -4,8 +4,15 @@ from __future__ import annotations
 
 import jax
 
-_VMAP_ATTRS = ("_vmap_func", "_vmap_value_and_grad_func", "_vmap_grad_func", "_vmap_hessian_func",
-               "_vmap_value_grad_and_hessian_func", "_vmap_func_aux", "_vmap_value_and_grad_aux_func")
+_VMAP_ATTRS = (
+    "_vmap_func",
+    "_vmap_value_and_grad_func",
+    "_vmap_grad_func",
+    "_vmap_hessian_func",
+    "_vmap_value_grad_and_hessian_func",
+    "_vmap_func_aux",
+    "_vmap_value_and_grad_aux_func",
+)
 
 
 def jit_objective_vmaps(obj):

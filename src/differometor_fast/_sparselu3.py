@@ -53,11 +53,13 @@ def make_lu_plan(n, rows, cols, root_min=0):
         l_slots = slot[fr[lm], fc[lm]]
         tg, ls, us, ds = [], [], [], []
         for j in piv:
-            r = np.nonzero(filled[j + 1:, j])[0] + j + 1
-            c = np.nonzero(filled[j, j + 1:])[0] + j + 1
+            r = np.nonzero(filled[j + 1 :, j])[0] + j + 1
+            c = np.nonzero(filled[j, j + 1 :])[0] + j + 1
             if r.size and c.size:
                 rr, cc = np.repeat(r, c.size), np.tile(c, r.size)
-                tg.append(slot[rr, cc]); ls.append(slot[rr, j]); us.append(slot[j, cc])  # noqa: E702
+                tg.append(slot[rr, cc])
+                ls.append(slot[rr, j])
+                us.append(slot[j, cc])  # noqa: E702
                 ds.append(np.full(rr.size, slot[j, j]))
         factor_levels.append((l_slots, slot[fc[lm], fc[lm]], SL._cat(tg), SL._cat(ls), SL._cat(us), SL._cat(ds)))
         fwd.append((fc[lm], fr[lm], l_slots))
@@ -87,16 +89,22 @@ def make_lu_plan(n, rows, cols, root_min=0):
     def up(src, dst, sl):
         return SL._fuse_solve(n, nnz, diag, n0, src, dst, sl)
 
-    fs = {0: ([lo(*op) for op in fwd], [up(*op) for op in bwd]),
-          1: ([up(*op) for op in fwd_t], [lo(*op) for op in bwd_t])}
+    fs = {
+        0: ([lo(*op) for op in fwd], [up(*op) for op in bwd]),
+        1: ([up(*op) for op in fwd_t], [lo(*op) for op in bwd_t]),
+    }
     ef = tuple(SL._full_factor(nnz, op) for op in ff)
     sco, es = {}, {}
     for k, (pre, post) in fs.items():
         ops = list(pre) + list(post)
         offs = np.cumsum([1] + [op[2].size for op in ops])
-        sco[k] = (SL._cat([[nnz]] + [op[2].ravel() for op in ops]), SL._cat([[nnz + 1]] + [op[3].ravel() for op in ops]), offs)
+        sco[k] = (
+            SL._cat([[nnz]] + [op[2].ravel() for op in ops]),
+            SL._cat([[nnz + 1]] + [op[3].ravel() for op in ops]),
+            offs,
+        )
         full = [SL._full_solve(n, op, offs[i]) for i, op in enumerate(ops)]
-        es[k] = (tuple(full[:len(pre)]), tuple(full[len(pre):]))
+        es[k] = (tuple(full[: len(pre)]), tuple(full[len(pre) :]))
     return SL.LUPlan(n, order, nnz, diag, n0, slot[np.ix_(ridx, ridx)], n_levels, entry_map, ff, fs, ef, es, sco)
 
 
@@ -138,9 +146,11 @@ def factor(plan: SL.LUPlan, values, mode="auto", tables: ScanTables | None = Non
     a = v[plan.entry_map]
     if tables is not None:
         if tables.fden.shape[0]:
+
             def body(a, t):
                 den, tl, td, tu = t
                 return a / a[den] - jnp.sum(a[tl] / a[td] * a[tu], axis=-1), None
+
             a, _ = lax.scan(body, a, (tables.fden, tables.ftl, tables.ftd, tables.ftu))
     elif SL._mode(mode) == "elementwise":
         for den, tl, td, tu in plan.efactor:
@@ -167,6 +177,7 @@ def _scan_run(tab, coef, x):
     def body(x, t):
         tsl, cil = t
         return x - jnp.sum(coef[cil][..., None] * x[tsl], axis=1), None
+
     return lax.scan(body, x, (ts, ci))[0]
 
 
@@ -174,11 +185,10 @@ def _run_c(ops, coef, x, offs, base):
     """The "concat" level form (the default engine dropped it; the round-3 engines keep it).
     x: (n+1, k) with a zero last row; coef: all coefficients, op i at offs[base+i]."""
     for i, (t, ts, tl, td, out) in enumerate(ops):
-        c = coef[offs[base + i]:offs[base + i + 1]].reshape(tl.shape)
+        c = coef[offs[base + i] : offs[base + i + 1]].reshape(tl.shape)
         tv = x[t] - jnp.sum(c[..., None] * x[ts], axis=1)
         x = jnp.concatenate([x, tv], 0)[out]
     return x
-
 
 
 def solve(plan: SL.LUPlan, factors, b, trans=0, mode="auto", tables: ScanTables | None = None):

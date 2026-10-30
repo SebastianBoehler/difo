@@ -38,6 +38,7 @@ def _versions():
     import differometor
 
     from . import __version__
+
     return [__version__, getattr(differometor, "__version__", "?"), jax.__version__, jax.default_backend()]
 
 
@@ -51,6 +52,7 @@ def enable_compilation_cache(path=None, min_compile_time_secs=0.0):
     jax.config.update("jax_persistent_cache_min_entry_size_bytes", 0)
     try:  # the cache object is created on first use; re-create it for a new directory
         from jax._src import compilation_cache as cc
+
         cc.reset_cache()
     except Exception:  # pragma: no cover - private API moved
         pass
@@ -88,8 +90,8 @@ def _setup_fingerprint(setup):
 def _save(path, results):
     """Pickle the results with JAX arrays as (marker, numpy array); other leaves as they are."""
     import pickle
-    enc = [tuple(("jax", np.asarray(a)) if isinstance(a, jax.Array) else ("py", a) for a in res)
-           for res in results]
+
+    enc = [tuple(("jax", np.asarray(a)) if isinstance(a, jax.Array) else ("py", a) for a in res) for res in results]
     tmp = path.with_suffix(".tmp")
     tmp.write_bytes(pickle.dumps(enc, protocol=pickle.HIGHEST_PROTOCOL))
     os.replace(tmp, path)
@@ -99,6 +101,7 @@ def _load(path):
     import pickle
 
     import jax.numpy as jnp
+
     enc = pickle.loads(path.read_bytes())  # our own cache file, written by _save
     return [tuple(jnp.asarray(v) if tag == "jax" else v for tag, v in res) for res in enc]
 
@@ -108,6 +111,7 @@ def reusing_reference(disk=None):
     """Within the block, dfbench's ``uifo_problem.run_setups`` is memoised (see module doc).
     ``disk``: a cache directory (``True`` for the default one) or None for in-process only."""
     import dfbench.problems.uifo.uifo_problem as up
+
     original = up.run_setups
     root = None if not disk else cache_dir(None if disk is True else disk) / "reference"
 
@@ -157,6 +161,7 @@ def clear_caches(jax_caches=True):
     long single-process sweeps over many topologies on a small machine; the on-disk caches
     are kept.  Cores built earlier keep working (they hold their own plans)."""
     from . import _engine, _engine3, _shared
+
     for d in (_engine._LU_PLANS, _engine3._PLANS, _shared._CACHE, _MEMO):
         d.clear()
     if jax_caches:

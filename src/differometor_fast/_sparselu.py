@@ -57,8 +57,8 @@ def symbolic_fill(pattern):
     """Structural fill of LU without pivoting (pattern already permuted, diagonal set)."""
     a = pattern.copy()
     for k in range(a.shape[0]):
-        r = np.nonzero(a[k + 1:, k])[0] + k + 1
-        c = np.nonzero(a[k, k + 1:])[0] + k + 1
+        r = np.nonzero(a[k + 1 :, k])[0] + k + 1
+        c = np.nonzero(a[k, k + 1 :])[0] + k + 1
         if r.size and c.size:
             a[np.ix_(r, c)] = True
     return a
@@ -67,7 +67,7 @@ def symbolic_fill(pattern):
 def dense_tail(filled):
     """Largest m such that the trailing m x m block of the filled pattern is dense."""
     n, m = filled.shape[0], 1
-    while m < n and filled[n - m - 1:, n - m - 1:].all():
+    while m < n and filled[n - m - 1 :, n - m - 1 :].all():
         m += 1
     return m
 
@@ -124,11 +124,13 @@ def make_lu_plan(n, rows, cols):
         l_slots = slot[fr[lm], fc[lm]]
         tg, ls, us, ds = [], [], [], []
         for j in piv:
-            r = np.nonzero(filled[j + 1:, j])[0] + j + 1
-            c = np.nonzero(filled[j, j + 1:])[0] + j + 1
+            r = np.nonzero(filled[j + 1 :, j])[0] + j + 1
+            c = np.nonzero(filled[j, j + 1 :])[0] + j + 1
             if r.size and c.size:
                 rr, cc = np.repeat(r, c.size), np.tile(c, r.size)
-                tg.append(slot[rr, cc]); ls.append(slot[rr, j]); us.append(slot[j, cc])  # noqa: E702
+                tg.append(slot[rr, cc])
+                ls.append(slot[rr, j])
+                us.append(slot[j, cc])  # noqa: E702
                 ds.append(np.full(rr.size, slot[j, j]))
         factor_levels.append((l_slots, slot[fc[lm], fc[lm]], _cat(tg), _cat(ls), _cat(us), _cat(ds)))
         fwd.append((fc[lm], fr[lm], l_slots))
@@ -158,16 +160,22 @@ def make_lu_plan(n, rows, cols):
     def up(src, dst, sl):
         return _fuse_solve(n, nnz, diag, n0, src, dst, sl)
 
-    fs = {0: ([lo(*op) for op in fwd], [up(*op) for op in bwd]),
-          1: ([up(*op) for op in fwd_t], [lo(*op) for op in bwd_t])}
+    fs = {
+        0: ([lo(*op) for op in fwd], [up(*op) for op in bwd]),
+        1: ([up(*op) for op in fwd_t], [lo(*op) for op in bwd_t]),
+    }
     ef = tuple(_full_factor(nnz, op) for op in ff)
     sco, es = {}, {}
     for k, (pre, post) in fs.items():
         ops = list(pre) + list(post)
         offs = np.cumsum([1] + [op[2].size for op in ops])  # coef[0] = 0 / 1 is the pad
-        sco[k] = (_cat([[nnz]] + [op[2].ravel() for op in ops]), _cat([[nnz + 1]] + [op[3].ravel() for op in ops]), offs)
+        sco[k] = (
+            _cat([[nnz]] + [op[2].ravel() for op in ops]),
+            _cat([[nnz + 1]] + [op[3].ravel() for op in ops]),
+            offs,
+        )
         full = [_full_solve(n, op, offs[i]) for i, op in enumerate(ops)]
-        es[k] = (tuple(full[:len(pre)]), tuple(full[len(pre):]))
+        es[k] = (tuple(full[: len(pre)]), tuple(full[len(pre) :]))
     return LUPlan(n, order, nnz, diag, n0, slot[np.ix_(ridx, ridx)], n_levels, entry_map, ff, fs, ef, es, sco)
 
 
@@ -318,7 +326,7 @@ def _run_s(ops, coef, x, offs, base):
     """x: (n+1, k) with a zero last row; coef: all coefficients, op i at offs[base+i]; the T
     rows of each level are written in place."""
     for i, (t, ts, tl, td, out) in enumerate(ops):
-        c = coef[offs[base + i]:offs[base + i + 1]].reshape(tl.shape)
+        c = coef[offs[base + i] : offs[base + i + 1]].reshape(tl.shape)
         x = _set(x, t, x[t] - jnp.sum(c[..., None] * x[ts], axis=1))
     return x
 

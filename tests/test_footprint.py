@@ -11,16 +11,18 @@ import textwrap
 import jax
 import numpy as np
 import pytest
-
 from conftest import points, problem
 
 
 def test_shared_toggle_returns_plain_function():
     from differometor_fast import _shared
+
     old = _shared.set_shared_traces(False)
     try:
+
         def f(x):
             return x
+
         assert _shared.shared("k", object(), f) is f
     finally:
         _shared.set_shared_traces(old)
@@ -31,6 +33,7 @@ def test_shared_toggle_returns_plain_function():
 def test_clear_caches():
     import differometor_fast as dff
     from differometor_fast import _cache, _shared
+
     _shared.shared("k", object(), lambda x: x)
     _cache._MEMO["k"] = True
     dff.clear_caches(jax_caches=False)
@@ -39,6 +42,7 @@ def test_clear_caches():
 
 def test_memo_bool_disk(tmp_path):
     from differometor_fast import _cache
+
     calls = []
 
     def compute():
@@ -67,9 +71,16 @@ _CHILD = textwrap.dedent("""
 
 def test_compilation_cache_hits_and_bits(tmp_path):
     env = dict(os.environ, JAX_PLATFORMS="cpu")
-    runs = [json.loads(subprocess.run([sys.executable, "-c", _CHILD, str(tmp_path)], capture_output=True,
-                                      text=True, env=env, check=True).stdout.strip().splitlines()[-1])
-            for _ in range(2)]
+    runs = [
+        json.loads(
+            subprocess.run(
+                [sys.executable, "-c", _CHILD, str(tmp_path)], capture_output=True, text=True, env=env, check=True
+            )
+            .stdout.strip()
+            .splitlines()[-1]
+        )
+        for _ in range(2)
+    ]
     assert runs[0]["hits"] == 0 and runs[1]["hits"] >= 1
     assert runs[0]["y"] == runs[1]["y"]
     assert any((tmp_path / "xla").iterdir())
@@ -81,6 +92,7 @@ def test_reference_memo_bitwise(tmp_path):
 
     import differometor_fast as dff
     from differometor_fast import _cache
+
     plain = problem(42)
     calls = []
     original = up.run_setups
@@ -108,6 +120,7 @@ def test_share_core_memo_same_decision(monkeypatch):
     """With the static proof disabled, the numerical guard decides and its memo is used."""
     import differometor_fast as dff
     from differometor_fast import _cache, _shareproof, uifo
+
     prob = problem(2026)
     vars(prob).pop("_fast_share_core", None)
     expect = uifo._share_check(prob, 3, 12345)
@@ -124,11 +137,11 @@ def test_footprint_options_bitwise():
     """Trace sharing off/on and joint entry evaluation give the same bits as each other."""
     import differometor_fast as dff
     from differometor_fast import reference as R
+
     prob = problem(1428616627)
     pts = points(1428616627, prob)
     out = {}
-    for name, kw in {"plain": dict(shared_traces=False), "default": {},
-                     "joint": dict(joint_entries=True)}.items():
+    for name, kw in {"plain": dict(shared_traces=False), "default": {}, "joint": dict(joint_entries=True)}.items():
         core = dff.make_eval_core(prob, **kw)
         f = R.value_and_grad_x(prob, core)
         out[name] = [jax.device_get(f(pts[t])) for t in ("rand0", "edge0")]
@@ -144,10 +157,13 @@ def test_footprint_options_bitwise():
 def test_joint_entries_round3_bitwise():
     import differometor_fast as dff
     from differometor_fast import reference as R
+
     prob = problem(42)
     x = points(42, prob)["edge0"]
-    got = [jax.device_get(R.value_and_grad_x(prob, dff.make_eval_core(prob, engine="r3-root96", joint_entries=j))(x))
-           for j in (False, True)]
+    got = [
+        jax.device_get(R.value_and_grad_x(prob, dff.make_eval_core(prob, engine="r3-root96", joint_entries=j))(x))
+        for j in (False, True)
+    ]
     for a, b in zip(*(jax.tree_util.tree_leaves(g) for g in got)):
         assert np.array_equal(np.asarray(a), np.asarray(b))
 
@@ -159,6 +175,7 @@ def test_eval_entries_many_bitwise():
 
     from differometor_fast import _engine as E
     from differometor_fast._entries import eval_entries, eval_entries_many
+
     prob = problem(2026)
     x = sigmoid_bounding(jnp.asarray(np.random.default_rng(1).normal(0, 2, prob.n_params)), prob.bounds)
     jobs = []
@@ -188,17 +205,23 @@ _LOWER = textwrap.dedent("""
 def test_lowering_independent_of_hash_seed(tmp_path):
     """differometor orders duplicate noise entries by string hash; the program must not
     depend on it, or the persistent compilation cache misses between processes."""
+    pytest.importorskip("dfbench")  # the subprocess builds a UIFO problem
     shas = []
     for seed in ("1", "2"):
         env = dict(os.environ, JAX_PLATFORMS="cpu", PYTHONHASHSEED=seed)
-        p = subprocess.run([sys.executable, "-c", _LOWER, str(tmp_path)], capture_output=True, text=True,
-                           env=env, check=True)
+        p = subprocess.run(
+            [sys.executable, "-c", _LOWER, str(tmp_path)], capture_output=True, text=True, env=env, check=True
+        )
         shas.append(p.stdout.strip().splitlines()[-1])
     assert shas[0] == shas[1]
 
 
 def test_bench_startup_script_parses():
     root = pathlib.Path(__file__).resolve().parents[1]
-    p = subprocess.run([sys.executable, str(root / "scripts" / "bench_startup.py"), "--help"],
-                       capture_output=True, text=True, check=True)
+    p = subprocess.run(
+        [sys.executable, str(root / "scripts" / "bench_startup.py"), "--help"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     assert "--options" in p.stdout

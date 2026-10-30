@@ -1,67 +1,112 @@
 # differometor-fast
 
-An exact, faster solver backend for [Differometor](https://github.com/artificial-scientist-lab/Differometor),
+A drop-in, exact and faster solver for [Differometor](https://github.com/artificial-scientist-lab/Differometor),
 the differentiable frequency-domain interferometer simulator of the Artificial Scientist Lab,
-and for the UIFO problem of [dfbench](https://github.com/artificial-scientist-lab/Differometor-Benchmark).
+with an integration for the UIFO problem of [dfbench](https://github.com/artificial-scientist-lab/Differometor-Benchmark).
 
 The physics is differometor's: the package imports its build arrays, component and linking
 functions and constants, and solves the same carrier, signal and quantum-noise systems. Only
 the schedule of the linear algebra changes. On an H100 the default engine evaluates
 `value_and_grad` of the dfbench UIFO objective at **13–21× the throughput** of differometor
-0.0.5, with **~37× less temporary memory**. It also matches a refined reference *more closely*
+0.0.5, with **~37× less temporary memory**. On differometor's own Voyager and aLIGO setups a
+jitted `value_and_grad` with 100 frequencies on CPU is 5–12× faster. It also matches a refined reference *more closely*
 than differometor does (see [Accuracy](#accuracy-a-finding-about-differometor-itself)).
-
-> **Scope.** Verified on dfbench `UIFOProblem(size=3)` with `sensitivity_qamplfreq_noise`,
-> 50 frequencies (one carrier sweep row, 50 signal sweep rows), differometor 0.0.5,
-> dfbench 0.3.3, jax/jaxlib 0.9.0.1 and float64 (x64), on these frequency grids:
->
-> * dfbench's default broadband grid (20–5000 Hz): every engine;
-> * 19 [GraviTune](https://github.com/artificial-scientist-lab/GraviTune-Dataset) bands
->   whose lowest frequency is ≥ 20 Hz (broadband, supernova, post_merger,
->   narrow_post_merger, continuous_2..10, 29_166 … 4126_5500): every engine;
-> * 7 GraviTune bands reaching down to ≤ 10 Hz (cosmology, continuous_1, 4_8, 5_10, 5_29,
->   5_1379, 6_1000): the dense fallback (`kind="dense"`) only. The default sparse engine
->   loses accuracy at deep designs there; see [docs/bands.md](docs/bands.md).
->
-> The registry is `differometor_fast.VERIFIED_CONFIGS`. Any other configuration or engine
-> raises `NotImplementedError` unless you pass `allow_unverified=True`. If you do, run the
-> parity scripts on your setup first.
 
 ## Install
 
 ```bash
-pip install -e .              # differometor==0.0.5, jax==0.9.0.1, jaxlib==0.9.0.1
-pip install -e ".[dfbench]"   # + dfbench==0.3.3 for the Objective integration
-pip install -e ".[test]"      # + pytest
+pip install differometor-fast              # differometor >=0.0.5,<0.0.7 and jax >=0.9.0.1
+pip install "differometor-fast[dfbench]"   # + dfbench==0.3.3 for the Objective integration
 ```
 
-For a GPU, install the CUDA build of jaxlib 0.9.0.1 that matches your system (e.g.
-`pip install "jax[cuda12]==0.9.0.1"`). The package enables `jax_enable_x64` on import;
-differometor does as well.
+Until the first PyPI release, install from the repository:
+`pip install "differometor-fast @ git+https://github.com/SebastianBoehler/differometor-fast"`.
+For a GPU, install the CUDA build of jax that matches your system (e.g.
+`pip install "jax[cuda12]"`). The package enables `jax_enable_x64` on import; differometor does as well.
 
-## Usage
+## Quick start: replace the import
+
+```python
+import differometor_fast as df          # was: import differometor as df
+from differometor import setups
+
+S, pairs = setups.voyager()
+carrier, signal, noise, *ports = df.run(S, [("f", "frequency")], frequencies)
+```
+
+`differometor_fast` has differometor's top-level names. `simulate`, `run_simulation_step`, `run`
+and `run_setups` solve with the fast engine; `Setup`, `run_build_step`, `visualize_setup` and the
+detector functions are differometor's own. Inputs, outputs and shapes are the same.
+
+For optimisation, close over the build arrays and pass only the optimized parameters through
+`jit`, `grad` or `vmap` (the engine builds its sparse plans from the concrete index arrays):
+
+```python
+arrays, *_ = df.run_build_step(S, [("f", "frequency")], frequencies, pairs)
+x0 = df.initial_parameters(arrays)       # differometor leaves optimized_parameters=None here
+arrays.pop("optimized_parameters")
+
+@jax.jit
+@jax.value_and_grad
+def loss(x):
+    carrier, signal, noise = df.simulate(x, **arrays)
+    return jnp.sum(jnp.log(noise / jnp.abs(signal[0])))
+```
+
+A call whose index arrays are traced (`jax.jit(df.simulate)(**arrays)`) still works: it falls
+back to differometor's solver and warns.
+
+Code that imports differometor directly can be switched without edits:
+
+```python
+import differometor_fast as dff
+dff.patch_differometor()                # differometor.simulate / run / run_simulation_step use the fast engine
+with dff.patch_differometor():          # or only inside a block
+    differometor.run(S, [("f", "frequency")], frequencies)
+dff.unpatch_differometor()
+```
+
+Names bound before patching (`from differometor import simulate`) keep the original.
+`dff.set_simulate_options(kind="dense")` selects the dense fallback engine for the drop-in
+functions; `dff.fast_simulate(kind=..., carrier_refine=..., core_refine=..., **arrays)` takes
+the options per call.
+
+## Scope
+
+* **Drop-in functions.** Checked against differometor's pipeline with 3 float64 refinement steps
+  per dense solve on the Voyager and aLIGO setups, in space-, amplitude- and frequency-modulation
+  mode, for frequency sweeps of 1, 7, 50 (1–10 Hz) and 100 points and for carrier (tuning) sweeps:
+  carrier, signal and noise within 1e-11, gradients within 1e-11 (`tests/test_dropin.py`). Tested
+  with differometor 0.0.5 and 0.0.6 (which changed only plotting) and jax 0.9.0.1 and 0.12.0.1.
+* **dfbench UIFO.** Verified on `UIFOProblem(size=3)` with `sensitivity_qamplfreq_noise`, 50
+  frequencies, dfbench 0.3.3 and jax 0.9.0.1, on these grids:
+  * dfbench's default broadband grid (20–5000 Hz): every engine;
+  * 19 [GraviTune](https://github.com/artificial-scientist-lab/GraviTune-Dataset) bands
+    whose lowest frequency is ≥ 20 Hz (broadband, supernova, post_merger,
+    narrow_post_merger, continuous_2..10, 29_166 … 4126_5500): every engine;
+  * 7 GraviTune bands reaching down to ≤ 10 Hz (cosmology, continuous_1, 4_8, 5_10, 5_29,
+    5_1379, 6_1000): the dense fallback (`kind="dense"`) only. The default sparse engine
+    loses accuracy at deep, strongly resonant designs there; see [docs/bands.md](https://github.com/SebastianBoehler/differometor-fast/blob/main/docs/bands.md).
+
+  The registry is `differometor_fast.VERIFIED_CONFIGS`. Any other UIFO configuration raises
+  `NotImplementedError` unless you pass `allow_unverified=True`. If you do, run the parity
+  scripts on your setup first.
+
+## dfbench integration
 
 ```python
 import differometor_fast as dff
 
-# 1. Drop-in for differometor.simulate.simulate. The build arrays must be concrete:
-#    close over them and pass only optimized_parameters through jit/grad.
-from differometor.simulate import run_build_step
-arrays, *metadata = run_build_step(setup, [("f", "frequency")], frequencies, optimization_pairs)
-arrays = {k: v for k, v in arrays.items() if k != "optimized_parameters"}
-f = jax.jit(lambda x: dff.fast_simulate(**arrays, optimized_parameters=x))
-carrier, signal, noise = f(x)          # same shapes and meaning as differometor
-
-# 2. A genuine dfbench Objective with the fast core
+# A genuine dfbench Objective with the fast core
 obj = dff.make_fast_objective(topology_seed=1491006541, max_time=3600, verbose=0)
 loss, grad = obj.value_and_grad(z)
 
-# 3. Patch an existing UIFOProblem in place (before building the Objective)
+# Patch an existing UIFOProblem in place (before building the Objective)
 from dfbench.problems.uifo.uifo_problem import UIFOProblem
 problem = dff.patch_uifo_problem(UIFOProblem(size=3, topology_seed=42))          # kind="root"
 problem = dff.patch_uifo_problem(UIFOProblem(size=3, topology_seed=42), "auto")  # health screen
 
-# 4. Another frequency grid (dfbench fixes 20-5000 Hz; GridUIFOProblem swaps the grid)
+# Another frequency grid (dfbench fixes 20-5000 Hz; GridUIFOProblem swaps the grid)
 dff.grids.grid_ids()                                   # "dfbench:broadband", "gravitune:4_8", ...
 obj = dff.make_fast_objective(42, problem_kwargs={"frequency_grid": "gravitune:post_merger"})
 problem = dff.patch_uifo_problem(dff.make_uifo_problem("gravitune:4_8", topology_seed=42), "dense")
@@ -70,8 +115,8 @@ problem = dff.patch_uifo_problem(dff.make_uifo_problem("gravitune:4_8", topology
 `make_uifo_problem(grid, ...)` returns the plain `UIFOProblem` for the default grid and
 otherwise a `GridUIFOProblem`: a dfbench `UIFOProblem` subclass whose grid is set before
 the Voyager targets and build arrays are computed. It registers with dfbench, so its
-`to_spec()` round-trips through `build_problem_from_spec`. No dfbench or differometor
-code is patched. The one exception is opt-in: `reference_cache` / `enable_startup_caches`
+`to_spec()` round-trips through `build_problem_from_spec`. No dfbench code is patched. The one
+exception is opt-in: `reference_cache` / `enable_startup_caches`
 replace `dfbench.problems.uifo.uifo_problem.run_setups` with a memo while a problem is
 being constructed, and restore it afterwards. The 26 GraviTune grids (`float32(logspace(lo, hi, 50))`, as stored in
 the dataset) and their provenance are in `src/differometor_fast/data/gravitune_grids.json`.
@@ -97,7 +142,7 @@ differentiation.
 
 `engine="r3-..."` selects opt-in speed variants (wider dense root, scanned levels,
 explicit inverse, and others). They pass the same parity tests on CPU but have not been
-measured on a GPU yet, so v1 stays the default. See [docs/round3.md](docs/round3.md) for the
+measured on a GPU yet, so v1 stays the default. See [docs/round3.md](https://github.com/SebastianBoehler/differometor-fast/blob/main/docs/round3.md) for the
 variants, the CPU evidence and the H100 benchmark command (`scripts/bench_round3.py`).
 
 ## Method
@@ -262,7 +307,7 @@ dff.enable_startup_caches()   # persistent XLA cache + dfbench reference memo, ~
 | **default now** (2026-10-24) | **24–25 s** | **23 ms** | 0.16 GB | 2.4–2.5 GB |
 | warm `enable_startup_caches` | **11.7 s** | 23 ms | 0.16 GB | 2.8 GB |
 
-Since 2026-10-24 ([docs/profile-2026-10-24.md](docs/profile-2026-10-24.md), the profile against
+Since 2026-10-24 ([docs/profile-2026-10-24.md](https://github.com/SebastianBoehler/differometor-fast/blob/main/docs/profile-2026-10-24.md), the profile against
 differometor and Finesse) the default core solves the carrier system once for all three setups
 when a static proof shows they are the same, evaluates a component entry once per design unless
 it actually reads a swept parameter, and on CPU updates the sparse factor and solves in place and
@@ -277,21 +322,28 @@ together (bitwise identical). On a GPU, `level_mode="scatter"` speeds up large b
 from batch 8, 420 designs/s at batch 32 on one A100) but is ~10 % slower at batch 1, so it is the
 caller's choice (dfbench's inner `jit` hides the batch size from the core). `dff.clear_caches()` frees in-process caches in long sweeps.
 Details, the rejected ideas and the earlier GPU experiments are in
-[docs/performance.md](docs/performance.md).
+[docs/performance.md](https://github.com/SebastianBoehler/differometor-fast/blob/main/docs/performance.md).
 
 ## Tests
 
 ```bash
-pytest                    # CPU, ~10 min: parity, fast_simulate, objective swap, health screen
-pytest -m "not slow"      # unit tests only, < 1 min
+pip install -e ".[dev]"   # dfbench, pytest, ruff, build, twine
+pytest                    # CPU, ~12 min: parity, drop-in, objective swap, health screen
+pytest -m "not slow"      # unit tests, ~1 min
+ruff check . && ruff format --check .
 ```
+
+Without dfbench (`pip install -e ".[test]"`) the UIFO tests skip and the drop-in tests run.
 
 * `test_parity.py`: default engine vs refined reference on 4 topologies (incl. a
   non-homodyne one and the 1428616627 saturated point), loss ≤ 1e-12, grad ≤ 1e-9,
   identical feasibility; the dense fallback and the batched (vmap) path; differometor's own
   error at the saturated point.
+* `test_dropin.py`: the drop-in functions vs the refined reference on differometor's Voyager
+  and aLIGO setups (modes, sweep lengths, carrier sweeps, gradients), `patch_differometor`,
+  the traced-array fallback and differometor's signature.
 * `test_simulate.py`: `fast_simulate` vs refined `differometor.simulate.simulate` on the
-  space-, amplitude- and frequency-modulation setups (carrier, signal, noise ≤ 1e-11).
+  space-, amplitude- and frequency-modulation setups of a UIFO (carrier, signal, noise ≤ 1e-11).
 * `test_objective_swap.py`: the Objective-swap check above.
 * `test_baseline.py`: the default configuration's loss, gradient and violations are
   locked bit for bit on 3 topologies × 2 points (`scripts/record_baseline.py`).
@@ -311,25 +363,28 @@ Scripts (`scripts/`):
   JSONL file; none are shipped.
 * `bench.py`: the throughput and memory benchmark (each config in its own process).
 * `bench_startup.py`: per-phase startup time (wall and CPU), peak RSS, latency and an output
-  hash per footprint option, cold and warm cache ([docs/performance.md](docs/performance.md)).
+  hash per footprint option, cold and warm cache ([docs/performance.md](https://github.com/SebastianBoehler/differometor-fast/blob/main/docs/performance.md)).
 * `profile_core.py`, `profile_report.py`, `bench_lean.py`: phase-attributed profiles (kernel
   time per solver phase from `jax.profiler` traces), the report figures, and interleaved A/B
-  timing of core options ([docs/profile-2026-10-24.md](docs/profile-2026-10-24.md)).
+  timing of core options ([docs/profile-2026-10-24.md](https://github.com/SebastianBoehler/differometor-fast/blob/main/docs/profile-2026-10-24.md)).
 * `truth.py`: the double-double truth check.
 * `parity.py`, `bench.py` and `truth.py` take `--grid`; `band_report.py` summarises the
-  per-band parity runs ([docs/bands.md](docs/bands.md)).
+  per-band parity runs ([docs/bands.md](https://github.com/SebastianBoehler/differometor-fast/blob/main/docs/bands.md)).
 
 ## Limitations
 
-* Verified scope only: see the box at the top. Below ~10 Hz the static-pivot growth at
+* Verified scope only: see [Scope](#scope). Below ~10 Hz the static-pivot growth at
   deep designs exceeds what core refinement can correct, and the build-time health
   screen does not detect it. Those bands are verified for `kind="dense"` only.
-* `fast_simulate` checks only the sweep shape. The grid registry applies to the dfbench
-  integration.
+* The grid registry applies to the dfbench integration only; the drop-in functions accept any
+  setup and sweep differometor builds.
 * Not bitwise identical to differometor. It is closer to the refined reference than
   differometor is. On GPU, scatter-add ordering can add run-to-run noise at ~1e-16.
-* `fast_simulate` needs concrete (non-traced) build arrays. `optimized_parameters` may be
-  traced, batched and differentiated.
+* The fast engine needs concrete (non-traced) build arrays. `optimized_parameters` may be
+  traced, batched and differentiated. The drop-in `simulate` falls back to differometor's
+  solver for traced arrays; `fast_simulate` raises.
+* `run_simulation_step(..., jit_simulation=True)` compiles once per built setup, because the
+  arrays are closed over (differometor reuses one compilation across setups of equal shapes).
 * The ampl/freq sharing guard compares structure and values at 3 random points; it is not
   a symbolic proof. If it fails, both setups are factorised separately, which is still exact.
 * The health screen samples a topology; it cannot follow an optimizer everywhere. Core

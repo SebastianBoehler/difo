@@ -92,8 +92,21 @@ def setup_state(a, x, cfg: Config):
 def make_state(a, parameters, qhd, carrier, plan, w, cfg, nv=None):
     u = SC.u_values(plan, w)
     lp, tables = _lu_plan(plan, cfg)
-    return dict(a=a, parameters=parameters, qhd=qhd, carrier=carrier, plan=plan, w=w, u=u,
-                s=SC.s_values(plan, u), b=SC.rhs(plan, w), cfg=cfg, lu_plan=lp, tables=tables, nv=nv)
+    return dict(
+        a=a,
+        parameters=parameters,
+        qhd=qhd,
+        carrier=carrier,
+        plan=plan,
+        w=w,
+        u=u,
+        s=SC.s_values(plan, u),
+        b=SC.rhs(plan, w),
+        cfg=cfg,
+        lu_plan=lp,
+        tables=tables,
+        nv=nv,
+    )
 
 
 # --------------------------------------------------------------------------- factor / solve
@@ -120,10 +133,12 @@ def factor(st):
 
 def _scaled(sol, dtype):
     """Run ``sol`` in ``dtype`` on a column-scaled right-hand side, return complex128."""
+
     def f(x):
         m = jnp.max(jnp.abs(x), axis=0, keepdims=True)
         m = jnp.where(m > 0, m, 1.0)
         return sol((x / m).astype(dtype)).astype(jnp.complex128) * m
+
     return f
 
 
@@ -131,9 +146,11 @@ def _solver(st, f, trans):
     cfg = st["cfg"]
     if cfg.solve == "inverse":
         # one stored S^-1 serves all three; no transposed or conjugated copy is materialised
-        sol = {0: lambda x: f @ x,
-               1: lambda x: jnp.einsum("ij,i...->j...", f, x),
-               2: lambda x: jnp.conj(jnp.einsum("ij,i...->j...", f, jnp.conj(x)))}[trans]
+        sol = {
+            0: lambda x: f @ x,
+            1: lambda x: jnp.einsum("ij,i...->j...", f, x),
+            2: lambda x: jnp.conj(jnp.einsum("ij,i...->j...", f, jnp.conj(x))),
+        }[trans]
         return _scaled(sol, jnp.complex64) if cfg.lowp == "inverse" else sol
     sol = lambda x: SL3.solve(st["lu_plan"], f, x, trans, _mode(cfg), st["tables"])  # noqa: E731
     return _scaled(sol, jnp.complex64) if cfg.lowp == "factor" else sol
@@ -156,23 +173,31 @@ def _refined(sol, cfg):
             dx = sol(b - matvec(x))
             d = jnp.max(jnp.abs(dx)) / jnp.maximum(jnp.max(jnp.abs(x)), 1e-300)
             return i + 1, x + dx, d
+
         return lax.while_loop(cond, body, (0, x, jnp.inf))[1]
+
     return solve
 
 
 def core_solve(st, f, s, b_k):
     plan, cfg = st["plan"], st["cfg"]
     return lax.custom_linear_solve(
-        lambda x: C.spmv(plan.s_rows, plan.s_cols, s, x, plan.keep.size), b_k,
-        solve=_refined(_solver(st, f, 0), cfg), transpose_solve=_refined(_solver(st, f, 1), cfg))
+        lambda x: C.spmv(plan.s_rows, plan.s_cols, s, x, plan.keep.size),
+        b_k,
+        solve=_refined(_solver(st, f, 0), cfg),
+        transpose_solve=_refined(_solver(st, f, 1), cfg),
+    )
 
 
 def core_solve_h(st, f, s, c_k):
     plan, cfg = st["plan"], st["cfg"]
     s0 = _solver(st, f, 0)
     return lax.custom_linear_solve(
-        lambda x: C.spmv(plan.s_cols, plan.s_rows, jnp.conj(s), x, plan.keep.size), c_k,
-        solve=_refined(_solver(st, f, 2), cfg), transpose_solve=_refined(lambda x: jnp.conj(s0(jnp.conj(x))), cfg))
+        lambda x: C.spmv(plan.s_cols, plan.s_rows, jnp.conj(s), x, plan.keep.size),
+        c_k,
+        solve=_refined(_solver(st, f, 2), cfg),
+        transpose_solve=_refined(lambda x: jnp.conj(s0(jnp.conj(x))), cfg),
+    )
 
 
 def solve_signal_and_noise(st, fac):
@@ -222,6 +247,7 @@ def make_eval_core3(problem, engine, share_core=None, allow_unverified=False, jo
     from . import _engine3 as E3
     from . import _joint as J
     from .uifo import can_share_core, check_problem_scope
+
     cfg = E3.get_config(engine)
     joint = J.joint_entries_enabled() if joint_entries is None else bool(joint_entries)
     check_problem_scope(problem, allow_unverified, "r3")
@@ -232,8 +258,12 @@ def make_eval_core3(problem, engine, share_core=None, allow_unverified=False, jo
 
     def eval_core(x):
         if joint:
-            sq, sa, sf = J.setup_states((qa, aa, fa), x, carrier_refine=cfg.carrier_refine,
-                                        finish=lambda *args, nv: E3.make_state(*args, cfg, nv=nv))
+            sq, sa, sf = J.setup_states(
+                (qa, aa, fa),
+                x,
+                carrier_refine=cfg.carrier_refine,
+                finish=lambda *args, nv: E3.make_state(*args, cfg, nv=nv),
+            )
         else:
             sq, sa, sf = (E3.setup_state(d, x, cfg) for d in (qa, aa, fa))
         signal_q, noise_q = E3.solve_signal_and_noise(sq, E3.factor(sq))
@@ -243,15 +273,25 @@ def make_eval_core3(problem, engine, share_core=None, allow_unverified=False, jo
             (signal_a,), (signal_f,) = (E3.solve_signals_shared([s], E3.factor(s)) for s in (sa, sf))
         noise_q = noise_q.squeeze()
         unused = jnp.zeros_like(noise_q)
-        results = [(sq["carrier"].T, signal_q.T, noise_q, *qm),
-                   (sa["carrier"].T, signal_a.T, unused, *am),
-                   (sf["carrier"].T, signal_f.T, unused, *fm)]
-        sens = calculate_sensitivities(results, problem._sensitivity_function, problem._frequencies,
-                                       problem._homodyne, problem._signal_floor)
+        results = [
+            (sq["carrier"].T, signal_q.T, noise_q, *qm),
+            (sa["carrier"].T, signal_a.T, unused, *am),
+            (sf["carrier"].T, signal_f.T, unused, *fm),
+        ]
+        sens = calculate_sensitivities(
+            results, problem._sensitivity_function, problem._frequencies, problem._homodyne, problem._signal_floor
+        )
         powers = calculate_powers(sq["carrier"].T, *qm)
         loss, penalty, violations = problem._calculate_loss(sens, problem._target_sensitivities, powers)
         return powers, loss, penalty, violations
 
-    eval_core.info = dict(engine=cfg.name, config=repr(cfg), kind="root", share_core=bool(share_core),
-                          carrier_refine=cfg.carrier_refine, core_refine=cfg.core_refine, joint_entries=joint)
+    eval_core.info = dict(
+        engine=cfg.name,
+        config=repr(cfg),
+        kind="root",
+        share_core=bool(share_core),
+        carrier_refine=cfg.carrier_refine,
+        core_refine=cfg.core_refine,
+        joint_entries=joint,
+    )
     return eval_core

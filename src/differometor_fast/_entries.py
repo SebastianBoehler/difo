@@ -14,9 +14,8 @@ from dataclasses import dataclass
 
 import jax.numpy as jnp
 import numpy as np
-from jax import vmap
-
 from differometor.components import FUNCTIONS
+from jax import vmap
 
 from . import _indexing as C
 
@@ -37,8 +36,10 @@ def used_inputs(g, n):
     differometor fills with parameter 0; a function that cannot be traced on a tuple of
     scalars counts as reading every slot."""
     import jax
-    from jax._src.interpreters import partial_eval as pe
-    try:
+
+    try:  # private JAX API; without it every slot counts as read (exact, only slower)
+        from jax._src.interpreters import partial_eval as pe
+
         closed = jax.make_jaxpr(lambda *s: FUNCTIONS[g](tuple(s)))(*([np.float64(0.5)] * n))
     except Exception:  # noqa: BLE001  (a function that needs a real array: assume all inputs)
         return (True,) * n
@@ -118,8 +119,10 @@ def eval_entries_many(jobs):
     vals = []
     for i, (plan, parameters) in enumerate(jobs):
         r = parameters.shape[0]
-        parts = [jnp.broadcast_to(outs[i, j], (r, *outs[i, j].shape[1:])).reshape(r, -1)
-                 for j in range(len(plan.groups))]
-        vals.append(C.take(jnp.concatenate(parts, axis=1), plan.gather, 1) if parts
-                    else jnp.zeros((r, 0), jnp.complex128))
+        parts = [
+            jnp.broadcast_to(outs[i, j], (r, *outs[i, j].shape[1:])).reshape(r, -1) for j in range(len(plan.groups))
+        ]
+        vals.append(
+            C.take(jnp.concatenate(parts, axis=1), plan.gather, 1) if parts else jnp.zeros((r, 0), jnp.complex128)
+        )
     return vals

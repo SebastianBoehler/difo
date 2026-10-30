@@ -23,9 +23,8 @@ from . import _engine as E
 from . import _joint as J
 from . import _sparselu as SL
 from ._shared import shared_traces_enabled, tracing_with
-from ._vmaps import jit_objective_vmaps  # noqa: F401  (public, re-exported)
 from ._shareproof import _share_check, can_share_carrier, can_share_core  # noqa: F401  (public)
-from .simulate import check_scope
+from ._vmaps import jit_objective_vmaps  # noqa: F401  (public, re-exported)
 
 VERIFIED_SIZE = 3  # the original verified configuration (kept for callers that read these)
 VERIFIED_FREQUENCIES = 50
@@ -33,6 +32,7 @@ VERIFIED_FREQUENCIES = 50
 
 class VerifiedConfig(NamedTuple):
     """One configuration the backend has passed the parity protocol on."""
+
     size: int
     grid: str  # a ``differometor_fast.grids`` id
     sensitivity: str  # differometor.utils function name
@@ -49,9 +49,19 @@ ALL_KINDS = ("root", "dense", "auto", "r3")
 _SENS = "sensitivity_qamplfreq_noise"
 _BANDS = "docs/bands.md (CPU band parity 2026-10-18; lean core re-verified 2026-10-24, CPU all bands, A100 10 bands)"
 # GraviTune bands whose lowest frequency is >= 20 Hz: every engine passed.
-_ROOT_BANDS = ("broadband", "supernova", "post_merger", "narrow_post_merger",
-               *(f"continuous_{i}" for i in range(2, 11)),
-               "29_166", "166_954", "954_5500", "1379_2753", "2753_4126", "4126_5500")
+_ROOT_BANDS = (
+    "broadband",
+    "supernova",
+    "post_merger",
+    "narrow_post_merger",
+    *(f"continuous_{i}" for i in range(2, 11)),
+    "29_166",
+    "166_954",
+    "954_5500",
+    "1379_2753",
+    "2753_4126",
+    "4126_5500",
+)
 # Bands reaching down to <= 10 Hz: only the dense fallback passed.  The static-pivot root
 # engine lost up to 46 % of the loss at a deep design of the weak topology 2140138500
 # (pivot growth up to 2e13), which the health screen did not flag (docs/bands.md).
@@ -66,6 +76,7 @@ VERIFIED_CONFIGS = (
 def verified_config(problem):
     """The registry entry matching ``problem``, or None."""
     from .grids import identify_grid
+
     size = getattr(problem, "_size", None)
     grid = identify_grid(getattr(problem, "_frequencies", []))
     sens = getattr(getattr(problem, "_sensitivity_function", None), "__name__", None)
@@ -106,13 +117,20 @@ def check_problem_scope(problem, allow_unverified=False, kind=None):
         if not allow_unverified:
             raise NotImplementedError(msg + " (pass allow_unverified=True to run anyway, then check parity)")
         warnings.warn(msg, stacklevel=3)
-    for arrays in (problem._q_arrays, problem._ampl_arrays, problem._freq_arrays):
-        check_scope(arrays, allow_unverified)
 
 
-def make_eval_core(problem, kind="root", share_core=None, carrier_refine=E.CARRIER_REFINE,
-                   core_refine=E.CORE_REFINE, allow_unverified=False, engine="v1", joint_entries=None,
-                   shared_traces=None, level_mode=None):
+def make_eval_core(
+    problem,
+    kind="root",
+    share_core=None,
+    carrier_refine=E.CARRIER_REFINE,
+    core_refine=E.CORE_REFINE,
+    allow_unverified=False,
+    engine="v1",
+    joint_entries=None,
+    shared_traces=None,
+    level_mode=None,
+):
     """Fast replacement of ``UIFOProblem._eval_core``: x (bounded) -> (powers, loss, penalty,
     violations).  The penalty function and targets are read from ``problem`` at trace time.
 
@@ -126,6 +144,7 @@ def make_eval_core(problem, kind="root", share_core=None, carrier_refine=E.CARRI
     one carrier solve whenever ``can_share_carrier`` proves their carrier systems equal."""
     if engine not in (None, "v1"):
         from ._engine3 import make_eval_core3
+
         return make_eval_core3(problem, engine, share_core, allow_unverified, joint_entries)
     if kind not in E.KINDS:
         raise ValueError(f"kind must be one of {E.KINDS}, got {kind!r}")
@@ -144,8 +163,7 @@ def make_eval_core(problem, kind="root", share_core=None, carrier_refine=E.CARRI
 
     def _core(x):
         if joint:
-            sq, sa, sf = J.setup_states((qa, aa, fa), x, kind, carrier_refine, core_refine,
-                                        share_carrier=share_carrier)
+            sq, sa, sf = J.setup_states((qa, aa, fa), x, kind, carrier_refine, core_refine, share_carrier=share_carrier)
         else:
             sq = E.setup_state(qa, x, kind, carrier_refine, core_refine)
             c = sq["carrier"] if share_carrier else None
@@ -157,25 +175,45 @@ def make_eval_core(problem, kind="root", share_core=None, carrier_refine=E.CARRI
             (signal_a,), (signal_f,) = (E.solve_signals_shared([s], E.factor(s)) for s in (sa, sf))
         noise_q = noise_q.squeeze()
         unused = jnp.zeros_like(noise_q)  # ampl/freq noise is never read by sensitivity_qamplfreq_noise
-        results = [(sq["carrier"].T, signal_q.T, noise_q, *qm),
-                   (sa["carrier"].T, signal_a.T, unused, *am),
-                   (sf["carrier"].T, signal_f.T, unused, *fm)]
-        sens = calculate_sensitivities(results, problem._sensitivity_function, problem._frequencies,
-                                       problem._homodyne, problem._signal_floor)
+        results = [
+            (sq["carrier"].T, signal_q.T, noise_q, *qm),
+            (sa["carrier"].T, signal_a.T, unused, *am),
+            (sf["carrier"].T, signal_f.T, unused, *fm),
+        ]
+        sens = calculate_sensitivities(
+            results, problem._sensitivity_function, problem._frequencies, problem._homodyne, problem._signal_floor
+        )
         powers = calculate_powers(sq["carrier"].T, *qm)
         loss, penalty, violations = problem._calculate_loss(sens, problem._target_sensitivities, powers)
         return powers, loss, penalty, violations
 
-    eval_core.info = dict(kind=kind, share_core=bool(share_core), carrier_refine=int(carrier_refine),
-                          core_refine=int(core_refine), joint_entries=joint,
-                          shared_traces=shared_traces_enabled() if shared_traces is None else bool(shared_traces),
-                          level_mode=level_mode or SL.level_mode(), share_carrier=share_carrier)
+    eval_core.info = dict(
+        kind=kind,
+        share_core=bool(share_core),
+        carrier_refine=int(carrier_refine),
+        core_refine=int(core_refine),
+        joint_entries=joint,
+        shared_traces=shared_traces_enabled() if shared_traces is None else bool(shared_traces),
+        level_mode=level_mode or SL.level_mode(),
+        share_carrier=share_carrier,
+    )
     return eval_core
 
 
-def patch_uifo_problem(problem, kind="root", *, share_core=None, carrier_refine=E.CARRIER_REFINE,
-                       core_refine=E.CORE_REFINE, screen_kwargs=None, allow_unverified=False, engine="v1",
-                       joint_entries=None, shared_traces=None, level_mode=None):
+def patch_uifo_problem(
+    problem,
+    kind="root",
+    *,
+    share_core=None,
+    carrier_refine=E.CARRIER_REFINE,
+    core_refine=E.CORE_REFINE,
+    screen_kwargs=None,
+    allow_unverified=False,
+    engine="v1",
+    joint_entries=None,
+    shared_traces=None,
+    level_mode=None,
+):
     """Swap the evaluation core of a ``UIFOProblem`` in place and return the problem.
 
     kind: "root" (default engine), "dense" (dense pivoted LU fallback) or "auto" (run the
@@ -194,13 +232,24 @@ def patch_uifo_problem(problem, kind="root", *, share_core=None, carrier_refine=
         info["auto_resolved"] = "registry: dense only on this grid"
     if kind == "auto":
         from .health import screen
+
         rep = screen(problem, carrier_refine=carrier_refine, **(screen_kwargs or {}))
         info["screen"] = rep
         kind = "root" if rep["ok"] else "dense"
         if share_core is None and not rep["share_core"]:
             share_core = False
-    core = make_eval_core(problem, kind, share_core, carrier_refine, core_refine, allow_unverified, engine,
-                          joint_entries, shared_traces, level_mode)
+    core = make_eval_core(
+        problem,
+        kind,
+        share_core,
+        carrier_refine,
+        core_refine,
+        allow_unverified,
+        engine,
+        joint_entries,
+        shared_traces,
+        level_mode,
+    )
     info.update(core.info)
     problem._eval_core = core  # instance attribute shadows UIFOProblem._eval_core
     problem._build_objective_function()  # dfbench re-jits objective_function(_aux) around it
@@ -212,6 +261,7 @@ def resolve_grid(band=None, frequency_grid=None):
     """Grid id for ``band`` (a GraviTune range name such as ``"post_merger"`` or ``"29_166"``)
     or ``frequency_grid`` (a ``differometor_fast.grids`` id); default: dfbench's grid."""
     from .grids import DEFAULT_GRID, grid_ids
+
     if band is not None and frequency_grid is not None:
         raise ValueError("pass band or frequency_grid, not both")
     gid = f"gravitune:{band}" if band is not None else (frequency_grid or DEFAULT_GRID)
@@ -220,10 +270,22 @@ def resolve_grid(band=None, frequency_grid=None):
     return gid
 
 
-def make_fast_problem(topology_seed=None, kind="root", *, share_core=None, carrier_refine=E.CARRIER_REFINE,
-                      core_refine=E.CORE_REFINE, allow_unverified=False, engine="v1", band=None,
-                      frequency_grid=None, joint_entries=None, shared_traces=None, level_mode=None,
-                      **problem_kwargs):
+def make_fast_problem(
+    topology_seed=None,
+    kind="root",
+    *,
+    share_core=None,
+    carrier_refine=E.CARRIER_REFINE,
+    core_refine=E.CORE_REFINE,
+    allow_unverified=False,
+    engine="v1",
+    band=None,
+    frequency_grid=None,
+    joint_entries=None,
+    shared_traces=None,
+    level_mode=None,
+    **problem_kwargs,
+):
     """``UIFOProblem(size=3, topology_seed=..., **problem_kwargs)`` with the fast core.
 
     band: a GraviTune range name (``"post_merger"``, ``"supernova"``, ``"29_166"``, ...;
@@ -232,27 +294,62 @@ def make_fast_problem(topology_seed=None, kind="root", *, share_core=None, carri
     plain ``UIFOProblem``, i.e. the original verified configuration.  On a band verified for
     the dense fallback only, pass ``kind="dense"`` (or ``"auto"``)."""
     from .grids import make_uifo_problem
+
     problem_kwargs.setdefault("size", VERIFIED_SIZE)
     prob = make_uifo_problem(resolve_grid(band, frequency_grid), topology_seed=topology_seed, **problem_kwargs)
-    return patch_uifo_problem(prob, kind, share_core=share_core, carrier_refine=carrier_refine,
-                              core_refine=core_refine, allow_unverified=allow_unverified, engine=engine,
-                              joint_entries=joint_entries, shared_traces=shared_traces, level_mode=level_mode)
+    return patch_uifo_problem(
+        prob,
+        kind,
+        share_core=share_core,
+        carrier_refine=carrier_refine,
+        core_refine=core_refine,
+        allow_unverified=allow_unverified,
+        engine=engine,
+        joint_entries=joint_entries,
+        shared_traces=shared_traces,
+        level_mode=level_mode,
+    )
 
 
-def make_fast_objective(topology_seed, *, kind="root", band=None, frequency_grid=None, problem_kwargs=None,
-                        share_core=None, carrier_refine=E.CARRIER_REFINE, core_refine=E.CORE_REFINE,
-                        allow_unverified=False, engine="v1", jit_vmaps=False, joint_entries=None,
-                        shared_traces=None, level_mode=None, **objective_kwargs):
+def make_fast_objective(
+    topology_seed,
+    *,
+    kind="root",
+    band=None,
+    frequency_grid=None,
+    problem_kwargs=None,
+    share_core=None,
+    carrier_refine=E.CARRIER_REFINE,
+    core_refine=E.CORE_REFINE,
+    allow_unverified=False,
+    engine="v1",
+    jit_vmaps=False,
+    joint_entries=None,
+    shared_traces=None,
+    level_mode=None,
+    **objective_kwargs,
+):
     """A genuine ``dfbench.Objective`` over ``UIFOProblem(size=3, topology_seed=...)`` whose
     evaluation core is the fast backend.  ``objective_kwargs`` go to ``Objective``;
     ``band`` / ``frequency_grid`` pick a verified grid as in ``make_fast_problem``.
     ``jit_vmaps=True`` also applies ``jit_objective_vmaps`` (removes dfbench's per-call
     re-batching overhead of the ``vmap_*`` methods)."""
     from dfbench import Objective
-    prob = make_fast_problem(topology_seed, kind, share_core=share_core, carrier_refine=carrier_refine,
-                             core_refine=core_refine, allow_unverified=allow_unverified, engine=engine,
-                             band=band, frequency_grid=frequency_grid, joint_entries=joint_entries,
-                             shared_traces=shared_traces, level_mode=level_mode,
-                             **(problem_kwargs or {}))
+
+    prob = make_fast_problem(
+        topology_seed,
+        kind,
+        share_core=share_core,
+        carrier_refine=carrier_refine,
+        core_refine=core_refine,
+        allow_unverified=allow_unverified,
+        engine=engine,
+        band=band,
+        frequency_grid=frequency_grid,
+        joint_entries=joint_entries,
+        shared_traces=shared_traces,
+        level_mode=level_mode,
+        **(problem_kwargs or {}),
+    )
     obj = Objective(prob, **objective_kwargs)
     return jit_objective_vmaps(obj) if jit_vmaps else obj
