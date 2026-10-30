@@ -13,6 +13,7 @@ default); "+joint" joint component evaluation.  The rows in docs/profile/bench_l
 also name options that were removed after that study (concat, +sc, +nodeps, +views; see the
 git history before the cleanup commit).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -61,8 +62,11 @@ def main():
                 g = (lambda x, obj=obj: obj(x)[0]) if mode == "value" else jax.value_and_grad(obj, has_aux=True)
                 t = time.perf_counter()
                 c = jax.jit(jax.vmap(g)).lower(x).compile()
-                info[v] = dict(compile_s=time.perf_counter() - t, temp_bytes=int(c.memory_analysis().temp_size_in_bytes),
-                               out=jax.device_get(c(x)))
+                info[v] = dict(
+                    compile_s=time.perf_counter() - t,
+                    temp_bytes=int(c.memory_analysis().temp_size_in_bytes),
+                    out=jax.device_get(c(x)),
+                )
                 fns[v] = c
             ts = {v: [] for v in fns}
             for _ in range(a.rounds):
@@ -76,11 +80,20 @@ def main():
             for v in fns:
                 o = info[v]["out"]
                 lv = np.asarray(o if mode == "value" else o[0][0])
-                row = dict(variant=v, mode=mode, batch=b, seed=a.seed, backend=jax.default_backend(),
-                           median_ms=1e3 * statistics.median(ts[v]), min_ms=1e3 * min(ts[v]),
-                           compile_s=info[v]["compile_s"], temp_bytes=info[v]["temp_bytes"],
-                           loss_bit_equal=bool(np.array_equal(lv, l0)),
-                           loss_rel_max=float(np.max(np.abs(lv - l0) / np.abs(l0))), load=os.getloadavg()[0])
+                row = dict(
+                    variant=v,
+                    mode=mode,
+                    batch=b,
+                    seed=a.seed,
+                    backend=jax.default_backend(),
+                    median_ms=1e3 * statistics.median(ts[v]),
+                    min_ms=1e3 * min(ts[v]),
+                    compile_s=info[v]["compile_s"],
+                    temp_bytes=info[v]["temp_bytes"],
+                    loss_bit_equal=bool(np.array_equal(lv, l0)),
+                    loss_rel_max=float(np.max(np.abs(lv - l0) / np.abs(l0))),
+                    load=os.getloadavg()[0],
+                )
                 if mode == "vg":
                     g0, gv = np.asarray(o0[1]), np.asarray(o[1])
                     row["grad_rel_max"] = float(np.max(np.linalg.norm(gv - g0, axis=1) / np.linalg.norm(g0, axis=1)))

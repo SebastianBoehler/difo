@@ -26,13 +26,13 @@ runs the build-time health screen per topology (what ``kind="auto"`` would decid
     python scripts/parity.py --random-seeds 50 --out results_parity.jsonl
     python scripts/parity.py --grid gravitune:4_8 --screen --out results_parity_4_8.jsonl
 """
+
 from __future__ import annotations
 
 import argparse
 import collections
 import glob
 import json
-import os
 import time
 import zlib
 
@@ -46,10 +46,17 @@ from differometor_fast.health import pivot_health
 
 GROUPS = ("hard", "soft", "detector")
 TOL_LOSS, TOL_GRAD = 1e-12, 1e-9
-CORES = {"fast": dict(kind="root"), "fastb": dict(kind="root"), "plain": dict(kind="root", core_refine=0),
-         "dense": dict(kind="dense"), "jointb": dict(kind="root", joint_entries=True),
-         "noshare": dict(kind="root", shared_traces=False), "scatter": dict(kind="root", level_mode="scatter"),
-         "scatterb": dict(kind="root", level_mode="scatter"), "ewb": dict(kind="root", level_mode="elementwise")}
+CORES = {
+    "fast": dict(kind="root"),
+    "fastb": dict(kind="root"),
+    "plain": dict(kind="root", core_refine=0),
+    "dense": dict(kind="dense"),
+    "jointb": dict(kind="root", joint_entries=True),
+    "noshare": dict(kind="root", shared_traces=False),
+    "scatter": dict(kind="root", level_mode="scatter"),
+    "scatterb": dict(kind="root", level_mode="scatter"),
+    "ewb": dict(kind="root", level_mode="elementwise"),
+}
 BATCHED = ("fastb", "jointb", "scatterb", "ewb")
 
 
@@ -57,7 +64,8 @@ def x_functions(prob, impls):
     fns = {}
     for name in impls:
         core = {"ref": lambda: R.differometor_eval_core(prob), "refin": lambda: R.refined_eval_core(prob)}.get(
-            name, lambda: dff.make_eval_core(prob, allow_unverified=True, **CORES[name]))()
+            name, lambda: dff.make_eval_core(prob, allow_unverified=True, **CORES[name])
+        )()
         vg = jax.value_and_grad(R.objective_x(prob, core), has_aux=True)
         fns[name] = jax.jit(jax.vmap(vg)) if name in BATCHED else jax.jit(vg)
     return fns
@@ -71,6 +79,7 @@ def dxdz(x, bounds):
 
 def logit_x(z, bounds):
     from differometor.utils import sigmoid_bounding
+
     return np.asarray(sigmoid_bounding(jnp.asarray(z), jnp.asarray(bounds)))
 
 
@@ -84,13 +93,25 @@ def compare(a, b, jac):
     (la, aa), ga = a
     (lb, ab), gb = b
     ga, gb = np.asarray(ga), np.asarray(gb)
-    pw = max(float(np.max(np.abs(np.asarray(aa["power_values"][g]) - np.asarray(ab["power_values"][g]))
-                       / np.maximum(np.abs(np.asarray(ab["power_values"][g])), 1e-300), initial=0.0)) for g in GROUPS)
-    return dict(loss_rel=float(abs(float(la) - float(lb)) / max(abs(float(lb)), 1e-300)),
-                grad_rel=_rel(ga, gb), gradz_rel=_rel(ga * jac, gb * jac), powers_rel=pw,
-                violations_abs=float(np.max(np.abs(np.asarray(aa["violations"]) - np.asarray(ab["violations"])), initial=0.0)),
-                feasible_equal=bool(aa["is_feasible"] == ab["is_feasible"]),
-                finite=bool(np.isfinite(float(la)) and np.all(np.isfinite(ga))))
+    pw = max(
+        float(
+            np.max(
+                np.abs(np.asarray(aa["power_values"][g]) - np.asarray(ab["power_values"][g]))
+                / np.maximum(np.abs(np.asarray(ab["power_values"][g])), 1e-300),
+                initial=0.0,
+            )
+        )
+        for g in GROUPS
+    )
+    return dict(
+        loss_rel=float(abs(float(la) - float(lb)) / max(abs(float(lb)), 1e-300)),
+        grad_rel=_rel(ga, gb),
+        gradz_rel=_rel(ga * jac, gb * jac),
+        powers_rel=pw,
+        violations_abs=float(np.max(np.abs(np.asarray(aa["violations"]) - np.asarray(ab["violations"])), initial=0.0)),
+        feasible_equal=bool(aa["is_feasible"] == ab["is_feasible"]),
+        finite=bool(np.isfinite(float(la)) and np.all(np.isfinite(ga))),
+    )
 
 
 def points_for(seed, prob, n_rand, n_edge, designs):
@@ -107,12 +128,14 @@ def points_for(seed, prob, n_rand, n_edge, designs):
 
 def run_topology(seed, n_rand, n_edge, designs, impls, grid=dff.grids.DEFAULT_GRID, screen=False):
     import warnings
+
     t0 = time.perf_counter()
     prob = dff.make_uifo_problem(grid, size=3, topology_seed=seed)
     share = dff.can_share_core(prob)
     rep = None
     if screen:
         from differometor_fast.health import screen as health_screen
+
         rep = health_screen(prob)
     warnings.filterwarnings("ignore", message="differometor_fast is verified")
     fns = x_functions(prob, impls)
@@ -132,8 +155,15 @@ def run_topology(seed, n_rand, n_edge, designs, impls, grid=dff.grids.DEFAULT_GR
         lo, hi = np.asarray(prob.bounds[0]), np.asarray(prob.bounds[1])
         s = np.clip((np.asarray(x) - lo) / (hi - lo), 1e-300, 1 - 1e-16)
         h = jax.device_get(health(jnp.asarray(np.log(s) - np.log1p(-s))))
-        row = dict(seed=seed, point=tag, grid=grid, n_params=prob.n_params, share_core=bool(share),
-                   homodyne=bool(prob._homodyne), eval_s=time.perf_counter() - t1)
+        row = dict(
+            seed=seed,
+            point=tag,
+            grid=grid,
+            n_params=prob.n_params,
+            share_core=bool(share),
+            homodyne=bool(prob._homodyne),
+            eval_s=time.perf_counter() - t1,
+        )
         if rep is not None:
             row.update({f"screen.{k}": rep[k] for k in ("ok", "max_growth", "backward", "min_rel_pivot")})
         if "ref" in out:
@@ -157,8 +187,11 @@ def run_topology(seed, n_rand, n_edge, designs, impls, grid=dff.grids.DEFAULT_GR
 
 def _ok(r, pair, floor_k):
     fl, fg = floor_k * r.get("floor.loss_rel", 0.0), floor_k * r.get("floor.grad_rel", 0.0)
-    return (r[f"{pair}.loss_rel"] <= max(TOL_LOSS, fl) and r[f"{pair}.grad_rel"] <= max(TOL_GRAD, fg)
-            and r[f"{pair}.feasible_equal"])
+    return (
+        r[f"{pair}.loss_rel"] <= max(TOL_LOSS, fl)
+        and r[f"{pair}.grad_rel"] <= max(TOL_GRAD, fg)
+        and r[f"{pair}.feasible_equal"]
+    )
 
 
 def summarize(rows):
@@ -171,8 +204,9 @@ def summarize(rows):
         s[f"{pair}.feasible_equal.all"] = all(r.get(f"{pair}.feasible_equal", True) for r in rows)
         s[f"{pair}.finite.all"] = all(r.get(f"{pair}.finite", True) for r in rows)
         if pair.endswith("_vs_refin"):
-            s[f"{pair}.failures_beyond_10x_floor"] = [(r["seed"], r["point"]) for r in rows
-                                                      if f"{pair}.loss_rel" in r and not _ok(r, pair, 10.0)]
+            s[f"{pair}.failures_beyond_10x_floor"] = [
+                (r["seed"], r["point"]) for r in rows if f"{pair}.loss_rel" in r and not _ok(r, pair, 10.0)
+            ]
     for m in ("loss_rel", "grad_rel"):
         v = [r[f"floor.{m}"] for r in rows if f"floor.{m}" in r]
         if v:
@@ -196,8 +230,14 @@ def load_designs(path, per_topo):
         if line.strip():
             d = json.loads(line)
             by[int(d["topology_seed"])].append(d)
-    return {t: (sorted(ds, key=lambda d: d.get("best", 0.0)) if per_topo <= 0 else
-                sorted(ds, key=lambda d: d.get("best", 0.0))[:per_topo]) for t, ds in by.items()}
+    return {
+        t: (
+            sorted(ds, key=lambda d: d.get("best", 0.0))
+            if per_topo <= 0
+            else sorted(ds, key=lambda d: d.get("best", 0.0))[:per_topo]
+        )
+        for t, ds in by.items()
+    }
 
 
 def main(argv=None, default_out="results_parity.jsonl"):
@@ -224,7 +264,10 @@ def main(argv=None, default_out="results_parity.jsonl"):
     done = set()
     for f in glob.glob(a.out):
         done |= {(r["seed"], r["point"]) for r in map(json.loads, open(f)) if r.get("point") != "ERROR"}
-    print(json.dumps(dict(backend=jax.default_backend(), devices=[str(d) for d in jax.devices()], n_jobs=len(jobs))), flush=True)
+    print(
+        json.dumps(dict(backend=jax.default_backend(), devices=[str(d) for d in jax.devices()], n_jobs=len(jobs))),
+        flush=True,
+    )
     for seed, nr, ne, ds in jobs:
         tags = [f"rand{k}" for k in range(nr)] + [f"edge{k}" for k in range(ne)] + [f"design:{d['task']}" for d in ds]
         if all((seed, t) in done for t in tags):
@@ -237,8 +280,12 @@ def main(argv=None, default_out="results_parity.jsonl"):
             for r in rows:
                 r.update(build_s=tb, backend=jax.default_backend())
                 fh.write(json.dumps(r) + "\n")
-        print(json.dumps({k: rows[0].get(k) for k in ("seed", "point", "fast_vs_refin.loss_rel", "fast_vs_refin.grad_rel")}),
-              flush=True)
+        print(
+            json.dumps(
+                {k: rows[0].get(k) for k in ("seed", "point", "fast_vs_refin.loss_rel", "fast_vs_refin.grad_rel")}
+            ),
+            flush=True,
+        )
     allrows = list(map(json.loads, open(a.out)))
     s = summarize([r for r in allrows if r.get("point") != "ERROR"])
     s["errors"] = [r for r in allrows if r.get("point") == "ERROR"]

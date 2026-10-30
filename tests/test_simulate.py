@@ -16,6 +16,7 @@ SEED = 42
 
 def _refined_simulate(arrays, x, steps=3):
     import differometor.simulate  # noqa: F401
+
     sim = sys.modules["differometor.simulate"]
 
     def refined_solve(a, b):
@@ -51,12 +52,16 @@ def test_fast_simulate_matches_refined_simulate(setup):
         assert err <= 1e-11, (setup, name, err)
 
 
-def test_unverified_sweep_shape_raises():
+@pytest.mark.slow
+def test_other_sweep_lengths_match_refined_simulate():
     prob = problem(SEED)
     arrays = {k: v for k, v in prob._q_arrays.items() if k != "optimized_parameters"}
-    arrays["signal_changing_values"] = np.asarray(arrays["signal_changing_values"])[:, :10]
-    with pytest.raises(NotImplementedError):
-        dff.fast_simulate(**arrays, optimized_parameters=jnp.zeros(prob.n_params))
+    arrays["signal_changing_values"] = np.asarray(arrays["signal_changing_values"])[:, ::5]
+    x = jnp.asarray(points(SEED, prob, n_rand=1, n_edge=0)["rand0"])
+    fast = jax.device_get(jax.jit(lambda x: dff.fast_simulate(**arrays, optimized_parameters=x))(x))
+    for name, a, b in zip(("carrier", "signal", "noise"), fast, _refined_simulate(arrays, x)):
+        assert a.shape == b.shape, name
+        assert rel(np.asarray(a, complex).view(float), np.asarray(b, complex).view(float)) <= 1e-11, name
 
 
 def test_traced_index_arrays_rejected():

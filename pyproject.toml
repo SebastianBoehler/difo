@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "differometor-fast"
-version = "0.1.0"
-description = "An exact, faster solver backend for the differometor interferometer simulator (sparse Schur elimination, static-pattern sparse LU, iterative refinement)."
+dynamic = ["version"]
+description = "Drop-in, exact and faster solver for the differometor interferometer simulator (sparse Schur elimination, static-pattern sparse LU, iterative refinement)."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "NOTICE"]
@@ -13,35 +13,55 @@ authors = [{ name = "Sebastian Boehler", email = "sebastian@sunderlabs.com" }]
 requires-python = ">=3.11,<3.14"
 keywords = ["jax", "interferometer", "gravitational-wave", "differentiable-simulation", "sparse-lu"]
 classifiers = [
-  "Development Status :: 3 - Alpha",
+  "Development Status :: 4 - Beta",
   "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
   "Topic :: Scientific/Engineering :: Physics",
 ]
-# The backend reproduces differometor's model exactly and reads its build arrays and
-# component functions, so it is pinned to the version it was verified against.
+# The engine reproduces differometor's model and reads its build arrays and component
+# functions. differometor 0.0.6 changed only plotting, so both are supported; a later
+# version needs a new parity run. Tested on jax 0.9.0.1 and 0.12.0.1.
 dependencies = [
-  "differometor==0.0.5",
-  "jax==0.9.0.1",
-  "jaxlib==0.9.0.1",
+  "differometor>=0.0.5,<0.0.7",
+  "jax>=0.9.0.1",
   "numpy>=2.0",
 ]
 
 [project.optional-dependencies]
 dfbench = ["dfbench==0.3.3"]
-test = ["dfbench==0.3.3", "pytest>=8"]
+test = ["pytest>=8"]
+dev = ["dfbench==0.3.3", "pytest>=8", "ruff>=0.6", "build", "twine"]
 
 [project.urls]
+Repository = "https://github.com/SebastianBoehler/differometor-fast"
+Issues = "https://github.com/SebastianBoehler/differometor-fast/issues"
+Changelog = "https://github.com/SebastianBoehler/differometor-fast/blob/main/CHANGELOG.md"
 Differometor = "https://github.com/artificial-scientist-lab/Differometor"
 "Differometor-Benchmark" = "https://github.com/artificial-scientist-lab/Differometor-Benchmark"
+
+[tool.hatch.version]
+path = "src/differometor_fast/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/differometor_fast"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "scripts", "docs", "README.md", "LICENSE", "NOTICE", "pyproject.toml"]
+include = ["src", "tests", "scripts", "docs", "README.md", "CHANGELOG.md", "LICENSE", "NOTICE", "pyproject.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
 markers = ["slow: builds several UIFO topologies and compiles the reference simulator"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["*.md"]  # README snippets are illustrative, not modules
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501", "E731", "E741"]

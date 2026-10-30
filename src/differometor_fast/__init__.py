@@ -2,7 +2,11 @@
 
 Public API:
 
-* ``fast_simulate(**simulate_kwargs)`` -- drop-in for ``differometor.simulate.simulate``.
+* ``import differometor_fast as df`` in place of ``import differometor as df``: ``simulate``,
+  ``run_simulation_step``, ``run`` and ``run_setups`` with the fast engine, plus differometor's own
+  ``Setup``, ``run_build_step``, ``visualize_setup``, ``power_detector`` and ``signal_detector``.
+* ``patch_differometor()`` -- route differometor's own ``simulate`` / ``run`` through the fast engine.
+* ``fast_simulate(**simulate_kwargs)`` -- ``simulate`` with engine options (``kind``, refinement).
 * ``make_fast_objective(topology_seed, **objective_kwargs)`` -- a genuine ``dfbench.Objective``
   over ``UIFOProblem(size=3)`` with the fast evaluation core.
 * ``patch_uifo_problem(problem)`` -- install the fast core on an existing ``UIFOProblem``.
@@ -18,20 +22,68 @@ import jax
 
 jax.config.update("jax_enable_x64", True)
 
-from ._engine import CARRIER_REFINE, CORE_REFINE, KINDS  # noqa: E402
 from . import grids  # noqa: E402
 from ._cache import cache_dir, clear_caches, enable_compilation_cache, enable_startup_caches  # noqa: E402
+from ._engine import CARRIER_REFINE, CORE_REFINE, KINDS  # noqa: E402
 from ._joint import joint_entries_enabled, set_joint_entries  # noqa: E402
 from ._shared import set_shared_traces, shared_traces_enabled  # noqa: E402
 from ._sparselu import level_mode, set_level_mode  # noqa: E402
 from .grids import frequency_grid, grid_ids, make_uifo_problem  # noqa: E402
 from .simulate import fast_simulate  # noqa: E402
-from .uifo import (  # noqa: E402
-    VERIFIED_CONFIGS, VerifiedConfig, can_share_carrier, can_share_core, verified_config, jit_objective_vmaps, make_eval_core, make_fast_objective, make_fast_problem, patch_uifo_problem)
 
-__version__ = "0.1.0"
+# isort: split
+# Bound after the submodule import, so ``differometor_fast.simulate`` is the function, as in differometor.
+from .dropin import (  # noqa: E402
+    Setup,
+    differometor_patched,
+    initial_parameters,
+    patch_differometor,
+    power_detector,
+    run,
+    run_build_step,
+    run_setups,
+    run_simulation_step,
+    set_simulate_options,
+    signal_detector,
+    simulate,
+    simulate_options,
+    unpatch_differometor,
+    visualize_setup,
+)
+from .uifo import (  # noqa: E402
+    VERIFIED_CONFIGS,
+    VerifiedConfig,
+    can_share_carrier,
+    can_share_core,
+    jit_objective_vmaps,
+    make_eval_core,
+    make_fast_objective,
+    make_fast_problem,
+    patch_uifo_problem,
+    verified_config,
+)
+
+__version__ = "0.2.0"
 
 __all__ = [
+    # differometor's top-level names
+    "Setup",
+    "power_detector",
+    "run",
+    "run_build_step",
+    "run_setups",
+    "run_simulation_step",
+    "signal_detector",
+    "simulate",
+    "visualize_setup",
+    # drop-in controls
+    "differometor_patched",
+    "initial_parameters",
+    "patch_differometor",
+    "set_simulate_options",
+    "simulate_options",
+    "unpatch_differometor",
+    # engine and dfbench integration
     "CARRIER_REFINE",
     "CORE_REFINE",
     "KINDS",

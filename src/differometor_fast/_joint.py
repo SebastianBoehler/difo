@@ -28,8 +28,16 @@ def joint_entries_enabled() -> bool:
     return _STATE["enabled"]
 
 
-def setup_states(dicts, x, kind="root", carrier_refine=E.CARRIER_REFINE, core_refine=E.CORE_REFINE,
-                 noise=(True, False, False), finish=None, share_carrier=False):
+def setup_states(
+    dicts,
+    x,
+    kind="root",
+    carrier_refine=E.CARRIER_REFINE,
+    core_refine=E.CORE_REFINE,
+    noise=(True, False, False),
+    finish=None,
+    share_carrier=False,
+):
     """``[E.setup_state(a, x, kind, ...) for a in dicts]`` with joint entry evaluation;
     ``noise[i]``: also precompute the noise-source entries of setup i (``st["nv"]``).
     ``finish(a, parameters, qhd, carrier, plan, w, nv=...)`` builds each state (default:
@@ -39,8 +47,10 @@ def setup_states(dicts, x, kind="root", carrier_refine=E.CARRIER_REFINE, core_re
     if kind not in E.KINDS:
         raise ValueError(f"kind must be one of {E.KINDS}, got {kind!r}")
     if finish is None:
+
         def finish(*args, nv):
             return E.make_state(*args, kind, core_refine, nv=nv)
+
     pre, jobs = [], []
     for i, (a, want_noise) in enumerate(zip(dicts, noise)):
         pc, qhd, epc, cm = E.carrier_inputs(a, x)

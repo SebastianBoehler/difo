@@ -20,11 +20,13 @@ import jax.numpy as jnp
 
 def differometor_eval_core(problem):
     from dfbench.problems.uifo.uifo_problem import UIFOProblem
+
     return UIFOProblem._eval_core.__get__(problem)
 
 
 def refined_eval_core(problem, steps=3):
     import differometor.simulate  # noqa: F401
+
     sim = sys.modules["differometor.simulate"]
     base = differometor_eval_core(problem)
 
@@ -48,9 +50,11 @@ def refined_eval_core(problem, steps=3):
 
 def objective_x(problem, core):
     """x (bounded) -> (loss + penalty, aux) for an eval core."""
+
     def f(x):
         powers, loss, penalty, violations = core(x)
         return loss + penalty, problem._build_aux(powers, loss, penalty, violations)
+
     return f
 
 

@@ -61,11 +61,13 @@ def test_sparse_lu_solves(mode, trans):
 def test_set_at_and_add_at():
     x = jnp.asarray(_rand_c(np.random.default_rng(0), 4, 6))
     v = jnp.ones((4, 2), complex) * (2 + 3j)
-    np.testing.assert_array_equal(np.asarray(C.set_at(x, np.array([5, 1]), v, 1)),
-                                  np.asarray(x.at[:, np.array([5, 1])].set(v)))
+    np.testing.assert_array_equal(
+        np.asarray(C.set_at(x, np.array([5, 1]), v, 1)), np.asarray(x.at[:, np.array([5, 1])].set(v))
+    )
     idx = np.array([0, 2, 2])
-    np.testing.assert_array_equal(np.asarray(C.add_at(x, idx, jnp.ones((4, 3), complex), 1)),
-                                  np.asarray(x.at[:, idx].add(1)))
+    np.testing.assert_array_equal(
+        np.asarray(C.add_at(x, idx, jnp.ones((4, 3), complex), 1)), np.asarray(x.at[:, idx].add(1))
+    )
 
 
 def test_problem_scope_rejects_other_problems():
@@ -80,8 +82,10 @@ def test_bad_kind():
 
 @pytest.mark.slow
 def test_health_screen_and_auto_kind():
-    from differometor_fast.health import screen
     from dfbench.problems.uifo.uifo_problem import UIFOProblem
+
+    from differometor_fast.health import screen
+
     rep = screen(problem(42), n_random=1, n_edge=1)
     assert rep["ok"] and rep["share_core"] and rep["backward"] < 1e-12, rep
     prob = UIFOProblem(size=3, topology_seed=42)

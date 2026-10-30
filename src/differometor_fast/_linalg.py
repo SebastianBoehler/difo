@@ -29,8 +29,7 @@ def lu_solve(lu, perm, b, trans=0):
     else:
         conj = trans == 2
         x = triangular_solve(lu, x, left_side=True, lower=False, transpose_a=True, conjugate_a=conj)
-        x = triangular_solve(lu, x, left_side=True, lower=True, unit_diagonal=True, transpose_a=True,
-                             conjugate_a=conj)
+        x = triangular_solve(lu, x, left_side=True, lower=True, unit_diagonal=True, transpose_a=True, conjugate_a=conj)
         _, inv = lax.sort_key_val(perm, lax.iota(perm.dtype, n))
         x = x[inv, :]
     return jnp.reshape(x, b.shape)

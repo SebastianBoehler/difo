@@ -29,7 +29,11 @@ def test_registered_band_matches_refined_reference(grid, kind):
         (lf, af), gf = jax.device_get(f(x))
         (lr, ar), gr = jax.device_get(r(x))
         assert np.isfinite(lf) and np.all(np.isfinite(gf))
-        assert abs(lf - lr) / abs(lr) <= TOL_LOSS and rel(gf, gr) <= TOL_GRAD, (tag, abs(lf - lr) / abs(lr), rel(gf, gr))
+        assert abs(lf - lr) / abs(lr) <= TOL_LOSS and rel(gf, gr) <= TOL_GRAD, (
+            tag,
+            abs(lf - lr) / abs(lr),
+            rel(gf, gr),
+        )
         assert bool(af["is_feasible"]) == bool(ar["is_feasible"])
 
 

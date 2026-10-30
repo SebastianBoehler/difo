@@ -49,6 +49,7 @@ def frequency_grid(grid_id):
     """The float64 frequency values (Hz) of ``grid_id``."""
     if grid_id == DEFAULT_GRID:
         import jax.numpy as jnp
+
         return np.asarray(jnp.logspace(jnp.log10(20), jnp.log10(5000), 50))
     prefix, _, name = grid_id.partition(":")
     grids = _gravitune()["grids"]
@@ -79,6 +80,7 @@ def _grid_problem_class():
     try:
         from dfbench.core.problem import register_problem
     except ImportError:  # pragma: no cover
+
         def register_problem(cls):
             return cls
 
@@ -133,10 +135,12 @@ def make_uifo_problem(frequency_grid=DEFAULT_GRID, *, reference_cache=None, **kw
     from contextlib import nullcontext
 
     from ._cache import default_reference_cache, reusing_reference
+
     rc = default_reference_cache() if reference_cache is None else reference_cache
     ctx = reusing_reference(None if rc == "memory" else rc) if rc else nullcontext()
     with ctx:
         if frequency_grid == DEFAULT_GRID:
             from dfbench.problems.uifo.uifo_problem import UIFOProblem
+
             return UIFOProblem(**kwargs)
         return _grid_problem_class()(frequency_grid=frequency_grid, **kwargs)

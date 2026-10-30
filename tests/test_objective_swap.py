@@ -11,8 +11,17 @@ import differometor_fast as dff
 
 pytestmark = pytest.mark.slow
 SEED = 1491006541
-SAVE = ["is_feasible", "batched_loss", "batched_is_feasible", "penalty", "violations", "power_values",
-        "batched_penalty", "grad", "eval_type"]
+SAVE = [
+    "is_feasible",
+    "batched_loss",
+    "batched_is_feasible",
+    "penalty",
+    "violations",
+    "power_values",
+    "batched_penalty",
+    "grad",
+    "eval_type",
+]
 
 
 def drive(obj, n, rng_seed=3):
@@ -44,6 +53,7 @@ def _rel_rows(a, b):
 def objectives():
     from dfbench import Objective
     from dfbench.problems.uifo.uifo_problem import UIFOProblem
+
     kw = dict(max_time=None, verbose=0, save_batched_params_history=True, save=SAVE)
     o_ref = Objective(UIFOProblem(size=3, topology_seed=SEED), **kw)
     o_fast = dff.make_fast_objective(SEED, **kw)
@@ -64,16 +74,31 @@ def test_same_surface(objectives):
 
 def test_same_counters(objectives):
     o_ref, o_fast = objectives
-    for attr in ("eval_count", "log_call_count", "eval_type_counts", "improvement_count", "best_eval_index",
-                 "best_batch_index", "best_is_feasible"):
+    for attr in (
+        "eval_count",
+        "log_call_count",
+        "eval_type_counts",
+        "improvement_count",
+        "best_eval_index",
+        "best_batch_index",
+        "best_is_feasible",
+    ):
         assert getattr(o_ref, attr) == getattr(o_fast, attr), attr
 
 
 def test_same_histories(objectives):
     o_ref, o_fast = objectives
-    for attr, tol in (("is_feasible_history", 0.0), ("params_history", 0.0), ("loss_history", 1e-8),
-                      ("penalty_history", 1e-8), ("violations_history", 1e-8), ("grad_history", 1e-6),
-                      ("power_hard_history", 1e-8), ("power_soft_history", 1e-8), ("power_detector_history", 1e-6)):
+    for attr, tol in (
+        ("is_feasible_history", 0.0),
+        ("params_history", 0.0),
+        ("loss_history", 1e-8),
+        ("penalty_history", 1e-8),
+        ("violations_history", 1e-8),
+        ("grad_history", 1e-6),
+        ("power_hard_history", 1e-8),
+        ("power_soft_history", 1e-8),
+        ("power_detector_history", 1e-6),
+    ):
         hr, hf = getattr(o_ref, attr), getattr(o_fast, attr)
         assert len(hr) == len(hf), attr
         for r, f in zip(hr, hf):
@@ -88,6 +113,7 @@ def test_same_histories(objectives):
 
 def test_set_penalty_fn_keeps_fast_core():
     from dfbench.problems.base_problem import relu_penalty
+
     obj = dff.make_fast_objective(SEED, verbose=0)
     core = obj._problem._eval_core
     obj.set_penalty_fn(relu_penalty)

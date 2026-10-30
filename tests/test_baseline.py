@@ -22,10 +22,15 @@ def test_default_configuration_bit_exact():
     rec = json.loads(DATA.read_text())
     meta = rec["meta"]
     if (meta["jax"], meta["backend"], meta["machine"], meta["system"]) != (
-            jax.__version__, jax.default_backend(), platform.machine(), platform.system()):
+        jax.__version__,
+        jax.default_backend(),
+        platform.machine(),
+        platform.system(),
+    ):
         pytest.skip(f"baseline recorded on {meta}; re-record with scripts/record_baseline.py")
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
     from record_baseline import compute
+
     got = compute()
     assert got.keys() == rec["points"].keys()
     for key, ref in rec["points"].items():

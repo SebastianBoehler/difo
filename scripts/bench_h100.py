@@ -19,6 +19,7 @@ call (``memory_analysis``) and per design; device peak bytes in use; process pea
     XLA_PYTHON_CLIENT_PREALLOCATE=false python scripts/bench_h100.py \
         --old-root /path/to/bench/fastsim3 --batches 1 2 8 32 --out bench_h100.json
 """
+
 import argparse
 import json
 import os
@@ -47,21 +48,24 @@ def single(config, batch, reps, seed, old_root):
     from dfbench.problems.uifo.uifo_problem import UIFOProblem
     from differometor.utils import sigmoid_bounding
 
-    row = dict(seed=seed, config=config, batch=batch, device=str(jax.devices()[0]),
-               device_kind=jax.devices()[0].device_kind)
+    row = dict(
+        seed=seed, config=config, batch=batch, device=str(jax.devices()[0]), device_kind=jax.devices()[0].device_kind
+    )
     t = time.perf_counter()
     prob = UIFOProblem(size=3, topology_seed=seed)
     if config == "old":
         fastobj.install_fast_core(prob, "root", carrier_refine=3, core_refine=2)
     elif config == "new":
         import differometor_fast as dff
+
         dff.patch_uifo_problem(prob)
         row["core_info"] = {k: v for k, v in prob._eval_core.info.items() if isinstance(v, (bool, int, str))}
         row["dff_path"] = os.path.dirname(dff.__file__)
     row["build_s"] = time.perf_counter() - t
     b = jnp.asarray(prob.bounds)
-    f = jax.jit(jax.vmap(jax.value_and_grad(lambda z: prob.objective_function_aux(sigmoid_bounding(z, b)),
-                                            has_aux=True)))
+    f = jax.jit(
+        jax.vmap(jax.value_and_grad(lambda z: prob.objective_function_aux(sigmoid_bounding(z, b)), has_aux=True))
+    )
     z = jnp.asarray(np.random.default_rng(0).normal(0, 2, (batch, prob.n_params)))
     try:
         t = time.perf_counter()
@@ -104,10 +108,28 @@ def main():
             env = dict(os.environ)
             if c == "old":  # the old core must not see this package
                 env["PYTHONPATH"] = ""
-            p = subprocess.run([sys.executable, os.path.abspath(__file__), "--seed", str(a.seed), "--reps", str(a.reps),
-                                "--old-root", a.old_root, "--single", c, str(batch)], capture_output=True, text=True, env=env)
+            p = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.abspath(__file__),
+                    "--seed",
+                    str(a.seed),
+                    "--reps",
+                    str(a.reps),
+                    "--old-root",
+                    a.old_root,
+                    "--single",
+                    c,
+                    str(batch),
+                ],
+                capture_output=True,
+                text=True,
+                env=env,
+            )
             ln = [x for x in p.stdout.splitlines() if x.startswith("ROW ")]
-            rows.append(json.loads(ln[-1][4:]) if ln else dict(config=c, batch=batch, error=(p.stderr or p.stdout)[-800:]))
+            rows.append(
+                json.loads(ln[-1][4:]) if ln else dict(config=c, batch=batch, error=(p.stderr or p.stdout)[-800:])
+            )
             print(json.dumps(rows[-1]), flush=True)
             with open(a.out, "w") as fh:
                 json.dump(rows, fh, indent=1)

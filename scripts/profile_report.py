@@ -3,6 +3,7 @@
     python scripts/profile_report.py --cpu docs/profile/cpu.json --gpu docs/profile/gpu.json \
         --startup-gpu docs/profile/startup_gpu.json --out docs/profile
 """
+
 from __future__ import annotations
 
 import argparse
@@ -10,10 +11,18 @@ import json
 import os
 
 PHASES = ("entries", "carrier", "signal", "schur", "factor", "trisolve", "refine", "rhs", "noise", "other")
-LABELS = {"entries": "component eval", "carrier": "carrier LU+refine", "signal": "signal assembly",
-          "schur": "Schur values", "factor": "sparse LU", "trisolve": "triangular solves",
-          "refine": "refinement mat-vecs", "rhs": "Schur rhs/expand", "noise": "noise/selection",
-          "other": "loss, sens., glue"}
+LABELS = {
+    "entries": "component eval",
+    "carrier": "carrier LU+refine",
+    "signal": "signal assembly",
+    "schur": "Schur values",
+    "factor": "sparse LU",
+    "trisolve": "triangular solves",
+    "refine": "refinement mat-vecs",
+    "rhs": "Schur rhs/expand",
+    "noise": "noise/selection",
+    "other": "loss, sens., glue",
+}
 COLORS = ("#4C72B0", "#DD8452", "#55A868", "#C44E52", "#8172B3", "#937860", "#DA8BC3", "#8C8C8C", "#CCB974", "#64B5CD")
 
 
@@ -31,13 +40,18 @@ def pick(rows, **kw):
 
 def phase_table(rows, title):
     """Markdown table: share of summed kernel time per phase, plus kernels per call."""
-    out = [f"| {title} | ms/call | kernels | " + " | ".join(LABELS[p] for p in PHASES) + " |",
-           "|---|---:|---:|" + "---:|" * len(PHASES)]
+    out = [
+        f"| {title} | ms/call | kernels | " + " | ".join(LABELS[p] for p in PHASES) + " |",
+        "|---|---:|---:|" + "---:|" * len(PHASES),
+    ]
     for r in rows:
         t = r["trace"]
         tot = t["kernel_ms_total"] or 1
-        out.append(f"| {r['variant']} {r['mode']} b{r['batch']} | {r['call_ms_median']:.1f} | {t['kernels_total']:.0f} | "
-                   + " | ".join(f"{100 * t['kernel_ms'].get(p, 0) / tot:.0f} %" for p in PHASES) + " |")
+        out.append(
+            f"| {r['variant']} {r['mode']} b{r['batch']} | {r['call_ms_median']:.1f} | {t['kernels_total']:.0f} | "
+            + " | ".join(f"{100 * t['kernel_ms'].get(p, 0) / tot:.0f} %" for p in PHASES)
+            + " |"
+        )
     return "\n".join(out)
 
 
@@ -102,8 +116,12 @@ def fig_ab(plt, panels, path):
         for (v, mode), label in labels.items():
             sel = sorted((r for r in rows if r["variant"] == v and r["mode"] == mode), key=lambda r: r["batch"])
             if sel:
-                ax.plot([r["batch"] for r in sel], [r["median_ms"] for r in sel], "o-" if "now" in label else "o--",
-                        label=label)
+                ax.plot(
+                    [r["batch"] for r in sel],
+                    [r["median_ms"] for r in sel],
+                    "o-" if "now" in label else "o--",
+                    label=label,
+                )
         ax.set_xscale("log", base=2)
         ax.set_yscale("log")
         ax.set_xlabel("batch (designs per call)")
@@ -126,8 +144,10 @@ def main():
     ap.add_argument("--out", default="docs/profile")
     a = ap.parse_args()
     import matplotlib
+
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+
     os.makedirs(a.out, exist_ok=True)
     cpu, gpu = load(a.cpu), load(a.gpu)
     std = dict(size=3, nfreq=50)
@@ -139,8 +159,10 @@ def main():
             groups.append((name + ", v1", sorted(sel, key=lambda r: (r["mode"], r["batch"]))))
     if groups:
         fig_phases(plt, groups, os.path.join(a.out, "phases.png"))
-    for key, ylabel, fname, per in (("call_ms_median", "ms per design", "latency.png", True),
-                                    ("temp_bytes", "XLA temp bytes per call", "memory.png", False)):
+    for key, ylabel, fname, per in (
+        ("call_ms_median", "ms per design", "latency.png", True),
+        ("temp_bytes", "XLA temp bytes per call", "memory.png", False),
+    ):
         series = []
         gdef = [r for r in gpu if not r.get("xla_flags")]
         for dev, rows, mark in (("CPU", cpu, "o"), ("A100", gdef, "s")):
@@ -157,15 +179,22 @@ def main():
         gpu_l = {("auto", m): f"{m} before" for m in ("vg", "value")}
         gpu_l.update({("auto+sc", m): f"{m} now" for m in ("vg", "value")})
         gpu_l.update({("scatter+sc", m): f"{m} now + level_mode=scatter" for m in ("vg", "value")})
-        fig_ab(plt, [("CPU (M4 Max), value_and_grad = vg", abc, cpu_l),
-                     ("A100, value_and_grad = vg", abg, gpu_l)], os.path.join(a.out, "before_after.png"))
+        fig_ab(
+            plt,
+            [("CPU (M4 Max), value_and_grad = vg", abc, cpu_l), ("A100, value_and_grad = vg", abg, gpu_l)],
+            os.path.join(a.out, "before_after.png"),
+        )
     srows = []
     for spec in a.startup:
         label, rest = spec.split("=", 1)
         path, opts, mode, batch, run = rest.split(":")
         for r in json.load(open(path)):
-            if (r.get("opts"), r.get("mode"), r.get("batch"), r.get("run")) == (opts, mode, int(batch), int(run)) \
-                    and "phases" in r:
+            if (r.get("opts"), r.get("mode"), r.get("batch"), r.get("run")) == (
+                opts,
+                mode,
+                int(batch),
+                int(run),
+            ) and "phases" in r:
                 srows.append(dict(r, _label=label))
                 break
     if srows:

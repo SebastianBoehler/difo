@@ -76,24 +76,35 @@ def make_plan(static_aug, d_rows, d_cols):
         p1.extend(np.repeat(a, b.size))
         p2.extend(np.tile(b, a.size))
     p1, p2 = np.array(p1, np.int64), np.array(p2, np.int64)
-    targets = np.concatenate([np.stack([kpos[u_rows[j_kk]], kpos[u_cols[j_kk]]], 1),
-                              np.stack([kpos[u_rows[p1]], kpos[u_cols[p2]]], 1)]).reshape(-1, 2)
+    targets = np.concatenate(
+        [np.stack([kpos[u_rows[j_kk]], kpos[u_cols[j_kk]]], 1), np.stack([kpos[u_rows[p1]], kpos[u_cols[p2]]], 1)]
+    ).reshape(-1, 2)
     slots, slot_of = np.unique(targets, axis=0, return_inverse=True)
     slot_of = slot_of.ravel()
     b_sel = np.nonzero(~in_a)[0]
     return SchurPlan(
-        n, keep, elim, sa[sr, sc], a_sel, slots[:, 0], slots[:, 1],
-        (j_kk, slot_of[: j_kk.size]), (p1, p2, slot_of[j_kk.size:]),
-        (j_ke, kpos[u_rows[j_ke]], u_cols[j_ke]), (j_ek, u_rows[j_ek], kpos[u_cols[j_ek]]),
-        st[:, n], (b_sel, d_rows[b_sel]),
+        n,
+        keep,
+        elim,
+        sa[sr, sc],
+        a_sel,
+        slots[:, 0],
+        slots[:, 1],
+        (j_kk, slot_of[: j_kk.size]),
+        (p1, p2, slot_of[j_kk.size :]),
+        (j_ke, kpos[u_rows[j_ke]], u_cols[j_ke]),
+        (j_ek, u_rows[j_ek], kpos[u_cols[j_ek]]),
+        st[:, n],
+        (b_sel, d_rows[b_sel]),
     )
 
 
 # ------------------------------------------------------------------ values over R sweep rows
 def u_values(plan: SchurPlan, w):
     r = w.shape[0]
-    return jnp.concatenate([jnp.broadcast_to(jnp.asarray(plan.u_static), (r, plan.u_static.size)),
-                            C.take(w, plan.a_sel, 1)], 1)
+    return jnp.concatenate(
+        [jnp.broadcast_to(jnp.asarray(plan.u_static), (r, plan.u_static.size)), C.take(w, plan.a_sel, 1)], 1
+    )
 
 
 def s_values(plan: SchurPlan, u):

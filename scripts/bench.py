@@ -11,6 +11,7 @@ config = differometor | KIND:CARRIER_REFINE:CORE_REFINE   (KIND in root, dense; 
 Recorded: first-call (compile) time, median / min wall time, designs per second, XLA
 temp memory (memory_analysis) and the device's peak bytes in use.
 """
+
 import argparse
 import json
 import os
@@ -35,7 +36,9 @@ def single(seed, config, batch, reps, grid):
         kind, carrier, core = config.split(":")
         dff.patch_uifo_problem(prob, kind, carrier_refine=int(carrier), core_refine=int(core), allow_unverified=True)
     b = jnp.asarray(prob.bounds)
-    f = jax.jit(jax.vmap(jax.value_and_grad(lambda z: prob.objective_function_aux(sigmoid_bounding(z, b)), has_aux=True)))
+    f = jax.jit(
+        jax.vmap(jax.value_and_grad(lambda z: prob.objective_function_aux(sigmoid_bounding(z, b)), has_aux=True))
+    )
     z = jnp.asarray(np.random.default_rng(0).normal(0, 2, (batch, prob.n_params)))
     row = dict(seed=seed, grid=grid, config=config, batch=batch, device=str(jax.devices()[0]))
     try:
@@ -73,10 +76,27 @@ def main():
     rows = []
     for batch in a.batches:
         for c in a.configs:
-            p = subprocess.run([sys.executable, os.path.abspath(__file__), "--seed", str(a.seed), "--reps", str(a.reps),
-                                "--grid", a.grid, "--single", c, str(batch)], capture_output=True, text=True)
+            p = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.abspath(__file__),
+                    "--seed",
+                    str(a.seed),
+                    "--reps",
+                    str(a.reps),
+                    "--grid",
+                    a.grid,
+                    "--single",
+                    c,
+                    str(batch),
+                ],
+                capture_output=True,
+                text=True,
+            )
             ln = [x for x in p.stdout.splitlines() if x.startswith("ROW ")]
-            rows.append(json.loads(ln[-1][4:]) if ln else dict(config=c, batch=batch, error=(p.stderr or p.stdout)[-800:]))
+            rows.append(
+                json.loads(ln[-1][4:]) if ln else dict(config=c, batch=batch, error=(p.stderr or p.stdout)[-800:])
+            )
             print(json.dumps(rows[-1]), flush=True)
             with open(a.out, "w") as fh:
                 json.dump(rows, fh, indent=1)
