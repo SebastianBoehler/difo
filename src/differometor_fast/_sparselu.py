@@ -454,26 +454,43 @@ def _solve_loop(segs, coef, x):
 # while such an executable runs can deadlock (the callback waits for the GIL, the main
 # thread for XLA's single worker); block on the results first, or set
 # ``jax_cpu_enable_async_dispatch`` to False before the backend starts.
+def _batch_last(v, lead):
+    """(*batch, *lead) -> (*lead, nb), a C-contiguous copy (one slot's / unknown's batch values
+    are contiguous).  Callback arguments may be read-only jax Arrays."""
+    v = np.asarray(v)
+    batch = v.shape[: v.ndim - len(lead)]
+    nb = int(np.prod(batch, dtype=np.int64))
+    flat = v.reshape(nb, -1).T if len(lead) == 1 else np.moveaxis(v.reshape(nb, *lead), 0, -1)
+    return np.array(flat, order="C"), batch  # always a writable copy
+
+
 def _np_factor(plan, a):
-    a = np.array(a)  # writable NumPy copy (callback arguments may arrive as jax Arrays), (..., nnz+2)
+    """The scatter form's factor levels on (..., nnz+2) values, batch axes kept last inside."""
+    shape = np.shape(a)
+    at, _ = _batch_last(a, shape[-1:])  # (nnz+2, nb), a copy
     for l_num, l_den, t, tl, td, tu, _ in plan.ffactor:
-        lv = a[..., l_num] / a[..., l_den]
-        tv = a[..., t] - np.sum(a[..., tl] / a[..., td] * a[..., tu], axis=-1)
-        a[..., l_num] = lv
-        a[..., t] = tv
-    return a
+        lv = at[l_num] / at[l_den]
+        tv = at[t] - np.sum(at[tl] / at[td] * at[tu], axis=1)
+        at[l_num] = lv
+        at[t] = tv
+    return at.T.reshape(shape)
 
 
 def _np_run(ops, offs, base, coef, x):
-    """``_run_s`` in NumPy: coef (..., C), x (..., n+1, k)."""
-    x, coef = np.array(x), np.asarray(coef)  # callback arguments may arrive as jax Arrays
-    batch = coef.shape[:-1]
+    """``_run_s`` in NumPy: coef (..., C), x (..., n+1, k); inside, the batch axes are last so
+    each level gathers whole contiguous rows."""
+    shape = np.shape(x)
+    xt, _ = _batch_last(x, shape[-2:])  # (n+1, k, nb)
+    ct, _ = _batch_last(coef, np.shape(coef)[-1:])  # (C, nb)
     for i, (t, ts, tl, _, _) in enumerate(ops):
         if not t.size:
             continue
-        c = coef[..., offs[base + i] : offs[base + i + 1]].reshape(*batch, *tl.shape)
-        x[..., t, :] = x[..., t, :] - np.sum(c[..., None] * x[..., ts, :], axis=-2)
-    return x
+        c = ct[offs[base + i] : offs[base + i + 1]].reshape(*tl.shape, 1, -1)  # (T, K, 1, nb)
+        if tl.shape[1] == 1:
+            xt[t] -= c[:, 0] * xt[ts[:, 0]]
+        else:
+            xt[t] -= np.sum(c * xt[ts], axis=1)
+    return np.moveaxis(xt, -1, 0).reshape(shape)
 
 
 def _host(fn, out, *args):
