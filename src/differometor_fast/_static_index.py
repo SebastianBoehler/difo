@@ -162,7 +162,9 @@ def _segment_ir(ctx, v, *, idx, axis, n):
     low, high = [0] * aval.ndim, [0] * aval.ndim
     high[axis] = 1
     zero = mlir.ir_constant(np.zeros((), aval.dtype))
-    padded = _hlo.pad(v, zero, mlir.dense_int_array(low), mlir.dense_int_array(high), mlir.dense_int_array([0] * aval.ndim))
+    padded = _hlo.pad(
+        v, zero, mlir.dense_int_array(low), mlir.dense_int_array(high), mlir.dense_int_array([0] * aval.ndim)
+    )
     shape = list(aval.shape)
     shape[axis] += 1
     total = _gather_ir(padded, shape, table[:, 0], axis)
