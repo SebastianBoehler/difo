@@ -294,3 +294,34 @@ def test_cold_numpy_build_falls_back_to_jax(monkeypatch):
     arrays, *_ = dff.run_build_step(setup, [("f", "frequency")], freqs, pairs)
     assert differometor.build.jnp is jnp
     assert isinstance(arrays["parameters"], jax.Array)
+
+
+def test_host_entries_only_in_cold_host_profile():
+    _fresh(
+        """
+        import differometor_fast as dff
+        from differometor_fast import _profile
+        assert _profile.host_entries_enabled() is False
+        dff.configure(profile='cold-host')
+        assert _profile.host_entries_enabled() is True
+        assert _profile.numpy_build() and dff.level_mode('cpu') == 'host'
+        dff.configure(profile='cold')
+        assert _profile.host_entries_enabled() is False and _profile.numpy_build()
+        dff.configure(profile='default')
+        assert not _profile.numpy_build() and dff.level_mode('cpu') == 'scatter'
+        try:
+            dff.configure(profile='bogus')
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('invalid profile accepted')
+        """,
+        profile="cold",
+    )
+    _fresh(
+        """
+        from differometor_fast import _profile
+        assert _profile.host_entries_enabled() is True
+        """,
+        profile="cold-host",
+    )
