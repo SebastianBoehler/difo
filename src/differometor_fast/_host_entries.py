@@ -39,6 +39,25 @@ class _Group:
     output: np.ndarray
 
 
+@dataclass(frozen=True)
+class _Reduction:
+    """Sum contributions to duplicate destinations in their original order."""
+
+    targets: np.ndarray
+    order: np.ndarray | None = None
+    starts: np.ndarray | None = None
+
+    @classmethod
+    def from_indices(cls, indices):
+        targets, counts = np.unique(indices, return_counts=True)
+        if targets.size == indices.size:
+            return cls(indices)
+        return cls(targets, indices.argsort(kind="stable"), counts.cumsum() - counts)
+
+    def sum(self, values):
+        return values if self.order is None else np.add.reduceat(values[self.order], self.starts, axis=0)
+
+
 def _groups(plan):
     offset = 0
     for index, ids, dependent in plan.groups:
@@ -69,27 +88,31 @@ def _evaluate(groups, shape, parameters):
 
 def _transpose(groups, parameters, cotangent):
     parameters, cotangent = np.asarray(parameters), np.asarray(cotangent)
-    result = np.zeros_like(parameters)
-    for group in groups:
+    # Entry, parameter and seed rows gather whole contiguous frequency vectors.
+    result = np.zeros(parameters.T.shape, dtype=parameters.dtype)
+    complex_parameters = np.iscomplexobj(parameters)
+    for group, seed_reduction, input_reductions in groups:
         columns = _columns(group, parameters)
         tape = []
         inputs = tuple(N.Column(value, tape) for value in np.moveaxis(columns, -1, 0))
         outputs = _host_function(group.index)(inputs)
 
-        selected = cotangent[:, group.selected]
+        selected = cotangent[:, group.selected].T
+        destination = result
         if not group.sweep_dependent:
-            selected = selected.sum(axis=0, keepdims=True)
-        rows = np.arange(columns.shape[0])[:, None]
-        seeds = np.zeros((4, *columns.shape[:2]), dtype=cotangent.dtype)
-        np.add.at(seeds, (group.output, rows, group.entry), selected)
-        N.transpose(tape, outputs, seeds)
-        for indices, leaf in zip(group.inputs.T, inputs):
+            selected = selected.sum(axis=1, keepdims=True)
+            destination = result[:, :1]
+        rows, entries = columns.shape[:2]
+        seeds = np.zeros((4 * entries, rows), dtype=cotangent.dtype)
+        seeds[seed_reduction.targets] = seed_reduction.sum(selected)
+        N.transpose(tape, outputs, seeds.reshape(4, entries, rows).swapaxes(1, 2))
+        for reduction, leaf in zip(input_reductions, inputs):
             if leaf.cotangent is not None:
-                contribution = leaf.cotangent
-                if not np.iscomplexobj(parameters):
+                contribution = leaf.cotangent.T
+                if not complex_parameters:
                     contribution = contribution.real
-                np.add.at(result, (rows, indices), contribution)
-    return result
+                destination[reduction.targets] += reduction.sum(contribution)
+    return result.T
 
 
 def host_entries(plan, parameters):
@@ -110,9 +133,17 @@ def host_entries(plan, parameters):
         return evaluate(p), p
 
     def backward(p, ct):
+        transpose_groups = tuple(
+            (
+                group,
+                _Reduction.from_indices(group.output * group.inputs.shape[0] + group.entry),
+                tuple(_Reduction.from_indices(indices) for indices in group.inputs.T),
+            )
+            for group in groups
+        )
         return (
             jax.pure_callback(
-                functools.partial(_transpose, groups),
+                functools.partial(_transpose, transpose_groups),
                 parameter_spec,
                 p,
                 ct,
