@@ -21,6 +21,7 @@ All complex gathers and scatters go through float64 views (``_indexing``).
 
 from __future__ import annotations
 
+import jax
 import jax.numpy as jnp
 import numpy as np
 from differometor.build import LINKING_FUNCTIONS
@@ -31,7 +32,7 @@ from . import _indexing as C
 from . import _schur as SC
 from . import _sparselu as SL
 from ._entries import eval_entries, make_entry_plan
-from ._linalg import lu_solve
+from ._linalg import loop_refined, lu_solve
 from ._shared import shared
 
 KINDS = ("root", "dense")
@@ -86,8 +87,8 @@ def _refined(sol, steps):
 
 
 # --------------------------------------------------------------------------- stages
-def carrier_stage(a, optimized_parameters, refine=CARRIER_REFINE):
-    return carrier_solve(a, *carrier_inputs(a, optimized_parameters), refine)
+def carrier_stage(a, optimized_parameters, refine=CARRIER_REFINE, *, refined=_refined):
+    return carrier_solve(a, *carrier_inputs(a, optimized_parameters), refine, refined=refined)
 
 
 def carrier_inputs(a, optimized_parameters):
@@ -116,7 +117,7 @@ def carrier_inputs(a, optimized_parameters):
     return parameters, qhd, ep, cm
 
 
-def carrier_solve(a, parameters, qhd, ep, cm, refine=CARRIER_REFINE, w=None):
+def carrier_solve(a, parameters, qhd, ep, cm, refine=CARRIER_REFINE, w=None, *, refined=_refined):
     """The carrier solution; ``w``: precomputed entry values (else evaluated here)."""
     w = eval_entries(ep, parameters) if w is None else w
     m = _flat_set(jnp.broadcast_to(jnp.asarray(cm), (w.shape[0], *cm.shape)), ep.rows, ep.cols, w)
@@ -131,7 +132,7 @@ def carrier_solve(a, parameters, qhd, ep, cm, refine=CARRIER_REFINE, w=None):
         return lax.custom_linear_solve(
             lambda x: A @ x,
             b,
-            solve=_refined(lambda r: lu_solve(lu, perm, r, 0), refine),
+            solve=refined(lambda r: lu_solve(lu, perm, r, 0), refine),
             transpose_solve=_refined(lambda r: lu_solve(lu, perm, r, 1), refine),
         )
 
@@ -215,20 +216,20 @@ def lu_plan(plan):
     return _LU_PLANS[key]
 
 
-def setup_state(a, x, kind="root", carrier_refine=CARRIER_REFINE, core_refine=CORE_REFINE, carrier=None):
+def setup_state(a, x, kind="root", carrier_refine=CARRIER_REFINE, core_refine=CORE_REFINE, carrier=None, *, refined=_refined):
     """carrier: the carrier solution of another setup that provably solves the same carrier
     system (``_shareproof.same_carrier``); then only this setup's parameters are built."""
     if kind not in KINDS:
         raise ValueError(f"kind must be one of {KINDS}, got {kind!r}")
     if carrier is None:
-        parameters, qhd, carrier = carrier_stage(a, x, carrier_refine)
+        parameters, qhd, carrier = carrier_stage(a, x, carrier_refine, refined=refined)
     else:
         parameters, qhd = carrier_inputs(a, x)[:2]
     parameters, plan, w = signal_stage(a, parameters, carrier)
-    return make_state(a, parameters, qhd, carrier, plan, w, kind, core_refine)
+    return make_state(a, parameters, qhd, carrier, plan, w, kind, core_refine, refined=refined)
 
 
-def make_state(a, parameters, qhd, carrier, plan, w, kind, core_refine, nv=None):
+def make_state(a, parameters, qhd, carrier, plan, w, kind, core_refine, nv=None, *, refined=_refined):
     u = SC.u_values(plan, w)
     return dict(
         a=a,
@@ -242,6 +243,7 @@ def make_state(a, parameters, qhd, carrier, plan, w, kind, core_refine, nv=None)
         b=SC.rhs(plan, w),
         kind=kind,
         core_refine=int(core_refine),
+        refined=refined,
         lu_plan=None if kind == "dense" else lu_plan(plan),
         nv=nv,
     )
@@ -268,23 +270,23 @@ def _solver(st, f, trans):
 
 def core_solve(st, f, s, b_k):
     """S x = b_K (one sweep row), refined, implicit differentiation with the sparse S."""
-    plan, k = st["plan"], st["core_refine"]
+    plan, k, refined = st["plan"], st["core_refine"], st["refined"]
     return lax.custom_linear_solve(
         lambda x: C.spmv(plan.s_rows, plan.s_cols, s, x, plan.keep.size),
         b_k,
-        solve=_refined(_solver(st, f, 0), k),
+        solve=refined(_solver(st, f, 0), k),
         transpose_solve=_refined(_solver(st, f, 1), k),
     )
 
 
 def core_solve_h(st, f, s, c_k):
     """S^H y = c_K (one sweep row), as ``core_solve``."""
-    plan, k = st["plan"], st["core_refine"]
+    plan, k, refined = st["plan"], st["core_refine"], st["refined"]
     s0 = _solver(st, f, 0)
     return lax.custom_linear_solve(
         lambda x: C.spmv(plan.s_cols, plan.s_rows, jnp.conj(s), x, plan.keep.size),
         c_k,
-        solve=_refined(_solver(st, f, 2), k),
+        solve=refined(_solver(st, f, 2), k),
         transpose_solve=_refined(lambda x: jnp.conj(s0(jnp.conj(x))), k),
     )
 
@@ -342,6 +344,8 @@ def solve_signals_shared(states, fac):
 
 def simulate_arrays(a, optimized_parameters, kind="root", carrier_refine=CARRIER_REFINE, core_refine=CORE_REFINE):
     """(carrier.T, signal.T, noise) for one built setup, as differometor.simulate.simulate."""
-    st = setup_state(a, optimized_parameters, kind, carrier_refine, core_refine)
+    # Keep the primal solve compact for the separately compiled CPU forward pass.
+    refined = loop_refined if kind == "root" and jax.default_backend() == "cpu" else _refined
+    st = setup_state(a, optimized_parameters, kind, carrier_refine, core_refine, refined=refined)
     signal, noise = solve_signal_and_noise(st, factor(st))
     return st["carrier"].T, signal.T, noise.squeeze()

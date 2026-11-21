@@ -33,3 +33,20 @@ def lu_solve(lu, perm, b, trans=0):
         _, inv = lax.sort_key_val(perm, lax.iota(perm.dtype, n))
         x = x[inv, :]
     return jnp.reshape(x, b.shape)
+
+
+def loop_refined(solve, steps):
+    """Build a refined solver with one compiled solve body for all iterations."""
+    if steps <= 0:
+        return lambda _, rhs: solve(rhs)
+
+    def refined(matvec, rhs):
+        def body(i, x):
+            first = i == 0
+            residual = lax.cond(first, lambda: rhs, lambda: rhs - matvec(x))
+            correction = solve(residual)
+            return jnp.where(first, correction, x + correction)
+
+        return lax.fori_loop(0, steps + 1, body, jnp.zeros_like(rhs))
+
+    return refined
