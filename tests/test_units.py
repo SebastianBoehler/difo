@@ -42,7 +42,7 @@ def _sparse_system(rng, n=60, density=0.06):
     return rows, cols, vals, dense
 
 
-@pytest.mark.parametrize("mode", ["scatter", "elementwise", "loop"])
+@pytest.mark.parametrize("mode", ["scatter", "elementwise", "loop", "host"])
 @pytest.mark.parametrize("trans", [0, 1, 2])
 def test_sparse_lu_solves(mode, trans):
     rng = np.random.default_rng(7)
@@ -58,7 +58,7 @@ def test_sparse_lu_solves(mode, trans):
     assert float(piv) > 0 and np.isfinite(float(growth))
 
 
-@pytest.mark.parametrize("mode", ["loop"])
+@pytest.mark.parametrize("mode", ["loop", "host"])
 def test_level_forms_match_scatter_batched(mode):
     """loop / host: same factors and solves as scatter under jit and vmap (to round-off)."""
     rng = np.random.default_rng(3)
@@ -77,7 +77,7 @@ def test_level_forms_match_scatter_batched(mode):
         np.testing.assert_allclose(run(mode, trans), run("scatter", trans), rtol=1e-12, atol=0)
 
 
-@pytest.mark.parametrize("mode", ["loop"])
+@pytest.mark.parametrize("mode", ["loop", "host"])
 def test_engine_level_forms_match_scatter(mode):
     """Value and gradient of a Voyager sensitivity proxy agree across level forms."""
     from differometor import run_build_step, setups

@@ -253,7 +253,7 @@ def _full_solve(n, op, off):
 # "auto" uses the form set per backend by ``set_level_mode``: scatter, except elementwise on
 # GPU (docs/profile-2026-10-24.md has the measurements).
 _AUTO = {"gpu": "elementwise"}
-LEVEL_MODES = ("scatter", "elementwise", "loop")
+LEVEL_MODES = ("scatter", "elementwise", "loop", "host")
 
 
 def set_level_mode(mode, backend="cpu"):
@@ -439,6 +439,40 @@ def _solve_loop(segs, coef, x):
     return _run_loop(segs, step, x)[:m]
 
 
+# ------------------------------------------------------------------ "host" form
+# The scatter form's level loop in NumPy behind ``jax.pure_callback`` (vectorised over any
+# leading batch axes, i.e. the sweep rows): XLA compiles one host call per factor / solve
+# half instead of ~4 kernels per level, and the loop does not depend on XLA's code
+# quality (e.g. ``--xla_backend_optimization_level=0``).  The callbacks sit under
+# ``stop_gradient`` (factor) and inside ``custom_linear_solve`` (solves), so they are never
+# differentiated; the root block stays a JAX LU.  Same arithmetic per written slot as the
+# scatter form; NumPy and XLA may round the K-term sums differently.
+def _np_factor(plan, a):
+    a = np.array(a)  # writable NumPy copy (callback arguments may arrive as jax Arrays), (..., nnz+2)
+    for l_num, l_den, t, tl, td, tu, _ in plan.ffactor:
+        lv = a[..., l_num] / a[..., l_den]
+        tv = a[..., t] - np.sum(a[..., tl] / a[..., td] * a[..., tu], axis=-1)
+        a[..., l_num] = lv
+        a[..., t] = tv
+    return a
+
+
+def _np_run(ops, offs, base, coef, x):
+    """``_run_s`` in NumPy: coef (..., C), x (..., n+1, k)."""
+    x, coef = np.array(x), np.asarray(coef)  # callback arguments may arrive as jax Arrays
+    batch = coef.shape[:-1]
+    for i, (t, ts, tl, _, _) in enumerate(ops):
+        if not t.size:
+            continue
+        c = coef[..., offs[base + i] : offs[base + i + 1]].reshape(*batch, *tl.shape)
+        x[..., t, :] = x[..., t, :] - np.sum(c[..., None] * x[..., ts, :], axis=-2)
+    return x
+
+
+def _host(fn, out, *args):
+    return jax.pure_callback(fn, jax.ShapeDtypeStruct(out.shape, out.dtype), *args, vmap_method="broadcast_all")
+
+
 def factor(plan: LUPlan, values, mode="auto"):
     """values (m_in,) -> (packed L\\U (nnz+2,), root LU (m, m), root perm (m,)).  vmap for batches."""
     v = jnp.concatenate([values, jnp.zeros(1, values.dtype), jnp.ones(1, values.dtype)])
@@ -446,6 +480,8 @@ def factor(plan: LUPlan, values, mode="auto"):
     mode = _mode(mode)
     if mode == "loop":
         a = _factor_loop(plan, a)
+    elif mode == "host":
+        a = _host(lambda v: _np_factor(plan, v), a, a)
     elif mode == "elementwise":
         for den, tl, td, tu in plan.efactor:
             a = a / a[den] - jnp.sum(a[tl] / a[td] * a[tu], axis=-1)
@@ -495,6 +531,11 @@ def solve(plan: LUPlan, factors, b, trans=0, mode="auto"):
 
         def run(ops, coef, x, offs, base):
             return _solve_loop(ops[0], coef, x)
+
+    elif mode == "host":
+
+        def run(ops, coef, x, offs, base):
+            return _host(lambda c, y: _np_run(ops, offs, base, c, y), x, coef, x)
 
     n0, n = plan.n0, plan.n
     scale = np.full(n + 1, plan.nnz + 1, np.int32)
