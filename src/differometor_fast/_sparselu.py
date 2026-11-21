@@ -479,11 +479,13 @@ def _np_factor(plan, a):
     """The scatter form's factor levels on (..., nnz+2) values, batch axes kept last inside."""
     shape = np.shape(a)
     at, _ = _batch_last(a, shape[-1:])  # (nnz+2, nb), a copy
-    for l_num, l_den, t, tl, td, tu, _ in plan.ffactor:
-        lv = at[l_num] / at[l_den]
-        tv = at[t] - np.sum(at[tl] / at[td] * at[tu], axis=1)
-        at[l_num] = lv
-        at[t] = tv
+    for l_num, l_den, t, tl, _, tu, _ in plan.ffactor:
+        # The L slots are disjoint from this level's update targets and U slots.
+        # Divide each multiplier once and reuse it for every trailing update.
+        at[l_num] = at[l_num] / at[l_den]
+        products = at[tl]
+        products *= at[tu]
+        at[t] -= products.sum(axis=1)
     return at.T.reshape(shape)
 
 
