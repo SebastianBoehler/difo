@@ -37,6 +37,14 @@ with accelerator plugins, also set `JAX_PLATFORMS=cpu` before importing JAX.
   traces. Previously traced functions and process-wide XLA and dispatch settings retain
   their configuration. Use a fresh process to compare profiles.
 
+The cold profile also evaluates each component function once on whole input columns
+instead of under `vmap(vmap(...))`. Only functions whose scalar program contains
+elementwise operations, small array literals and indexing qualify. They run with a
+private copy of their module's functions, in which `standardize_output` stacks arrays.
+Differometor's modules are not changed. A function that fails on columns uses `vmap`. On
+the public UIFO fixture this shortens forward tracing by about 0.07 s and forward
+compilation by about 0.1 s, and the outputs are identical bit for bit.
+
 Under the cold profile, the public `run_build_step` runs Differometor's builder and
 component functions with NumPy in place of `jax.numpy`. Eager JAX compiled 64 one-operation
 programs for the public UIFO build (0.37–0.45 s); the NumPy build takes about 0.05 s. The

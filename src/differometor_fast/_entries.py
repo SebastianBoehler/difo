@@ -10,6 +10,8 @@ parameter (e.g. the frequency) are evaluated once instead of once per sweep row.
 from __future__ import annotations
 
 import functools
+import sys
+import types
 from dataclasses import dataclass
 
 import jax.numpy as jnp
@@ -32,18 +34,28 @@ class EntryPlan:
 
 
 @functools.lru_cache(maxsize=None)
+def _scalar_jaxpr(function, n):
+    """``function`` traced on a tuple of ``n`` scalars, or None if it cannot be."""
+    import jax
+
+    try:
+        return jax.make_jaxpr(lambda *s: function(tuple(s)))(*([np.float64(0.5)] * n))
+    except Exception:  # noqa: BLE001  (a function that needs a real array)
+        return None
+
+
+@functools.lru_cache(maxsize=None)
 def used_inputs(g, n):
     """Which of the ``n`` input slots ``FUNCTIONS[g]`` reads (structurally: the inputs the
     traced function's outputs depend on), as a bool tuple.  Unused slots are padding, which
     differometor fills with parameter 0; a function that cannot be traced on a tuple of
     scalars counts as reading every slot."""
-    import jax
-
+    closed = _scalar_jaxpr(FUNCTIONS[g], n)
     try:  # private JAX API; without it every slot counts as read (exact, only slower)
         from jax._src.interpreters import partial_eval as pe
-
-        closed = jax.make_jaxpr(lambda *s: FUNCTIONS[g](tuple(s)))(*([np.float64(0.5)] * n))
-    except Exception:  # noqa: BLE001  (a function that needs a real array: assume all inputs)
+    except Exception:  # noqa: BLE001
+        return (True,) * n
+    if closed is None:
         return (True,) * n
     _, used = pe.dce_jaxpr(closed.jaxpr, [True] * len(closed.jaxpr.outvars))
     return tuple(bool(u) for u in used)
@@ -88,20 +100,107 @@ def make_entry_plan(fii, fidx, out, mat, shape, changing, canonical=False):
     return EntryPlan(tuple(groups), gather, fii, rows, cols)
 
 
-_DIRECT = {"enabled": False}
+_DIRECT = {"enabled": None}
 
 
-def set_direct_entries(enabled: bool) -> bool:
+def set_direct_entries(enabled: bool | None) -> bool | None:
     """Call each component function once on whole (rows, entries) input columns instead of
     under ``vmap(vmap(...))``; returns the previous setting.
 
-    Only valid when every function in ``FUNCTIONS`` is elementwise in its inputs and its
-    ``standardize_output`` stacks array outputs (``jnp.stack`` of broadcast entries, not
-    ``jnp.array`` of a list with scalar padding, which needs scalars).  The values are the
-    same element by element; tracing skips the two batching levels per operation."""
+    ``None`` (the default) enables it under the cold CPU profile only. Per element the
+    inputs and the operations are the same; tracing skips the two batching levels. A
+    function runs on columns only if its scalar program uses elementwise operations and the
+    array literals and indexing of ``standardize_output`` style code (``_columns_ok``).
+    It runs with a private copy of its module's functions in which ``standardize_output``
+    stacks arrays. A function that fails on columns falls back to ``vmap``."""
     old = _DIRECT["enabled"]
-    _DIRECT["enabled"] = bool(enabled)
+    _DIRECT["enabled"] = None if enabled is None else bool(enabled)
     return old
+
+
+def direct_entries_enabled() -> bool:
+    enabled = _DIRECT["enabled"]
+    return use_cold_components() if enabled is None else enabled
+
+
+_ELEMENTWISE = frozenset(
+    "abs acos acosh add and asin asinh atan atan2 atanh cbrt ceil complex conj convert_element_type "
+    "copy cos cosh div eq exp exp2 expm1 floor ge gt imag integer_pow is_finite le log log1p lt max "
+    "min mul ne neg nextafter not or pow real rem round rsqrt select_n sign sin sinh sqrt square sub "
+    "tan tanh xor".split()
+)
+# Building and indexing small arrays of scalars (``jnp.array([...])``, ``x[0]``) stacks
+# columns along the same leading axis.
+_STRUCTURAL = frozenset(("broadcast_in_dim", "concatenate", "slice", "squeeze"))
+_CALLS = frozenset(("pjit", "jit", "closed_call", "custom_jvp_call", "custom_vjp_call"))
+
+
+def _primitives(jaxpr, found):
+    for eqn in jaxpr.eqns:
+        found.add(eqn.primitive.name)
+        for value in eqn.params.values():
+            for item in value if isinstance(value, (tuple, list)) else (value,):
+                inner = getattr(item, "jaxpr", item)
+                if hasattr(inner, "eqns"):
+                    _primitives(inner, found)
+    return found
+
+
+@functools.lru_cache(maxsize=None)
+def _columns_ok(function, n):
+    """Whether ``function`` on a tuple of ``n`` scalars is elementwise: every primitive of
+    its program is elementwise, a call, or array literal / indexing structure, and it
+    returns a complex (4,) vector."""
+    closed = _scalar_jaxpr(function, n)
+    if closed is None:
+        return False
+    (out,) = closed.out_avals if len(closed.out_avals) == 1 else (None,)
+    if out is None or out.shape != (4,) or out.dtype != np.complex128:
+        return False
+    return _primitives(closed.jaxpr, set()) <= _ELEMENTWISE | _STRUCTURAL | _CALLS
+
+
+def _stack_output(output):
+    """``standardize_output`` that also stacks equally shaped arrays (scalars: same values)."""
+    output = list(output) + [0] * (4 - len(output))
+    return jnp.stack(jnp.broadcast_arrays(*[jnp.asarray(o, dtype=jnp.complex128) for o in output]))
+
+
+def _shadow(name, memo):
+    """A copy of module ``name``'s namespace whose functions look up globals in the copy,
+    with ``standardize_output`` stacking arrays; references to differometor's component
+    module point to its copy. No module is modified."""
+    if name in memo:
+        return memo[name]
+    module = sys.modules[name]
+    namespace = memo[name] = dict(vars(module))
+    for key, value in vars(module).items():
+        if isinstance(value, types.FunctionType) and value.__module__ == name:
+            copy = types.FunctionType(value.__code__, namespace, value.__name__, value.__defaults__, value.__closure__)
+            copy.__kwdefaults__ = value.__kwdefaults__
+            namespace[key] = copy
+        elif isinstance(value, types.ModuleType) and value.__name__ == _UPSTREAM and name != _UPSTREAM:
+            namespace[key] = types.SimpleNamespace(**_shadow(_UPSTREAM, memo))
+    if name == _UPSTREAM:
+        namespace["standardize_output"] = _stack_output
+        namespace["jnp"] = jnp
+    return namespace
+
+
+_UPSTREAM = FUNCTIONS[0].__module__ if FUNCTIONS else "differometor.components"
+
+
+@functools.lru_cache(maxsize=None)
+def _column_function(function):
+    """``function`` with array-stacking ``standardize_output``, or None."""
+    name = getattr(function, "__module__", None)
+    module = sys.modules.get(name)
+    if not isinstance(function, types.FunctionType) or getattr(module, function.__name__, None) is not function:
+        return None
+    memo = {}
+    if name != _UPSTREAM:
+        _shadow(_UPSTREAM, memo)
+    return _shadow(name, memo)[function.__name__]
 
 
 def _direct(function, g, src, fii):
@@ -110,22 +209,31 @@ def _direct(function, g, src, fii):
     used = used_inputs(g, n)
     shape = (src.shape[0], fii.shape[0])
     cols = tuple(C.take(src, fii[:, i], 1) if used[i] else jnp.zeros(shape, src.dtype) for i in range(n))
-    y = function(cols)
+    y = _column_function(function)(cols)
+    if y.ndim not in (1, 3) or y.shape[0] != 4 or (y.ndim == 3 and y.shape[1:] != shape):
+        raise ValueError(f"unexpected column output shape {y.shape}")
     y = jnp.reshape(y, y.shape + (1,) * (3 - y.ndim))  # input-independent outputs: (4,)
     return jnp.moveaxis(jnp.broadcast_to(y, (y.shape[0], *shape)), 0, -1)
+
+
+def _evaluate(function, g, src, fii, direct):
+    if direct and _column_function(function) is not None and _columns_ok(function, fii.shape[1]):
+        try:
+            return _direct(function, g, src, fii)
+        except Exception:  # noqa: BLE001  (not elementwise on arrays after all: vmap below)
+            pass
+    return vmap(vmap(function))(C.take(src, fii, 1))
 
 
 def eval_entries(plan: EntryPlan, parameters):
     """Values (R, M) of the updated matrix entries; sweep-independent groups use row 0 only."""
     functions = COLD_FUNCTIONS if use_cold_components() else FUNCTIONS
+    direct = direct_entries_enabled()
     r = parameters.shape[0]
     parts = []
     for g, ks, is_dep in plan.groups:
         src = parameters if is_dep else parameters[:1]
-        if _DIRECT["enabled"]:
-            y = _direct(functions[g], g, src, plan.fii[ks])
-        else:
-            y = vmap(vmap(functions[g]))(C.take(src, plan.fii[ks], 1))
+        y = _evaluate(functions[g], g, src, plan.fii[ks], direct)
         parts.append(jnp.broadcast_to(y, (r, *y.shape[1:])).reshape(r, -1))
     if not parts:
         return jnp.zeros((r, 0), jnp.complex128)

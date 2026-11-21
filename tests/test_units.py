@@ -100,18 +100,14 @@ def test_engine_level_forms_match_scatter(mode):
     np.testing.assert_allclose(out[mode][1], out["scatter"][1], rtol=1e-8, atol=1e-12 * np.abs(out["scatter"][1]).max())
 
 
-def test_direct_entries_match_vmapped(monkeypatch):
-    """set_direct_entries: same simulate outputs once standardize_output stacks arrays."""
+def test_direct_entries_match_vmapped():
+    """set_direct_entries: same simulate outputs as vmap, without changing differometor."""
     import differometor.components as components
     from differometor import run_build_step, setups
 
     from differometor_fast import _entries
 
-    def stacking(output):
-        output = list(output) + [0] * (4 - len(output))
-        return jnp.stack(jnp.broadcast_arrays(*[jnp.asarray(o, dtype=jnp.complex128) for o in output]))
-
-    monkeypatch.setattr(components, "standardize_output", stacking)
+    standardize = components.standardize_output
     setup, pairs = setups.voyager("frequency_modulation")
     freqs = jnp.asarray(np.geomspace(20, 5000, 7)[None])
     arrays, *_ = run_build_step(setup, [("f", "frequency")], freqs, pairs)
@@ -122,6 +118,7 @@ def test_direct_entries_match_vmapped(monkeypatch):
         _, signal, noise = dff.fast_simulate(**arrays, optimized_parameters=x)
         return jnp.mean(jnp.log(noise / jnp.abs(signal).max(0)))
 
+    assert not _entries.direct_entries_enabled()  # default profile
     out = {}
     for direct in (False, True):
         old = _entries.set_direct_entries(direct)
@@ -129,8 +126,45 @@ def test_direct_entries_match_vmapped(monkeypatch):
             out[direct] = jax.device_get(jax.jit(jax.value_and_grad(loss))(x))
         finally:
             _entries.set_direct_entries(old)
+    assert components.standardize_output is standardize
     np.testing.assert_allclose(out[True][0], out[False][0], rtol=1e-14)
     np.testing.assert_allclose(out[True][1], out[False][1], rtol=1e-12, atol=1e-14 * np.abs(out[False][1]).max())
+
+
+def test_direct_entries_cover_differometor_and_cold_functions():
+    from differometor.components import FUNCTIONS
+
+    from differometor_fast import _entries
+    from differometor_fast._components import COLD_FUNCTIONS
+
+    for function in {*FUNCTIONS, *COLD_FUNCTIONS}:
+        assert _entries._column_function(function) is not None, function.__name__
+        assert _entries._columns_ok(function, 7), function.__name__
+
+
+def _reducing_component(parameters):
+    from differometor.components import standardize_output
+
+    return standardize_output([parameters[0] - jnp.sum(jnp.array([parameters[0], parameters[1]]))])
+
+
+def _scalar_only_component(parameters):
+    from differometor.components import standardize_output
+
+    return standardize_output([jnp.array([parameters[0], 1.0])[1] * parameters[1]])
+
+
+@pytest.mark.parametrize("function", [_reducing_component, _scalar_only_component])
+def test_direct_entries_fall_back_to_vmap(monkeypatch, function):
+    from differometor_fast import _entries
+
+    monkeypatch.setattr(_entries, "used_inputs", lambda g, n: (True,) * n)
+    assert _entries._columns_ok(function, 2) == (function is _scalar_only_component)
+    src = jnp.asarray(np.random.default_rng(0).normal(size=(3, 5)))
+    fii = np.array([[0, 1], [2, 3], [4, 0]])
+    got = _entries._evaluate(function, 0, src, fii, True)
+    expected = jax.vmap(jax.vmap(function))(src[:, fii])
+    assert np.array_equal(np.asarray(got), np.asarray(expected))
 
 
 _HOST_REPEAT = """
