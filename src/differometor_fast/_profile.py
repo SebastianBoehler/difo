@@ -118,7 +118,9 @@ def static_gathers() -> bool:
 
 
 def gather_transposes() -> bool:
-    return host_entries_enabled()
+    # Static takes and segment sums whose transposes are gathers (_static_index): without
+    # the CPU fusion emitters every scatter is a serial loop. The default profile keeps its programs.
+    return use_cold_components()
 
 
 def use_cold_components() -> bool:

@@ -325,3 +325,45 @@ def test_host_entries_only_in_cold_host_profile():
         """,
         profile="cold-host",
     )
+
+
+def test_cold_hessian_vector_product_matches_default():
+    # The cold programs use the gather-only static takes and segment sums (_static_index);
+    # forward-over-reverse differentiates their transposes.
+    _fresh(
+        """
+        import jax
+        import jax.numpy as jnp
+        import numpy as np
+        from differometor import setups
+        import differometor_fast as dff
+        from differometor_fast import _profile
+
+        dff.configure(profile='cold')
+        setup, pairs = setups.voyager('space_modulation')
+        arrays, *_ = dff.run_build_step(setup, [('f', 'frequency')], jnp.array([[50., 100., 400.]]), pairs)
+        x = dff.initial_parameters(arrays).real
+        del arrays['optimized_parameters']
+        tangent = jnp.cos(jnp.arange(x.size, dtype=x.dtype))
+
+        def loss(p):
+            _, _, noise = dff.simulate(p, **arrays)
+            return jnp.mean(jnp.log(noise))
+
+        def hvp(p):
+            return jax.jvp(jax.grad(loss), (p,), (tangent,))
+
+        assert _profile.gather_transposes()
+        assert 'static_take' in str(jax.make_jaxpr(jax.grad(loss))(x))
+        got = jax.device_get(jax.jit(lambda p: hvp(p))(x))
+        dff.configure(profile='default')  # a new function: jit caches traces per function
+        assert not _profile.gather_transposes()
+        assert 'static_take' not in str(jax.make_jaxpr(jax.grad(lambda p: loss(p)))(x))
+        expected = jax.device_get(jax.jit(lambda p: hvp(p))(x))
+        assert not np.array_equal(got[1], expected[1])  # different programs, round-off apart
+        for g, e in zip(got, expected):
+            np.testing.assert_allclose(g, e, rtol=1e-9, atol=1e-10 * np.abs(e).max())
+        """,
+        profile="cold",
+        timeout=180,
+    )
