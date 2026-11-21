@@ -5,8 +5,8 @@ the differentiable frequency-domain interferometer simulator of the Artificial S
 with an integration for the UIFO problem of [dfbench](https://github.com/artificial-scientist-lab/Differometor-Benchmark).
 
 The physics is differometor's: the package imports its build arrays, component and linking
-functions and constants, and solves the same carrier, signal and quantum-noise systems. Only
-the schedule of the linear algebra changes. On an H100 the default engine evaluates
+functions and constants, and solves the same carrier, signal and quantum-noise systems. The
+default engine changes the linear algebra schedule. On an H100 the default engine evaluates
 `value_and_grad` of the dfbench UIFO objective at **13–21× the throughput** of differometor
 0.0.5, with **~37× less temporary memory**. On differometor's own Voyager and aLIGO setups a
 jitted `value_and_grad` with 100 frequencies on CPU is 5–12× faster. It also matches a refined reference *more closely*
@@ -70,6 +70,19 @@ Names bound before patching (`from differometor import simulate`) keep the origi
 `dff.set_simulate_options(kind="dense")` selects the dense fallback engine for the drop-in
 functions; `dff.fast_simulate(kind=..., carrier_refine=..., core_refine=..., **arrays)` takes
 the options per call.
+
+### CPU cold-start profile
+
+```python
+import differometor_fast as df
+
+df.configure(profile="cold")  # before the first JAX device query or computation
+```
+
+You can also set `DIFFEROMETOR_FAST_PROFILE=cold` before importing the package. The cold
+profile moves sparse LU levels to NumPy callbacks and reduces XLA compilation work. In the
+official single-core START Hack UIFO benchmark, first evaluation fell from **18.83 s to 3.49 s**.
+Warm evaluation rose from **70 ms to 281 ms**. See [docs/cold-start.md](docs/cold-start.md).
 
 ## Scope
 

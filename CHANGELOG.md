@@ -15,6 +15,10 @@ First release planned for PyPI.
 - Dependencies relaxed to `differometor>=0.0.5,<0.0.7` and `jax>=0.9.0.1` (tested on jax
   0.9.0.1 and 0.12.0.1). The dfbench extra still pins dfbench 0.3.3.
 - Code formatted with ruff; CI and a trusted-publishing workflow.
+- Opt in to the CPU cold-start profile with `configure(profile="cold")` or
+  `DIFFEROMETOR_FAST_PROFILE=cold`. The official single-core START Hack UIFO first run
+  fell from 18.83 s to 3.49 s. Warm evaluation rose from 70 ms to 281 ms.
+  [Benchmark and configuration](docs/cold-start.md)
 
 ## 0.1.0 (2026-10-17, not published)
 
