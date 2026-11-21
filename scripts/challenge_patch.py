@@ -72,6 +72,13 @@ from differometor.fast import config as _fast_config
 
 if _fast_config.ENABLED and "xla_backend_optimization_level" not in _os.environ.get("XLA_FLAGS", ""):
     _os.environ["XLA_FLAGS"] = (_os.environ.get("XLA_FLAGS", "") + " " + _fast_config.XLA_FLAGS).strip()
+if _fast_config.ENABLED and _fast_config.OPTIONS["level_mode"] == "host":
+    # The host level loop is a Python callback inside the executable.  With asynchronous CPU
+    # dispatch on a single core, tracing or compiling the next program while it runs can
+    # deadlock (the callback waits for the GIL, the main thread for XLA's one worker).
+    import jax as _jax
+
+    _jax.config.update("jax_cpu_enable_async_dispatch", False)
 '''
 
 SIMULATE_PATCH = '''
