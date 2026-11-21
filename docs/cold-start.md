@@ -291,7 +291,7 @@ layout took 4.69 ms versus 2.62 ms for batch-last on a captured forward solve.
 Reciprocal multiplication took 1.04 ms versus 1.50 ms for coefficient construction.
 Direct division preserves behavior for very small pivots. Removing padding from the
 factor updates saved 0.49 ms on the captured kernel and added 0.19 ms of planning work.
-=======
+
 Official UIFO benchmark, one pinned core, cache off, three interleaved fresh processes each
 (Docker arm64 on an M4 Max, shared host): first run median `cold` 2.23 s, `cold-host` 1.51 s;
 warm evaluation 163 ms for both. The validator passed in all six processes. With the startup and
@@ -367,4 +367,3 @@ Rejected, with the measurement (Docker arm64, one pinned core, medians of 3–6 
 - Python imports are 0.5–0.65 s, almost all JAX's own import before the benchmark imports this
   package. The benchmark's three `jnp.asarray` conversions compile three small programs during
   setup, and the first lowering in a process builds the MLIR context.
->>>>>>> t3/cold-host-startup-trace
