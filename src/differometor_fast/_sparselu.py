@@ -447,6 +447,10 @@ def _solve_loop(segs, coef, x):
 # ``stop_gradient`` (factor) and inside ``custom_linear_solve`` (solves), so they are never
 # differentiated; the root block stays a JAX LU.  Same arithmetic per written slot as the
 # scatter form; NumPy and XLA may round the K-term sums differently.
+# Caveat: with asynchronous CPU dispatch and one core, tracing / compiling another program
+# while such an executable runs can deadlock (the callback waits for the GIL, the main
+# thread for XLA's single worker); block on the results first, or set
+# ``jax_cpu_enable_async_dispatch`` to False before the backend starts.
 def _np_factor(plan, a):
     a = np.array(a)  # writable NumPy copy (callback arguments may arrive as jax Arrays), (..., nnz+2)
     for l_num, l_den, t, tl, td, tu, _ in plan.ffactor:
