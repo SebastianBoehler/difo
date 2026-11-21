@@ -117,8 +117,55 @@ take_p.def_abstract_eval(lambda x, *, idx, axis: x.update(shape=_take_shape(x, i
 segment_sum_p.def_abstract_eval(lambda v, *, idx, axis, n: v.update(shape=_segment_shape(v, idx, axis, n)))
 take_p.def_impl(lambda x, *, idx, axis: _gather(x, idx.array, axis))
 segment_sum_p.def_impl(_segment_sum)
-mlir.register_lowering(take_p, mlir.lower_fun(lambda x, *, idx, axis: _gather(x, idx.array, axis), multiple_results=False))
-mlir.register_lowering(segment_sum_p, mlir.lower_fun(_segment_sum, multiple_results=False))
+_take_lowering = mlir.lower_fun(lambda x, *, idx, axis: _gather(x, idx.array, axis), multiple_results=False)
+_segment_lowering = mlir.lower_fun(_segment_sum, multiple_results=False)
+
+try:  # emit the few StableHLO ops directly: lower_fun traces a jaxpr per call site
+    from jax.extend.mlir.dialects import stablehlo as _hlo
+except ImportError:  # pragma: no cover
+    _hlo = None
+
+
+def _gather_ir(x, shape, idx, axis):
+    rest = len(shape) - axis - 1
+    dims = _hlo.GatherDimensionNumbers.get(
+        offset_dims=list(range(axis)) + list(range(axis + idx.ndim, axis + idx.ndim + rest)),
+        collapsed_slice_dims=[axis],
+        operand_batching_dims=[],
+        start_indices_batching_dims=[],
+        start_index_map=[axis],
+        index_vector_dim=idx.ndim,
+    )
+    sizes = [*shape[:axis], 1, *shape[axis + 1 :]]
+    indices = mlir.ir_constant(np.asarray(idx, np.int32)[..., None])
+    return _hlo.gather(x, indices, dims, mlir.dense_int_array(sizes))
+
+
+def _take_ir(ctx, x, *, idx, axis):
+    if _hlo is None or ctx.avals_in[0].shape[axis] > np.iinfo(np.int32).max:
+        return _take_lowering(ctx, x, idx=idx, axis=axis)
+    return [_gather_ir(x, ctx.avals_in[0].shape, idx.array, axis)]
+
+
+def _segment_ir(ctx, v, *, idx, axis, n):
+    table = idx.table(n)
+    aval = ctx.avals_in[0]
+    if _hlo is None or table.shape[1] > MAX_TERMS or idx.array.ndim != 1 or idx.array.size >= np.iinfo(np.int32).max:
+        return _segment_lowering(ctx, v, idx=idx, axis=axis, n=n)
+    low, high = [0] * aval.ndim, [0] * aval.ndim
+    high[axis] = 1
+    zero = mlir.ir_constant(np.zeros((), aval.dtype))
+    padded = _hlo.pad(v, zero, mlir.dense_int_array(low), mlir.dense_int_array(high), mlir.dense_int_array([0] * aval.ndim))
+    shape = list(aval.shape)
+    shape[axis] += 1
+    total = _gather_ir(padded, shape, table[:, 0], axis)
+    for k in range(1, table.shape[1]):
+        total = _hlo.add(total, _gather_ir(padded, shape, table[:, k], axis))
+    return [total]
+
+
+mlir.register_lowering(take_p, _take_ir)
+mlir.register_lowering(segment_sum_p, _segment_ir)
 
 
 def _take_transpose(ct, x, *, idx, axis):
