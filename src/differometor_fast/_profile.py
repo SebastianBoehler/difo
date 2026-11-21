@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import inspect
 import os
-import shlex
 import warnings
 from importlib.util import find_spec
 
@@ -51,6 +50,8 @@ def _merge_flags() -> None:
     if current.strip() and not current.lstrip().startswith("-"):
         warnings.warn("Cold profile skipped XLA flags because XLA_FLAGS points to a file.", stacklevel=3)
         return
+    import shlex  # only when merging flags
+
     specified = {token.partition("=")[0] for token in shlex.split(current)}
     missing = [f"{flag}={value}" for flag, value in flags.items() if flag not in specified]
     if missing:
@@ -115,6 +116,12 @@ def numpy_build() -> bool:
 def static_gathers() -> bool:
     # One gather equation per static-index take; the default profile keeps its programs.
     return _profile == "cold"
+
+
+def gather_transposes() -> bool:
+    # Static takes and segment sums whose transposes are gathers (_static_index): without
+    # the CPU fusion emitters every scatter is a serial loop. The default profile keeps its programs.
+    return use_cold_components()
 
 
 def use_cold_components() -> bool:

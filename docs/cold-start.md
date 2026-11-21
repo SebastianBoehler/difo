@@ -291,3 +291,80 @@ layout took 4.69 ms versus 2.62 ms for batch-last on a captured forward solve.
 Reciprocal multiplication took 1.04 ms versus 1.50 ms for coefficient construction.
 Direct division preserves behavior for very small pivots. Removing padding from the
 factor updates saved 0.49 ms on the captured kernel and added 0.19 ms of planning work.
+=======
+Official UIFO benchmark, one pinned core, cache off, three interleaved fresh processes each
+(Docker arm64 on an M4 Max, shared host): first run median `cold` 2.23 s, `cold-host` 1.51 s;
+warm evaluation 163 ms for both. The validator passed in all six processes. With the startup and
+compile changes below, the first run takes 1.92 s (`cold`) and 1.22 s (`cold-host`).
+
+## Startup, trace and compile work (cold and cold-host)
+
+The cold profiles compile without XLA's CPU fusion emitters, and then every scatter becomes a
+serial `while` loop: one condition and one body computation for LLVM, and a loop over the
+indices at run time. 34 of the cold-host gradient program's 35 loops were scatter-adds that
+transpose static-index gathers, and the forward program had five more from static `add_at`.
+Both cold profiles now use two linear primitives (`_static_index`): a static take whose
+transpose is a segment sum, and a segment sum built from one gather per term, added in source
+order, whose transpose is a take. The segment sum adds the same terms in the same order as the
+scatter-add, so it gives the same bits; the programs around it still fuse and round differently
+in places (output differences below). Both primitives have `jvp`, `vmap` and transpose rules,
+so the `cold` profile keeps forward mode and Hessian-vector products. Targets with more than 16
+terms keep a scatter-add. The lowering emits the gather, pad and add ops directly; `lower_fun`
+traced a small jaxpr for each of about 100 call sites per program.
+
+Trace-time NumPy planning now gives the same plans faster: minimum-degree ordering and the
+symbolic fill use integer bitsets, and the sparse LU's rank-1 update terms and the Schur
+products come from one vectorised cross product instead of per-pivot loops. On one core the
+planning took 50 ms and now takes 15 ms. Under `cold-host`, the inputs each component function
+reads come from one NumPy evaluation on taped columns instead of 15 `make_jaxpr` traces (23 ms
+to 0.4 ms). The package import no longer loads the `jax.extend` package initializer (21 to 13 ms).
+
+Official runner, unmodified challenge checkout, Docker arm64 on an Apple M4 Max pinned to
+logical CPU 1, JAX 0.9.0.1, float64, one numerical thread, compilation cache off; five
+interleaved fresh processes per variant, medians per phase. All 20 processes passed the
+official checks (maximum absolute log-sensitivity error `5.374238e-6`).
+
+| Phase (s) | `8c6532f` cold | Cold | `8c6532f` cold-host | Cold-host |
+|---|---:|---:|---:|---:|
+| Imports | 0.588 | 0.590 | 0.593 | 0.584 |
+| Build | 0.050 | 0.049 | 0.049 | 0.047 |
+| Forward trace and lower | 0.421 | 0.358 | 0.233 | 0.156 |
+| Forward compile | 0.444 | 0.379 | 0.163 | 0.117 |
+| Forward | 0.093 | 0.084 | 0.100 | 0.084 |
+| Sensitivity (trace, lower, compile, run) | 0.031 | 0.030 | 0.031 | 0.031 |
+| Gradient trace and lower | 0.101 | 0.103 | 0.064 | 0.040 |
+| Gradient compile | 0.415 | 0.257 | 0.202 | 0.077 |
+| Gradient | 0.084 | 0.077 | 0.087 | 0.072 |
+| **First-run total** | **2.216** | **1.924** | **1.562** | **1.217** |
+| First-run total without imports | 1.631 | 1.332 | 0.958 | 0.633 |
+| Warm evaluation (ms) | 161.0 | 157.4 | 161.7 | 141.5 |
+
+The cold-host gradient program shrank from 4687 to 2178 compiled HLO lines and from 35
+`while` loops to none. The default profile is unchanged: its saved arrays matched `8c6532f`
+bit for bit, and its first run took 16.44 s against 16.61 s (three processes each). Against
+`8c6532f`, the cold-host outputs differ by at most `1.8e-10` (signal, relative L2), `6.8e-10`
+(gradient, relative L2) and `4.4e-10` (sensitivity, pointwise); cold by up to `9.7e-10`
+(gradient). These are the same size as the differences between the cold and default profiles.
+Repeated processes gave bit-identical outputs.
+
+Rejected, with the measurement (Docker arm64, one pinned core, medians of 3–6 processes):
+
+- One gather of a padded (n, K) table plus a reduction for the segment sum compiled slightly
+  faster but ran 4× slower at `-O0` (5.8 against 1.3 ms for the largest Schur segment sum,
+  through its K times larger intermediate). First runs were equal; warm evaluations took 25 ms longer.
+- Calling each core solve once for all sweep rows, so JAX does not batch the four
+  `custom_linear_solve` jaxprs twice under `vmap`: forward trace −10 ms, lowering +5 ms.
+- Unrolled refinement instead of `fori_loop`: forward compile −13 ms, gradient lowering +8 ms,
+  execution within noise.
+- Refinement steps inside the host callbacks: an upper bound with no refinement at all saved
+  only 10 ms of forward and 20 ms of gradient compilation.
+- Trace sharing off: forward trace +9 ms.
+- XLA flags `--xla_cpu_use_fusion_emitters=true` (forward compile 0.13 → 0.45 s),
+  `--xla_llvm_disable_expensive_passes`, `--xla_cpu_emitter_verification_level=0`,
+  `--xla_cpu_enable_concurrency_optimized_scheduler=false` and
+  `--xla_cpu_copy_insertion_use_region_analysis=false` (all within noise).
+- The 1.3 MB static carrier matrix and the index constants cost about 6 ms of compilation in all.
+- Python imports are 0.5–0.65 s, almost all JAX's own import before the benchmark imports this
+  package. The benchmark's three `jnp.asarray` conversions compile three small programs during
+  setup, and the first lowering in a process builds the MLIR context.
+>>>>>>> t3/cold-host-startup-trace
