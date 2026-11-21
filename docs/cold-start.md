@@ -19,7 +19,10 @@ at import time, set `DIFFEROMETOR_FAST_PROFILE=cold`. For a CPU-only process on 
 with accelerator plugins, also set `JAX_PLATFORMS=cpu` before importing JAX.
 
 - The profile adds `--xla_backend_optimization_level=0` to `XLA_FLAGS`. JAXlib 0.9 and
-  0.10 also get `--xla_cpu_use_fusion_emitters=false`. Explicit flags take precedence.
+  0.10 also get `--xla_cpu_use_fusion_emitters=false`. A process that can run on at most
+  two CPUs also gets `--xla_cpu_parallel_codegen_split_count=1`, because splitting each
+  program into 32 LLVM modules only adds compile time without parallel workers. Explicit
+  flags take precedence.
   XLA settings apply across the process. A mixed or accelerator platform selection
   leaves these compiler settings alone.
 - The profile enables synchronous CPU dispatch before backend initialization. It avoids

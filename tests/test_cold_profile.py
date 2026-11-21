@@ -42,6 +42,7 @@ def test_environment_profile_merges_flags_before_initialization():
     _fresh(
         """
         import os
+        os.sched_getaffinity = lambda pid: set(range(8))
         import jax
         import differometor_fast as dff
         from jax._src import xla_bridge
@@ -60,6 +61,36 @@ def test_environment_profile_merges_flags_before_initialization():
         """,
         profile="cold",
         flags="--xla_cpu_use_fusion_emitters=true --xla_dump_to=/tmp/--xla_backend_optimization_level",
+    )
+
+
+@pytest.mark.parametrize("cpus", [1, 2, 3])
+def test_codegen_split_follows_available_cpus(cpus):
+    _fresh(
+        f"""
+        import os
+        os.sched_getaffinity = lambda pid: set(range({cpus}))
+        import differometor_fast
+
+        flag = '--xla_cpu_parallel_codegen_split_count=1'
+        assert (flag in os.environ['XLA_FLAGS'].split()) == ({cpus} <= 2), os.environ['XLA_FLAGS']
+        """,
+        profile="cold",
+    )
+
+
+def test_explicit_codegen_split_takes_precedence():
+    _fresh(
+        """
+        import os
+        os.sched_getaffinity = lambda pid: {0}
+        import differometor_fast
+
+        assert os.environ['XLA_FLAGS'].split()[0] == '--xla_cpu_parallel_codegen_split_count=8'
+        assert os.environ['XLA_FLAGS'].count('parallel_codegen_split_count') == 1
+        """,
+        profile="cold",
+        flags="--xla_cpu_parallel_codegen_split_count=8",
     )
 
 
