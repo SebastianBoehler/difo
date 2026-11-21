@@ -74,3 +74,14 @@ def test_host_entry_pullback_under_nested_vmap():
 
     for got, expected in zip(values_and_gradients(lambda p: host_entries(plan, p)), values_and_gradients(reference)):
         np.testing.assert_allclose(got, expected, rtol=1e-12, atol=1e-14)
+
+
+def test_host_used_inputs_match_jaxpr_analysis():
+    from differometor.components import FUNCTIONS
+
+    from differometor_fast._entries import used_inputs
+    from differometor_fast._host_entries import host_used_inputs
+
+    for n in (7, 8, 9, 12):
+        for group in range(len(FUNCTIONS)):
+            assert host_used_inputs(group, n) == used_inputs(group, n), (FUNCTIONS[group].__name__, n)

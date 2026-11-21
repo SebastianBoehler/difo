@@ -61,6 +61,14 @@ def used_inputs(g, n):
     return tuple(bool(u) for u in used)
 
 
+def _used_inputs_function():
+    if host_entries_enabled() and cold_level_mode("cpu") == "host" and use_cold_components():
+        from ._host_entries import host_used_inputs
+
+        return host_used_inputs
+    return used_inputs
+
+
 def make_entry_plan(fii, fidx, out, mat, shape, changing, canonical=False):
     """Group the K component evaluations by function index and by sweep dependence.
 
@@ -78,7 +86,8 @@ def make_entry_plan(fii, fidx, out, mat, shape, changing, canonical=False):
     fidx = np.clip(fidx, 0, len(FUNCTIONS) - 1)  # lax.switch clamps out-of-range indices
     reads = np.isin(fii, np.asarray(changing).ravel()) if fii.size else np.zeros((len(fidx), 0), bool)
     if fii.size:
-        reads &= np.array([used_inputs(int(g), fii.shape[1]) for g in fidx], bool).reshape(reads.shape)
+        used = _used_inputs_function()
+        reads &= np.array([used(int(g), fii.shape[1]) for g in fidx], bool).reshape(reads.shape)
     dep = reads.any(axis=1) if fii.size else np.zeros(len(fidx), bool)
     groups, offset, slot = [], 0, np.full((len(fidx), 4), -1)
     for g in np.unique(fidx):

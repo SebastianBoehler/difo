@@ -14,7 +14,7 @@ import numpy as np
 
 from . import _components
 from . import _numpy_components as N
-from ._entries import _UPSTREAM, _copy_column_function
+from ._entries import _UPSTREAM, _copy_column_function, used_inputs
 
 
 @functools.cache
@@ -27,6 +27,26 @@ def _host_function(group):
             _components.__name__: {"jnp": N, "_cos_asin": N.cos_asin},
         },
     )
+
+
+@functools.cache
+def host_used_inputs(group, n):
+    """``_entries.used_inputs`` from one NumPy evaluation on taped columns: the inputs that
+    an output reaches through the tape's edges. Much cheaper than tracing a jaxpr. A
+    function that the NumPy columns cannot evaluate uses the jaxpr analysis."""
+    tape = []
+    inputs = tuple(N.Column(np.full(1, 0.5), tape) for _ in range(n))
+    try:
+        with np.errstate(all="ignore"):
+            outputs = _host_function(group)(inputs)
+    except Exception:  # noqa: BLE001
+        return used_inputs(group, n)
+    reached = {id(output) for output in outputs if isinstance(output, N.Column)}
+    for node in reversed(tape):
+        if id(node) in reached:
+            reached.update(id(parent) for parent, _ in node.edges)
+    tape.clear()
+    return tuple(id(column) in reached for column in inputs)
 
 
 @dataclass(frozen=True)
