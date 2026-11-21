@@ -16,6 +16,10 @@ The challenge's ``benchmark.py`` runs ``jax.jit(f).lower(parameters, arrays)`` w
 * runs ``build`` in NumPy (``build.py`` and, while building, the component functions use
   ``numpy`` for ``jnp``): the build is concrete work, and eager JAX compiled ~60 one-op
   programs for it (~0.6 s);
+* imports the plotting module (plotly) on first use of ``visualize_setup`` only;
+* computes ``incidence_angle_right`` = cos(arcsin(s)) as sqrt((1 - s)(1 + s)), the same
+  function on the principal branches without XLA's large complex-arcsin expansion
+  (~100 fewer kernels in the forward program);
 * sets the engine's compile-time-oriented defaults (``differometor/fast/config.py``):
   sparse LU level loop on the host, ``--xla_backend_optimization_level=0``.
 
@@ -35,6 +39,7 @@ UPSTREAM = {  # differometor files at the challenge's baseline commit
     "simulate.py": "a67c5fb0f08764037aa49ecd35bf340afc1634450db0136b20ed042a0c3a5ab9",
     "__init__.py": "505d559d5a17409680a91f555882edf23f78cbb7c98ee28845018fa9bfeba7e7",
     "build.py": "f1fdff78515500f5912907537dbedecf30c3915fa949b820bf2ad81b4c062771",
+    "components.py": "2e857e19d468d94b46594f71a76221d9d8b677bad05f6cf03b9e57b0e1613593",
 }
 
 FAST_INIT = '''"""differometor-fast engine (vendored): exact sparse Schur / LU solver for ``simulate``.
@@ -79,6 +84,21 @@ if _fast_config.ENABLED and _fast_config.OPTIONS["level_mode"] == "host":
     import jax as _jax
 
     _jax.config.update("jax_cpu_enable_async_dispatch", False)
+'''
+
+LAZY_PLOT = '''
+
+def __getattr__(name):  # differometor-fast: plotly is imported on first use only
+    if name == "visualize_setup":
+        from differometor.plot import visualize_setup
+
+        return visualize_setup
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+'''
+
+ARCSIN_PATCH = '''    # differometor-fast: cos(arcsin(s)) = sqrt((1 - s)(1 + s)) on the principal branches.
+    sine = refractive_index_left / refractive_index_right * jnp.sin(jnp.radians(alpha))
+    return jnp.sqrt((1 - sine) * (1 + sine))
 '''
 
 SIMULATE_PATCH = '''
@@ -211,7 +231,23 @@ def main():
     (fast / "config.py").write_text(CONFIG)
 
     init = package / "__init__.py"
-    init.write_text(INIT_PATCH.lstrip() + "\n" + init.read_text())
+    init_text = init.read_text()
+    old = "from differometor.plot import visualize_setup\n"
+    if init_text.count(old) != 1:
+        parser.error("unexpected __init__.py")
+    init_text = init_text.replace(old, "") + LAZY_PLOT
+    init.write_text(INIT_PATCH.lstrip() + "\n" + init_text)
+
+    comp = package / "components.py"
+    comp_text = comp.read_text()
+    old = (
+        "    return jnp.cos(\n"
+        "        jnp.arcsin(refractive_index_left / refractive_index_right * jnp.sin(jnp.radians(alpha)))\n"
+        "    )\n"
+    )
+    if comp_text.count(old) != 1:
+        parser.error("unexpected components.py")
+    comp.write_text(comp_text.replace(old, ARCSIN_PATCH))
 
     sim = package / "simulate.py"
     text = sim.read_text()
