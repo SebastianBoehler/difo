@@ -42,7 +42,7 @@ def _sparse_system(rng, n=60, density=0.06):
     return rows, cols, vals, dense
 
 
-@pytest.mark.parametrize("mode", ["scatter", "elementwise"])
+@pytest.mark.parametrize("mode", ["scatter", "elementwise", "loop"])
 @pytest.mark.parametrize("trans", [0, 1, 2])
 def test_sparse_lu_solves(mode, trans):
     rng = np.random.default_rng(7)
@@ -56,6 +56,48 @@ def test_sparse_lu_solves(mode, trans):
     np.testing.assert_allclose(op @ x, b, atol=1e-12)
     piv, growth = SL.pivot_stats(plan, f, jnp.asarray(vals))
     assert float(piv) > 0 and np.isfinite(float(growth))
+
+
+@pytest.mark.parametrize("mode", ["loop"])
+def test_level_forms_match_scatter_batched(mode):
+    """loop / host: same factors and solves as scatter under jit and vmap (to round-off)."""
+    rng = np.random.default_rng(3)
+    rows, cols, vals, dense = _sparse_system(rng, n=80, density=0.05)
+    plan = SL.make_lu_plan(dense.shape[0], rows, cols)
+    vals = jnp.asarray(vals[None] * (1 + 0.1 * rng.random((4, 1))))
+    b = jnp.asarray(_rand_c(rng, 4, dense.shape[0], 3))
+
+    def run(m, trans):
+        def one(v, rhs):
+            return SL.solve(plan, SL.factor(plan, v, m), rhs, trans, m)
+
+        return np.asarray(jax.jit(jax.vmap(one))(vals, b))
+
+    for trans in (0, 1, 2):
+        np.testing.assert_allclose(run(mode, trans), run("scatter", trans), rtol=1e-12, atol=0)
+
+
+@pytest.mark.parametrize("mode", ["loop"])
+def test_engine_level_forms_match_scatter(mode):
+    """Value and gradient of a Voyager sensitivity proxy agree across level forms."""
+    from differometor import run_build_step, setups
+
+    setup, pairs = setups.voyager("space_modulation")
+    freqs = jnp.asarray(np.geomspace(20, 5000, 12)[None])
+    arrays, *_ = run_build_step(setup, [("f", "frequency")], freqs, pairs)
+    arrays = {k: v for k, v in arrays.items() if k != "optimized_parameters"}
+    x = dff.initial_parameters(arrays).real
+
+    def loss(x):
+        _, _, noise = dff.fast_simulate(**arrays, optimized_parameters=x)
+        return jnp.mean(jnp.log(noise))
+
+    out = {}
+    for m in ("scatter", mode):
+        with SL.level_mode_as(m):
+            out[m] = jax.device_get(jax.jit(jax.value_and_grad(loss))(x))
+    assert abs(out[mode][0] - out["scatter"][0]) <= 1e-12 * abs(out["scatter"][0])
+    np.testing.assert_allclose(out[mode][1], out["scatter"][1], rtol=1e-8, atol=1e-12 * np.abs(out["scatter"][1]).max())
 
 
 def test_set_at_and_add_at():
