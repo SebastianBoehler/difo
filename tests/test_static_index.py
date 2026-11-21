@@ -65,9 +65,12 @@ def test_derivatives_and_batching_match_jnp(shape, axis, ishape):
     rng, x, idx = _case(shape, axis, ishape)
 
     def loss(take):
-        return lambda x: jnp.sum(jnp.sin(take(x * x, idx, axis)) * jnp.arange(1.0, 1.0 + np.prod(idx.shape)).reshape(
-            (1,) * axis + idx.shape + (1,) * (len(shape) - axis - 1)
-        ))
+        return lambda x: jnp.sum(
+            jnp.sin(take(x * x, idx, axis))
+            * jnp.arange(1.0, 1.0 + np.prod(idx.shape)).reshape(
+                (1,) * axis + idx.shape + (1,) * (len(shape) - axis - 1)
+            )
+        )
 
     ours, ref = loss(SI.take), loss(_reference_take)
     real = x.real
@@ -85,12 +88,16 @@ def test_derivatives_and_batching_match_jnp(shape, axis, ishape):
         want = jax.vmap(lambda x: _reference_take(x, idx, axis), in_axes=in_axes)(batch)
         assert np.array_equal(got, want)
         np.testing.assert_allclose(
-            jax.vmap(jax.grad(ours), in_axes=in_axes)(batch.real), jax.vmap(jax.grad(ref), in_axes=in_axes)(batch.real),
-            rtol=1e-13, atol=1e-13,
+            jax.vmap(jax.grad(ours), in_axes=in_axes)(batch.real),
+            jax.vmap(jax.grad(ref), in_axes=in_axes)(batch.real),
+            rtol=1e-13,
+            atol=1e-13,
         )
     transpose = jax.linear_transpose(lambda x: SI.take(x, idx, axis), x)
     ct = SI.take(x, idx, axis)
-    np.testing.assert_allclose(transpose(ct)[0], jax.linear_transpose(lambda x: _reference_take(x, idx, axis), x)(ct)[0])
+    np.testing.assert_allclose(
+        transpose(ct)[0], jax.linear_transpose(lambda x: _reference_take(x, idx, axis), x)(ct)[0]
+    )
 
 
 def test_reverse_mode_is_gather_only():
