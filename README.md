@@ -36,7 +36,8 @@ carrier, signal, noise, *ports = df.run(S, [("f", "frequency")], frequencies)
 
 `differometor_fast` has differometor's top-level names. `simulate`, `run_simulation_step`, `run`
 and `run_setups` solve with the fast engine; `Setup`, `run_build_step`, `visualize_setup` and the
-detector functions are differometor's own. Inputs, outputs and shapes are the same.
+detector functions are differometor's own (the cold profile runs the builder in NumPy). Inputs,
+outputs and shapes are the same.
 
 For optimisation, close over the build arrays and pass only the optimized parameters through
 `jit`, `grad` or `vmap` (the engine builds its sparse plans from the concrete index arrays):

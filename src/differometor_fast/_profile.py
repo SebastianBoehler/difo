@@ -93,5 +93,9 @@ def cold_level_mode(backend: str) -> str | None:
     return _cold_level_mode if _profile == "cold" and backend == "cpu" else None
 
 
+def numpy_build() -> bool:
+    return _profile == "cold"
+
+
 def use_cold_components() -> bool:
     return _profile == "cold" and jax.default_backend() == "cpu"

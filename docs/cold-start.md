@@ -37,10 +37,16 @@ with accelerator plugins, also set `JAX_PLATFORMS=cpu` before importing JAX.
   traces. Previously traced functions and process-wide XLA and dispatch settings retain
   their configuration. Use a fresh process to compare profiles.
 
-The public `run_build_step` calls Differometor's builder. The builder hard-codes
-`jax.numpy`, and Differometor also imports Plotly in its package initializer. The NumPy
-build and lazy Plotly import require changes to those upstream modules. Both remain
-available in the standalone challenge patch. [`scripts/challenge_patch.py`](../scripts/challenge_patch.py)
+Under the cold profile, the public `run_build_step` runs Differometor's builder and
+component functions with NumPy in place of `jax.numpy`. Eager JAX compiled 64 one-operation
+programs for the public UIFO build (0.37–0.45 s); the NumPy build takes about 0.05 s. The
+result still holds JAX arrays. The public UIFO fixture builds bit for bit. On Voyager, NumPy
+rounds a few matrix entries one ulp differently, and `simulate` recomputes those entries,
+so the outputs are identical. The swap of the two modules' `jnp` is process-wide while it
+lasts, so other threads must not call Differometor's component functions during a cold
+build. If the NumPy build raises, the JAX build runs instead. Differometor imports Plotly in
+its package initializer. A lazy Plotly import (about 0.03 s) needs an upstream change and
+remains in the standalone challenge patch. [`scripts/challenge_patch.py`](../scripts/challenge_patch.py)
 
 ## Official START Hack benchmark
 

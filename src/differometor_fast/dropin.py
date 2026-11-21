@@ -2,9 +2,10 @@
 
 ``import differometor_fast as df`` provides the top-level names of ``import differometor as df``.
 ``simulate``, ``run_simulation_step``, ``run`` and ``run_setups`` solve with the fast engine;
-``Setup``, ``run_build_step``, ``visualize_setup`` and the detector functions are differometor's
-own.  ``patch_differometor()`` routes differometor's ``simulate`` and ``run_simulation_step``
-through the fast engine, for code that imports differometor directly.
+``Setup``, ``visualize_setup`` and the detector functions are differometor's own, and
+``run_build_step`` is differometor's builder (computed in NumPy under the cold profile).
+``patch_differometor()`` routes differometor's ``simulate`` and ``run_simulation_step`` through
+the fast engine, for code that imports differometor directly.
 
 The fast engine builds its sparse plans from the index arrays, so these must be concrete. A call
 whose index arrays are traced (for example ``jax.jit(simulate)(**arrays)``) falls back to
@@ -16,6 +17,7 @@ from __future__ import annotations
 
 import inspect
 import sys
+import threading
 import warnings
 from importlib.metadata import version
 from time import time
@@ -24,9 +26,10 @@ import differometor
 import jax
 import numpy as np
 from differometor import Setup, power_detector, signal_detector, visualize_setup  # noqa: F401
-from differometor.simulate import run_build_step
+from differometor.simulate import run_build_step as reference_run_build_step
 
 from . import _engine as E
+from . import _profile
 from .simulate import fast_simulate
 
 _REFERENCE = sys.modules["differometor.simulate"]
@@ -49,6 +52,45 @@ def set_simulate_options(kind=None, carrier_refine=None, core_refine=None) -> di
 
 def simulate_options() -> dict:
     return dict(_OPTIONS)
+
+
+_BUILD_MODULES = ("differometor.build", "differometor.components")
+_BUILD_LOCK = threading.Lock()
+
+
+def _numpy_build(setup, changing_pairs, changing_values, optimization_pairs, timeit):
+    modules = [sys.modules[name] for name in _BUILD_MODULES]
+    with _BUILD_LOCK:
+        saved = [module.jnp for module in modules]
+        for module in modules:
+            module.jnp = np
+        try:
+            result = reference_run_build_step(setup, changing_pairs, changing_values, optimization_pairs, timeit)
+        finally:
+            for module, jnp in zip(modules, saved):
+                module.jnp = jnp
+    # differometor returns JAX arrays; the transfers compile nothing.
+    return jax.tree.map(lambda v: jax.numpy.asarray(v) if isinstance(v, np.ndarray) else v, result)
+
+
+def run_build_step(setup, changing_pairs=None, changing_values=None, optimization_pairs=None, timeit=False):
+    """``differometor.simulate.run_build_step``: build ``setup`` into the ``simulate`` arrays.
+
+    The cold profile runs differometor's builder and component functions with NumPy for
+    ``jax.numpy``. The build is concrete work, and eager JAX compiles one program per
+    operation and shape (64 for the public UIFO setup). Concurrent threads must not call
+    differometor's component functions during this build. The result holds JAX arrays as
+    usual. NumPy and XLA may round elementary functions differently: the public UIFO
+    fixture builds bit for bit, voyager differs by one ulp in a few matrix entries that
+    ``simulate`` recomputes (identical outputs). If the NumPy build fails, or
+    ``changing_values`` is traced, differometor's JAX build runs instead."""
+    if _profile.numpy_build() and not isinstance(changing_values, jax.core.Tracer):
+        values = None if changing_values is None else np.asarray(changing_values)
+        try:
+            return _numpy_build(setup, changing_pairs, values, optimization_pairs, timeit)
+        except Exception:  # noqa: BLE001  (an invalid setup fails the JAX build below too)
+            pass
+    return reference_run_build_step(setup, changing_pairs, changing_values, optimization_pairs, timeit)
 
 
 def initial_parameters(simulation_arrays: dict):
