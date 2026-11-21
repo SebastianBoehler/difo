@@ -100,6 +100,39 @@ def test_engine_level_forms_match_scatter(mode):
     np.testing.assert_allclose(out[mode][1], out["scatter"][1], rtol=1e-8, atol=1e-12 * np.abs(out["scatter"][1]).max())
 
 
+def test_direct_entries_match_vmapped(monkeypatch):
+    """set_direct_entries: same simulate outputs once standardize_output stacks arrays."""
+    import differometor.components as components
+    from differometor import run_build_step, setups
+
+    from differometor_fast import _entries
+
+    def stacking(output):
+        output = list(output) + [0] * (4 - len(output))
+        return jnp.stack(jnp.broadcast_arrays(*[jnp.asarray(o, dtype=jnp.complex128) for o in output]))
+
+    monkeypatch.setattr(components, "standardize_output", stacking)
+    setup, pairs = setups.voyager("frequency_modulation")
+    freqs = jnp.asarray(np.geomspace(20, 5000, 7)[None])
+    arrays, *_ = run_build_step(setup, [("f", "frequency")], freqs, pairs)
+    arrays = {k: v for k, v in arrays.items() if k != "optimized_parameters"}
+    x = dff.initial_parameters(arrays).real
+
+    def loss(x):
+        _, signal, noise = dff.fast_simulate(**arrays, optimized_parameters=x)
+        return jnp.mean(jnp.log(noise / jnp.abs(signal).max(0)))
+
+    out = {}
+    for direct in (False, True):
+        old = _entries.set_direct_entries(direct)
+        try:
+            out[direct] = jax.device_get(jax.jit(jax.value_and_grad(loss))(x))
+        finally:
+            _entries.set_direct_entries(old)
+    np.testing.assert_allclose(out[True][0], out[False][0], rtol=1e-14)
+    np.testing.assert_allclose(out[True][1], out[False][1], rtol=1e-12, atol=1e-14 * np.abs(out[False][1]).max())
+
+
 def test_set_at_and_add_at():
     x = jnp.asarray(_rand_c(np.random.default_rng(0), 4, 6))
     v = jnp.ones((4, 2), complex) * (2 + 3j)
