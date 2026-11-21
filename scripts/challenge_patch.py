@@ -21,7 +21,8 @@ The challenge's ``benchmark.py`` runs ``jax.jit(f).lower(parameters, arrays)`` w
   function on the principal branches without XLA's large complex-arcsin expansion
   (~100 fewer kernels in the forward program);
 * sets the engine's compile-time-oriented defaults (``differometor/fast/config.py``):
-  sparse LU level loop on the host, ``--xla_backend_optimization_level=0``.
+  sparse LU level loop on the host, ``--xla_backend_optimization_level=0``,
+  ``--xla_cpu_use_fusion_emitters=false``.
 
 ``DIFFEROMETOR_FAST=0`` in the environment restores the original solver.  The patch is
 idempotent on an unmodified checkout and refuses to patch a modified one.
@@ -63,10 +64,12 @@ for _item in filter(None, os.environ.get("DIFFEROMETOR_FAST_OPTS", "").split(","
     _key, _value = _item.split("=")
     OPTIONS[_key] = _value if _key in ("kind", "level_mode") else int(_value)
 
-# XLA:CPU compiles every fusion as its own LLVM module; at -O0 that costs about half, and
-# the hot loops (sparse LU levels) run in NumPy, unaffected.  Only effective when set
-# before the CPU backend starts (``import differometor`` before the first computation).
-XLA_FLAGS = "--xla_backend_optimization_level=0"
+# XLA:CPU compiles every fusion as its own LLVM module.  The legacy elemental emitters
+# (``use_fusion_emitters=false``) emit those modules ~2x faster than the MLIR fusion
+# emitters, and -O0 halves LLVM's share; the hot loops (sparse LU levels) run in NumPy,
+# unaffected.  Only effective when set before the CPU backend starts (``import
+# differometor`` before the first computation).
+XLA_FLAGS = "--xla_backend_optimization_level=0 --xla_cpu_use_fusion_emitters=false"
 '''
 
 INIT_PATCH = '''
@@ -75,8 +78,12 @@ import os as _os
 
 from differometor.fast import config as _fast_config
 
-if _fast_config.ENABLED and "xla_backend_optimization_level" not in _os.environ.get("XLA_FLAGS", ""):
-    _os.environ["XLA_FLAGS"] = (_os.environ.get("XLA_FLAGS", "") + " " + _fast_config.XLA_FLAGS).strip()
+if _fast_config.ENABLED:  # flags the user set explicitly win
+    _flags = _os.environ.get("XLA_FLAGS", "")
+    for _flag in _fast_config.XLA_FLAGS.split():
+        if _flag.split("=")[0] not in _flags:
+            _flags = (_flags + " " + _flag).strip()
+    _os.environ["XLA_FLAGS"] = _flags
 if _fast_config.ENABLED and _fast_config.OPTIONS["level_mode"] == "host":
     # The host level loop is a Python callback inside the executable.  With asynchronous CPU
     # dispatch on a single core, tracing or compiling the next program while it runs can
