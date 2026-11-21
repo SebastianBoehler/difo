@@ -21,6 +21,7 @@ import numpy as np
 from jax import lax
 
 from . import _profile
+from . import _static_index as SI
 
 
 def static(x, name="array"):
@@ -72,6 +73,8 @@ def take(x, idx, axis=0):
     if jnp.iscomplexobj(x) and complex_views():
         return cx(take(ri(x), idx, axis))
     if isinstance(idx, np.ndarray) and idx.dtype.kind in "iu" and _profile.static_gathers():
+        if _profile.gather_transposes():
+            return SI.take(x, idx, axis)
         return _static_gather(x, idx, axis)
     return x.at[_ix(axis, idx)].get(mode="promise_in_bounds")
 
@@ -79,6 +82,12 @@ def take(x, idx, axis=0):
 def add_at(x, idx, vals, axis=0):
     """x.at[..., idx, ...].add(vals)."""
     axis = axis % x.ndim
+    if isinstance(idx, np.ndarray) and idx.dtype.kind in "iu" and _profile.gather_transposes() and not complex_views():
+        dt = jnp.result_type(x, vals)
+        n = x.shape[axis]
+        idx = np.where(idx < 0, idx + n, idx)
+        vals = jnp.broadcast_to(vals, x.shape[:axis] + idx.shape + x.shape[axis + 1 :]).astype(dt)
+        return x.astype(dt) + SI.segment_sum(vals, idx, axis, n)
     if jnp.iscomplexobj(x) or jnp.iscomplexobj(vals):
         x, vals = jnp.asarray(x, jnp.complex128), jnp.asarray(vals, jnp.complex128)
         if not complex_views():
