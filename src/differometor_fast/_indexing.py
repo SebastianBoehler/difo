@@ -21,6 +21,7 @@ import numpy as np
 from jax import lax
 
 from . import _profile
+from . import _static_index as SI
 
 
 def static(x, name="array"):
@@ -72,6 +73,8 @@ def take(x, idx, axis=0):
     if jnp.iscomplexobj(x) and complex_views():
         return cx(take(ri(x), idx, axis))
     if isinstance(idx, np.ndarray) and idx.dtype.kind in "iu" and _profile.static_gathers():
+        if _profile.gather_transposes():
+            return SI.take(x, idx, axis)
         return _static_gather(x, idx, axis)
     return x.at[_ix(axis, idx)].get(mode="promise_in_bounds")
 
@@ -79,6 +82,12 @@ def take(x, idx, axis=0):
 def add_at(x, idx, vals, axis=0):
     """x.at[..., idx, ...].add(vals)."""
     axis = axis % x.ndim
+    if isinstance(idx, np.ndarray) and idx.dtype.kind in "iu" and _profile.gather_transposes() and not complex_views():
+        dt = jnp.result_type(x, vals)
+        n = x.shape[axis]
+        idx = np.where(idx < 0, idx + n, idx)
+        vals = jnp.broadcast_to(vals, x.shape[:axis] + idx.shape + x.shape[axis + 1 :]).astype(dt)
+        return x.astype(dt) + SI.segment_sum(vals, idx, axis, n)
     if jnp.iscomplexobj(x) or jnp.iscomplexobj(vals):
         x, vals = jnp.asarray(x, jnp.complex128), jnp.asarray(vals, jnp.complex128)
         if not complex_views():
@@ -104,3 +113,19 @@ def spmv(rows, cols, vals, x, n_out):
     """y = S x for sparse S given by (rows, cols, vals); x is (n,) or (n, k)."""
     vals = jnp.reshape(vals, vals.shape + (1,) * (x.ndim - 1))
     return add_at(jnp.zeros((n_out, *x.shape[1:]), jnp.result_type(vals, x)), rows, vals * take(x, cols), 0)
+
+
+def cross_pairs(a, a_key, b, b_key, size):
+    """For each key 0..size-1 in turn, every (x, y) with x in ``a`` and y in ``b`` under that
+    key (x-major, both in their given order): the loop
+    ``for k: p1 += repeat(a[a_key == k], nb); p2 += tile(b[b_key == k], na)`` without one."""
+    a, b = np.asarray(a, np.int64), np.asarray(b, np.int64)
+    ao, bo = np.argsort(a_key, kind="stable"), np.argsort(b_key, kind="stable")
+    ca, cb = np.bincount(a_key, minlength=size), np.bincount(b_key, minlength=size)
+    count = ca * cb
+    key = np.repeat(np.arange(size), count)
+    t = np.arange(key.size) - np.repeat(np.cumsum(count) - count, count)
+    width = cb[key]
+    p1 = a[ao][(np.cumsum(ca) - ca)[key] + t // np.maximum(width, 1)]
+    p2 = b[bo][(np.cumsum(cb) - cb)[key] + t % np.maximum(width, 1)]
+    return p1, p2
