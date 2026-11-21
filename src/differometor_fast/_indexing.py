@@ -104,3 +104,19 @@ def spmv(rows, cols, vals, x, n_out):
     """y = S x for sparse S given by (rows, cols, vals); x is (n,) or (n, k)."""
     vals = jnp.reshape(vals, vals.shape + (1,) * (x.ndim - 1))
     return add_at(jnp.zeros((n_out, *x.shape[1:]), jnp.result_type(vals, x)), rows, vals * take(x, cols), 0)
+
+
+def cross_pairs(a, a_key, b, b_key, size):
+    """For each key 0..size-1 in turn, every (x, y) with x in ``a`` and y in ``b`` under that
+    key (x-major, both in their given order): the loop
+    ``for k: p1 += repeat(a[a_key == k], nb); p2 += tile(b[b_key == k], na)`` without one."""
+    a, b = np.asarray(a, np.int64), np.asarray(b, np.int64)
+    ao, bo = np.argsort(a_key, kind="stable"), np.argsort(b_key, kind="stable")
+    ca, cb = np.bincount(a_key, minlength=size), np.bincount(b_key, minlength=size)
+    count = ca * cb
+    key = np.repeat(np.arange(size), count)
+    t = np.arange(key.size) - np.repeat(np.cumsum(count) - count, count)
+    width = cb[key]
+    p1 = a[ao][(np.cumsum(ca) - ca)[key] + t // np.maximum(width, 1)]
+    p2 = b[bo][(np.cumsum(cb) - cb)[key] + t % np.maximum(width, 1)]
+    return p1, p2

@@ -58,24 +58,25 @@ def make_plan(static_aug, d_rows, d_cols):
     dyn_diag[d_rows[a_sel][d_rows[a_sel] == d_cols[a_sel]]] = True
     off = structure.copy()
     np.fill_diagonal(off, False)
-    cand = [i for i in range(n) if sa[i, i] == 1 and not dyn_diag[i]]
-    cand.sort(key=lambda i: (off[i].any(), i))  # pure source rows first
+    # Greedy E: unit-diagonal rows in (pure source rows first, index) order, each taken if it
+    # has no off-diagonal coupling to the rows already taken (adjacency as integer bitsets).
+    coupled = off | off.T
+    has_off = off.any(1)
+    cand = np.flatnonzero((np.diagonal(sa) == 1) & ~dyn_diag)
+    cand = cand[np.argsort(has_off[cand], kind="stable")]
+    packed = np.packbits(coupled[cand], axis=1, bitorder="little")
+    taken = 0
     in_e = np.zeros(n, bool)
-    for i in cand:
-        if not (off[i, in_e].any() or off[in_e, i].any()):
+    for i, row in zip(cand.tolist(), packed):
+        if not int.from_bytes(row.tobytes(), "little") & taken:
+            taken |= 1 << i
             in_e[i] = True
     keep, elim = np.nonzero(~in_e)[0], np.nonzero(in_e)[0]
     kpos = np.full(n, -1)
     kpos[keep] = np.arange(keep.size)
     rk, ck = ~in_e[u_rows], ~in_e[u_cols]
     j_kk, j_ke, j_ek = np.nonzero(rk & ck)[0], np.nonzero(rk & ~ck)[0], np.nonzero(~rk & ck)[0]
-    p1, p2 = [], []
-    for e in elim:  # pairs (k, e) x (e, k')
-        a = j_ke[u_cols[j_ke] == e]
-        b = j_ek[u_rows[j_ek] == e]
-        p1.extend(np.repeat(a, b.size))
-        p2.extend(np.tile(b, a.size))
-    p1, p2 = np.array(p1, np.int64), np.array(p2, np.int64)
+    p1, p2 = C.cross_pairs(j_ke, u_cols[j_ke], j_ek, u_rows[j_ek], n)  # pairs (k, e) x (e, k')
     targets = np.concatenate(
         [np.stack([kpos[u_rows[j_kk]], kpos[u_cols[j_kk]]], 1), np.stack([kpos[u_rows[p1]], kpos[u_cols[p2]]], 1)]
     ).reshape(-1, 2)
