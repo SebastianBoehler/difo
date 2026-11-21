@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import contextlib
 from dataclasses import dataclass
+from functools import cached_property
 
 import jax
 import jax.numpy as jnp
@@ -88,6 +89,10 @@ class LUPlan:
     efactor: tuple  # "elementwise" levels: (den, TL, TD, TU), each over all nnz+2 slots
     esolve: dict  # trans -> (pre, post); op: (TS, CI) over all n+1 rows
     scoef: dict  # trans -> (TL, TD, offsets): every solve coefficient lu[TL] / lu[TD]
+
+    @cached_property
+    def host_solves(self):
+        return {trans: _host_solve_tables(self, trans) for trans in (0, 1)}
 
 
 def _cat(v):
@@ -489,17 +494,38 @@ def _np_factor(plan, a):
     return at.T.reshape(shape)
 
 
-def _np_levels(ops, offs, base, ct, xt):
-    """``_run_s`` in NumPy, in place on xt (n+1, k, nb) with coefficients ct (C, nb): the batch
-    axes are last, so each level gathers whole contiguous rows."""
-    for i, (t, ts, tl, _, _) in enumerate(ops):
-        if not t.size:
-            continue
-        c = ct[offs[base + i] : offs[base + i + 1]].reshape(*tl.shape, 1, -1)  # (T, K, 1, nb)
-        if tl.shape[1] == 1:
-            xt[t] -= c[:, 0] * xt[ts[:, 0]]
-        else:
-            xt[t] -= np.sum(c * xt[ts], axis=1)
+def _host_solve_tables(plan, trans):
+    """Pack real contributions in level and destination order, omitting the zero padding."""
+    pre, post = plan.fsolve[trans]
+    numerators, denominators = [], []
+    offset = 0
+
+    def pack(ops):
+        nonlocal offset
+        for dst, src, tl, td, _ in ops:
+            if not dst.size:
+                continue
+            valid = tl != plan.nnz
+            src = src[valid]
+            counts = valid.sum(axis=1)
+            starts = None if src.size == dst.size else counts.cumsum() - counts
+            coefficients = slice(offset, offset + src.size)
+            numerators.append(tl[valid])
+            denominators.append(td[valid])
+            offset += src.size
+            yield dst, src, starts, coefficients
+
+    levels = tuple(pack(pre)), tuple(pack(post))
+    return _cat(numerators), _cat(denominators), levels
+
+
+def _np_levels(ops, ct, xt):
+    """Apply each sparse push in place, with contiguous batch values per unknown."""
+    for dst, src, starts, coefficients in ops:
+        products = ct[coefficients, None] * xt[src]
+        if starts is not None:
+            products = np.add.reduceat(products, starts, axis=0)
+        xt[dst] -= products
 
 
 def _host(fn, out, *args):
@@ -547,7 +573,7 @@ def _np_factor_coefs(plan, a):
     a = _np_factor(plan, a)
     root = a[..., plan.root_slots]
     rinv = np.linalg.inv(root) if plan.root_slots.size else root
-    coefs = tuple(a[..., plan.scoef[k][0]] / a[..., plan.scoef[k][1]] for k in (0, 1))
+    coefs = tuple(a[..., tl] / a[..., td] for tl, td, _ in plan.host_solves.values())
     return a, rinv, *coefs, a[..., _host_scale(plan)]
 
 
@@ -560,20 +586,21 @@ def _np_solve(plan, trans, coef, d, rinv, x):
     dt, _ = _batch_last(d, np.shape(d)[-1:])  # (n+1, nb)
     r = np.asarray(rinv).reshape(xt.shape[-1], n - n0, n - n0)  # same batch as x
     if trans == 2:
-        ct, dt, r = np.conj(ct), np.conj(dt), np.conj(r)
+        np.conj(ct, out=ct)
+        np.conj(dt, out=dt)
+        r = np.conj(r)
     if trans:
         r = np.swapaxes(r, -1, -2)
-    pre, post = plan.fsolve[min(trans, 1)]
-    offs = plan.scoef[min(trans, 1)][2]
+    _, _, (pre, post) = plan.host_solves[min(trans, 1)]
     if trans:  # U^T first: pre-scale sparse rows by 1/u_rr
         xt /= dt[:, None]
-    _np_levels(pre, offs, 0, ct, xt)
+    _np_levels(pre, ct, xt)
     if n0 < n:
-        y = np.moveaxis(xt[n0:n], -1, 0)  # (nb, m, k)
+        y = np.ascontiguousarray(np.moveaxis(xt[n0:n], -1, 0))  # (nb, m, k)
         xt[n0:n] = np.moveaxis(r @ y, 0, -1)
     if not trans:  # U last
         xt /= dt[:, None]
-    _np_levels(post, offs, len(pre), ct, xt)
+    _np_levels(post, ct, xt)
     return np.moveaxis(xt, -1, 0).reshape(shape)
 
 
@@ -590,7 +617,7 @@ def factor(plan: LUPlan, values, mode="auto"):
     elif mode == "host":
         m = plan.root_slots.shape[0]
         z = lambda *s: jax.ShapeDtypeStruct(s, a.dtype)  # noqa: E731
-        shapes = (a, z(m, m), *(z(*plan.scoef[k][0].shape) for k in (0, 1)), z(plan.n + 1))
+        shapes = (a, z(m, m), *(z(tl.size) for tl, _, _ in plan.host_solves.values()), z(plan.n + 1))
         return _host(lambda v: _np_factor_coefs(plan, v), shapes, a)
     elif mode == "elementwise":
         for den, tl, td, tu in plan.efactor:
