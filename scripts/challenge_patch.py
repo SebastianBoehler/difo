@@ -13,6 +13,9 @@ The challenge's ``benchmark.py`` runs ``jax.jit(f).lower(parameters, arrays)`` w
 * routes ``differometor.simulate`` (and ``run``/``run_simulation_step``) through the fast
   engine whenever the build arrays are concrete, and through the original solver
   (``reference_simulate``) otherwise;
+* runs ``build`` in NumPy (``build.py`` and, while building, the component functions use
+  ``numpy`` for ``jnp``): the build is concrete work, and eager JAX compiled ~60 one-op
+  programs for it (~0.6 s);
 * sets the engine's compile-time-oriented defaults (``differometor/fast/config.py``):
   sparse LU level loop on the host, ``--xla_backend_optimization_level=0``.
 
@@ -31,6 +34,7 @@ ENGINE = ("_engine.py", "_entries.py", "_indexing.py", "_linalg.py", "_schur.py"
 UPSTREAM = {  # differometor files at the challenge's baseline commit
     "simulate.py": "a67c5fb0f08764037aa49ecd35bf340afc1634450db0136b20ed042a0c3a5ab9",
     "__init__.py": "505d559d5a17409680a91f555882edf23f78cbb7c98ee28845018fa9bfeba7e7",
+    "build.py": "f1fdff78515500f5912907537dbedecf30c3915fa949b820bf2ad81b4c062771",
 }
 
 FAST_INIT = '''"""differometor-fast engine (vendored): exact sparse Schur / LU solver for ``simulate``.
@@ -136,6 +140,21 @@ class BuildArray:
 _SIGNATURE = _inspect.signature(reference_simulate)
 
 
+class _numpy_components:
+    """While building: the component functions compute in NumPy (build-time values are
+    concrete; eager jax.numpy would compile one program per operation and shape)."""
+
+    def __enter__(self):
+        import differometor.components as components
+
+        self.module, self.saved = components, components.jnp
+        components.jnp = _np
+
+    def __exit__(self, *exc):
+        self.module.jnp = self.saved
+        return False
+
+
 def _concrete(value):
     if isinstance(value, (BuildArray, _np.ndarray)) or value is None:
         return True
@@ -189,8 +208,22 @@ def main():
 
     sim = package / "simulate.py"
     text = sim.read_text()
+    build = package / "build.py"
+    build_text = build.read_text()
+    old = "import jax.numpy as jnp\n"
+    if build_text.count(old) != 1:
+        parser.error("unexpected build.py")
+    build.write_text(build_text.replace(old, "import numpy as jnp  # differometor-fast: the build is concrete NumPy work\n"))
+
     replacements = [
         ("def simulate(\n", "def reference_simulate(\n"),
+        (
+            "    instructions, matrices, metadata = build(setup)\n",
+            "    if changing_values is not None:\n"
+            "        changing_values = _np.asarray(changing_values)\n"
+            "    with _numpy_components():\n"
+            "        instructions, matrices, metadata = build(setup)\n",
+        ),
         ("    arg_count = simulate.__code__", "    arg_count = reference_simulate.__code__"),
         ("    arg_names = simulate.__code__", "    arg_names = reference_simulate.__code__"),
         (
