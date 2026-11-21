@@ -21,7 +21,7 @@ from jax import vmap
 
 from . import _indexing as C
 from ._components import COLD_FUNCTIONS
-from ._profile import use_cold_components
+from ._profile import cold_level_mode, use_cold_components
 
 
 @dataclass(frozen=True)
@@ -166,10 +166,8 @@ def _stack_output(output):
     return jnp.stack(jnp.broadcast_arrays(*[jnp.asarray(o, dtype=jnp.complex128) for o in output]))
 
 
-def _shadow(name, memo):
-    """A copy of module ``name``'s namespace whose functions look up globals in the copy,
-    with ``standardize_output`` stacking arrays; references to differometor's component
-    module point to its copy. No module is modified."""
+def _shadow(name, memo, overrides):
+    """Copy a module's functions so they use private globals with the supplied overrides."""
     if name in memo:
         return memo[name]
     module = sys.modules[name]
@@ -180,10 +178,8 @@ def _shadow(name, memo):
             copy.__kwdefaults__ = value.__kwdefaults__
             namespace[key] = copy
         elif isinstance(value, types.ModuleType) and value.__name__ == _UPSTREAM and name != _UPSTREAM:
-            namespace[key] = types.SimpleNamespace(**_shadow(_UPSTREAM, memo))
-    if name == _UPSTREAM:
-        namespace["standardize_output"] = _stack_output
-        namespace["jnp"] = jnp
+            namespace[key] = types.SimpleNamespace(**_shadow(_UPSTREAM, memo, overrides))
+    namespace.update(overrides.get(name, {}))
     return namespace
 
 
@@ -193,14 +189,18 @@ _UPSTREAM = FUNCTIONS[0].__module__ if FUNCTIONS else "differometor.components"
 @functools.lru_cache(maxsize=None)
 def _column_function(function):
     """``function`` with array-stacking ``standardize_output``, or None."""
+    return _copy_column_function(function, {_UPSTREAM: {"jnp": jnp, "standardize_output": _stack_output}})
+
+
+def _copy_column_function(function, overrides):
     name = getattr(function, "__module__", None)
     module = sys.modules.get(name)
     if not isinstance(function, types.FunctionType) or getattr(module, function.__name__, None) is not function:
         return None
     memo = {}
     if name != _UPSTREAM:
-        _shadow(_UPSTREAM, memo)
-    return _shadow(name, memo)[function.__name__]
+        _shadow(_UPSTREAM, memo, overrides)
+    return _shadow(name, memo, overrides)[function.__name__]
 
 
 def _direct(function, g, src, fii):
@@ -227,6 +227,10 @@ def _evaluate(function, g, src, fii, direct):
 
 def eval_entries(plan: EntryPlan, parameters):
     """Values (R, M) of the updated matrix entries; sweep-independent groups use row 0 only."""
+    if cold_level_mode("cpu") == "host" and use_cold_components() and direct_entries_enabled():
+        from ._host_entries import host_entries
+
+        return host_entries(plan, parameters)
     functions = COLD_FUNCTIONS if use_cold_components() else FUNCTIONS
     direct = direct_entries_enabled()
     r = parameters.shape[0]
