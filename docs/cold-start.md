@@ -56,6 +56,16 @@ build. If the NumPy build raises, the JAX build runs instead. Differometor impor
 its package initializer. A lazy Plotly import (about 0.03 s) needs an upstream change and
 remains in the standalone challenge patch. [`scripts/challenge_patch.py`](../scripts/challenge_patch.py)
 
+The cold programs contain no LAPACK call. The sparse LU's factor callback also inverts the
+dense root block with NumPy, and each sparse solve is one callback: the levels, the product
+with the root inverse and the diagonal scaling. A NumPy inverse of the dense carrier matrix
+replaces its LAPACK LU, and the carrier solves multiply by it. Lowering the first LAPACK call
+makes jaxlib import SciPy for the LAPACK symbols, and the forward trace and lowering took
+0.19 s longer with it. Multiplying by an inverse rounds differently from triangular solves.
+Every carrier and core solve is refined, so the outputs change only at round-off level.
+`pivot_stats` factors the root block again with a NumPy partially pivoted LU.
+`kind="dense"` still uses LAPACK.
+
 ## Official START Hack benchmark
 
 Medians of three fresh processes per variant, interleaved on logical CPU 2. The runner
@@ -117,3 +127,60 @@ for profile in default cold; do
   done
 done
 ```
+
+## Host linear algebra without LAPACK
+
+These runs compared the cold profile at `1bab8c0`, whose programs called LAPACK, with the
+LAPACK-free programs. They used the official runner in fresh containers pinned to logical CPU 3,
+with the setup described above. The host was shared and busy, with a load average of 20 to 29,
+so the table reports medians of 11 interleaved processes per variant. Python imports do not
+change between the variants, so the last row also leaves them out.
+
+| Phase | `1bab8c0` cold | Cold |
+|---|---:|---:|
+| Imports (s) | 0.637 | 0.689 |
+| Forward trace and lower (s) | 0.632 | 0.442 |
+| Forward compile (s) | 0.550 | 0.489 |
+| Forward (s) | 0.103 | 0.100 |
+| Gradient trace and lower (s) | 0.139 | 0.108 |
+| Gradient compile (s) | 0.491 | 0.475 |
+| Gradient (s) | 0.096 | 0.087 |
+| **First-run total (s)** | **2.811** | **2.548** |
+| First-run total without imports (s) | 2.159 | 1.828 |
+| Warm evaluation (ms) | 185.1 | 173.4 |
+
+All 22 processes passed the official checks. Maximum absolute log-sensitivity error was
+`5.374242e-6` at `1bab8c0` and `5.374238e-6` without LAPACK. Against the saved `1bab8c0`
+cold outputs, the largest relative differences were `7.8e-13` (carrier, L2), `2.8e-10` (signal,
+L2), `1.7e-10` (noise, L2), `5.9e-10` (sensitivity, pointwise) and `1.8e-9` (gradient, L2).
+These are the same size as the differences between the cold and default profiles. Against
+upstream Differometor, the sensitivity differed by at most `9.16e-8` and the gradient by
+`7.54e-8` (L2), as before. Repeated processes produced bit-identical outputs. The default
+profile's three StableHLO programs are unchanged.
+
+In steady state, one forward pass spent 36–38 ms in host callbacks, up from 26–28 ms. That
+included 13 ms to factor and invert the 101 sparse systems and 6 ms to invert the carrier
+matrix. The gradient program spent 17–18 ms in six solve callbacks, as before in twelve.
+
+### SciPy SuperLU and host-resident factors
+
+A prototype replaced the host sparse LU with `scipy.sparse.linalg.splu`: one SuperLU
+factorization per frequency, then `solve` with `trans` set to `N`, `T` or `H`. The factor
+callback kept the 101 SuperLU objects in a host registry and returned integer tokens, which
+the solve callbacks looked up. A second prototype used the same registry for this package's
+NumPy factors. Both prototypes ran with the carrier inverse above, in five interleaved rounds.
+
+| Variant (5 processes) | First run (s) | Forward (s) | Warm (ms) | Factor (ms) | Solves per program (ms) |
+|---|---:|---:|---:|---:|---:|
+| `1bab8c0` cold | 2.817 | 0.106 | 187.4 | — | — |
+| Cold | 2.594 | 0.103 | 173.4 | 13 | 17–18 |
+| SuperLU, host registry | 2.683 | 0.267 | 158.9 | 20–26 | 13–15 |
+| NumPy factors, host registry | 2.599 | 0.088 | 154.0 | 13–15 | 14–15 |
+
+SuperLU's first factorization took 0.20 s, mostly to import `scipy.sparse.linalg`, and each
+later one took 20–26 ms for 101 systems. The NumPy level loop factors them in 13 ms. The
+registry, not SuperLU, made warm evaluations faster: the solve callbacks received only the
+tokens and right-hand sides instead of about 10 MB of coefficients per call, which they had
+also transposed (0.8 ms per call). The tokens point to state outside JAX, so
+a pullback kept past the registry's capacity can no longer find its factors. The package
+keeps the factors in JAX arrays.

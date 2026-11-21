@@ -454,8 +454,13 @@ def _solve_loop(segs, coef, x):
 # half instead of ~4 kernels per level, and the loop does not depend on XLA's code
 # quality (e.g. ``--xla_backend_optimization_level=0``).  The callbacks sit under
 # ``stop_gradient`` (factor) and inside ``custom_linear_solve`` (solves), so they are never
-# differentiated; the root block stays a JAX LU.  Same arithmetic per written slot as the
-# scatter form; NumPy and XLA may round the K-term sums differently.
+# differentiated.  The factor callback also inverts the dense root block with NumPy, and
+# each solve is one callback (levels, root product, diagonal scaling), so the program
+# contains no LAPACK call: lowering one makes jaxlib import SciPy (about 0.1 s on one
+# core).  ``pivot_stats`` factors the root block with a NumPy partially pivoted LU.  Same
+# arithmetic per written slot as the scatter form; NumPy and XLA may round the K-term sums
+# differently, and the root solve multiplies by the inverse (the engine refines every
+# core solve).
 # Caveat: with asynchronous CPU dispatch and one core, tracing / compiling another program
 # while such an executable runs can deadlock (the callback waits for the GIL, the main
 # thread for XLA's single worker); block on the results first, or set
@@ -482,12 +487,9 @@ def _np_factor(plan, a):
     return at.T.reshape(shape)
 
 
-def _np_run(ops, offs, base, coef, x):
-    """``_run_s`` in NumPy: coef (..., C), x (..., n+1, k); inside, the batch axes are last so
-    each level gathers whole contiguous rows."""
-    shape = np.shape(x)
-    xt, _ = _batch_last(x, shape[-2:])  # (n+1, k, nb)
-    ct, _ = _batch_last(coef, np.shape(coef)[-1:])  # (C, nb)
+def _np_levels(ops, offs, base, ct, xt):
+    """``_run_s`` in NumPy, in place on xt (n+1, k, nb) with coefficients ct (C, nb): the batch
+    axes are last, so each level gathers whole contiguous rows."""
     for i, (t, ts, tl, _, _) in enumerate(ops):
         if not t.size:
             continue
@@ -496,7 +498,6 @@ def _np_run(ops, offs, base, coef, x):
             xt[t] -= c[:, 0] * xt[ts[:, 0]]
         else:
             xt[t] -= np.sum(c * xt[ts], axis=1)
-    return np.moveaxis(xt, -1, 0).reshape(shape)
 
 
 def _host(fn, out, *args):
@@ -504,25 +505,91 @@ def _host(fn, out, *args):
     return jax.pure_callback(fn, spec, *args, vmap_method="broadcast_all")
 
 
+def _np_lu(a):
+    """Batched LU with partial pivoting, (..., m, m) -> (packed L\\U, permutation) as
+    ``lax.linalg.lu`` returns them (pivot: largest |re| + |im|, as LAPACK's izamax)."""
+    shape, m = a.shape, a.shape[-1]
+    lu = np.array(a, order="C").reshape(-1, m, m)
+    nb = lu.shape[0]
+    perm = np.tile(np.arange(m, dtype=np.int32), (nb, 1))
+    rows = np.arange(nb)
+    for k in range(m):
+        col = lu[:, k:, k]
+        p = k + np.argmax(np.abs(col.real) + np.abs(col.imag), axis=1)
+        swap = p != k
+        if swap.any():
+            r, q = rows[swap], p[swap]
+            lu[r, k], lu[r, q] = lu[r, q], lu[r, k].copy()
+            perm[r, k], perm[r, q] = perm[r, q], perm[r, k].copy()
+        lu[:, k + 1 :, k] /= lu[:, k, k, None]
+        lu[:, k + 1 :, k + 1 :] -= lu[:, k + 1 :, k, None] * lu[:, k, None, k + 1 :]
+    return lu.reshape(shape), perm.reshape(shape[:-1])
+
+
+def _host_scale(plan):
+    """Slots of the diagonal that the solves divide by (pads and root rows: the one slot)."""
+    scale = np.full(plan.n + 1, plan.nnz + 1, np.int32)
+    scale[: plan.n0] = plan.diag[: plan.n0]
+    return scale
+
+
+def host_inverse(a):
+    """Inverse of (..., m, m) through ``np.linalg.inv`` in a host callback (no LAPACK lowering)."""
+    return _host(np.linalg.inv, a, a)
+
+
 def _np_factor_coefs(plan, a):
-    """Host factor plus both solves' L/U ratios (``lu[tl] / lu[td]``, trans 0 and 1), so the
-    solves need no XLA gather-divide of all coefficients (slow at -O0)."""
+    """Host factor plus the root block's inverse, both solves' L/U ratios (``lu[tl] / lu[td]``,
+    trans 0 and 1) and the diagonal the solves divide by, so the solves need no XLA
+    gather-divide (slow at -O0) and no LAPACK call."""
     a = _np_factor(plan, a)
-    return (a, *(a[..., plan.scoef[k][0]] / a[..., plan.scoef[k][1]] for k in (0, 1)))
+    root = a[..., plan.root_slots]
+    rinv = np.linalg.inv(root) if plan.root_slots.size else root
+    coefs = tuple(a[..., plan.scoef[k][0]] / a[..., plan.scoef[k][1]] for k in (0, 1))
+    return a, rinv, *coefs, a[..., _host_scale(plan)]
+
+
+def _np_solve(plan, trans, coef, d, rinv, x):
+    """One host solve on x (..., n+1, k) in the permuted numbering: the scatter form's
+    levels around the root product (``rinv`` or its (conjugate) transpose) and the U scaling."""
+    shape, n0, n = np.shape(x), plan.n0, plan.n
+    xt, _ = _batch_last(x, shape[-2:])  # (n+1, k, nb)
+    ct, _ = _batch_last(coef, np.shape(coef)[-1:])  # (C, nb)
+    dt, _ = _batch_last(d, np.shape(d)[-1:])  # (n+1, nb)
+    r = np.asarray(rinv).reshape(xt.shape[-1], n - n0, n - n0)  # same batch as x
+    if trans == 2:
+        ct, dt, r = np.conj(ct), np.conj(dt), np.conj(r)
+    if trans:
+        r = np.swapaxes(r, -1, -2)
+    pre, post = plan.fsolve[min(trans, 1)]
+    offs = plan.scoef[min(trans, 1)][2]
+    if trans:  # U^T first: pre-scale sparse rows by 1/u_rr
+        xt /= dt[:, None]
+    _np_levels(pre, offs, 0, ct, xt)
+    if n0 < n:
+        y = np.moveaxis(xt[n0:n], -1, 0)  # (nb, m, k)
+        xt[n0:n] = np.moveaxis(r @ y, 0, -1)
+    if not trans:  # U last
+        xt /= dt[:, None]
+    _np_levels(post, offs, len(pre), ct, xt)
+    return np.moveaxis(xt, -1, 0).reshape(shape)
 
 
 def factor(plan: LUPlan, values, mode="auto"):
     """values (m_in,) -> (packed L\\U (nnz+2,), root LU (m, m), root perm (m,)).  vmap for batches.
 
-    The host form appends the solve coefficients for trans 0 and 1 (computed in the callback)."""
+    The host form returns five host factors instead: L\\U, the root inverse (m, m), the
+    solve coefficients for trans 0 and 1 and the diagonal the solves divide by (n+1,)."""
     v = jnp.concatenate([values, jnp.zeros(1, values.dtype), jnp.ones(1, values.dtype)])
     a = v[plan.entry_map]
     mode = _mode(mode)
     if mode == "loop":
         a = _factor_loop(plan, a)
     elif mode == "host":
-        shapes = (a, *(jnp.zeros(plan.scoef[k][0].shape, a.dtype) for k in (0, 1)))
-        a, *coefs = _host(lambda v: _np_factor_coefs(plan, v), shapes, a)
+        m = plan.root_slots.shape[0]
+        z = lambda *s: jax.ShapeDtypeStruct(s, a.dtype)  # noqa: E731
+        shapes = (a, z(m, m), *(z(*plan.scoef[k][0].shape) for k in (0, 1)), z(plan.n + 1))
+        return _host(lambda v: _np_factor_coefs(plan, v), shapes, a)
     elif mode == "elementwise":
         for den, tl, td, tu in plan.efactor:
             a = a / a[den] - jnp.sum(a[tl] / a[td] * a[tu], axis=-1)
@@ -535,8 +602,6 @@ def factor(plan: LUPlan, values, mode="auto"):
         rlu, _, rperm = lax.linalg.lu(a[plan.root_slots])
     else:
         rlu, rperm = jnp.zeros((0, 0), a.dtype), jnp.zeros(0, jnp.int32)
-    if mode == "host":  # (..., solve coefficients for trans 0 and 1)
-        return a, rlu, rperm, *coefs
     return a, rlu, rperm
 
 
@@ -557,20 +622,23 @@ def _run_s(ops, coef, x, offs, base):
 
 def solve(plan: LUPlan, factors, b, trans=0, mode="auto"):
     """Solve A x = b (trans 0), A^T x = b (1) or A^H x = b (2).  b: (n,) or (n, k)."""
-    lu, rlu, rperm = factors[:3]
-    lu = jnp.conj(lu) if trans == 2 else lu
+    host = len(factors) == 5  # host factors: the whole solve is one callback
+    if not host:
+        lu, rlu, rperm = factors
+        lu = jnp.conj(lu) if trans == 2 else lu
     vec = b.ndim == 1
     x = b[plan.order][:, None] if vec else b[plan.order]
     x = jnp.concatenate([x, jnp.zeros((1, x.shape[1]), x.dtype)], 0)
+    if host:
+        _, rinv, *coefs, d = factors
+        x = _host(lambda c, d_, r, y: _np_solve(plan, trans, c, d_, r, y), x, coefs[min(trans, 1)], d, rinv, x)
+        x = x[np.argsort(plan.order)]
+        return x[:, 0] if vec else x
     mode = _mode(mode)
     ew = mode == "elementwise"
     pre, post = (plan.esolve if ew else plan.fsolve)[min(trans, 1)]
     tl, td, offs = plan.scoef[min(trans, 1)]
-    if len(factors) == 5:  # host factors carry the ratios
-        coef = factors[3 + min(trans, 1)]
-        coef = jnp.conj(coef) if trans == 2 else coef
-    else:
-        coef = lu[tl] / lu[td]  # every L/U ratio of this solve, divided once
+    coef = lu[tl] / lu[td]  # every L/U ratio of this solve, divided once
     run = _run_e if ew else _run_s
     if mode == "loop":
         lpre, lpost = loop_plan(plan)[1][min(trans, 1)]
@@ -578,11 +646,6 @@ def solve(plan: LUPlan, factors, b, trans=0, mode="auto"):
 
         def run(ops, coef, x, offs, base):
             return _solve_loop(ops[0], coef, x)
-
-    elif mode == "host":
-
-        def run(ops, coef, x, offs, base):
-            return _host(lambda c, y: _np_run(ops, offs, base, c, y), x, coef, x)
 
     n0, n = plan.n0, plan.n
     scale = np.full(n + 1, plan.nnz + 1, np.int32)
@@ -601,7 +664,12 @@ def solve(plan: LUPlan, factors, b, trans=0, mode="auto"):
 def pivot_stats(plan: LUPlan, factors, values):
     """Static-pivot health: min |u_kk| / max|A| over sparse and root pivots, and the
     growth max(|L\\U|) / max|A|."""
-    lu, rlu, _ = factors[:3]
+    lu = factors[0]
+    if len(factors) == 5:  # host factors: factor the root again for these statistics only
+        root = lu[..., plan.root_slots]
+        rlu = _host(lambda r: _np_lu(r)[0], root, root) if plan.n0 < plan.n else None
+    else:
+        rlu = factors[1]
     amax = jnp.max(jnp.abs(values), axis=-1)
     piv = jnp.abs(lu[..., plan.diag[: plan.n0]])
     big = jnp.max(jnp.abs(lu[..., : plan.nnz]), axis=-1)
