@@ -561,9 +561,54 @@ def _host_scale(plan):
     return scale
 
 
+def _np_unit_schur_inverse(a):
+    """Invert a carrier matrix by removing a disjoint set of unit-pivot rows."""
+    structure = a != 0
+    neighbors = structure | structure.T
+    np.fill_diagonal(neighbors, False)
+    keep = np.diag(a) != 1
+    for i in range(a.shape[0]):
+        if not keep[i]:
+            keep |= neighbors[i]
+    k, e = np.flatnonzero(keep), np.flatnonzero(~keep)
+    if not e.size:
+        return np.linalg.inv(a)
+
+    # Permuted A = [[Akk, B], [C, I]]. W = inv(Akk - B @ C).
+    # The off-diagonal blocks are sparse in the carrier system.
+    b, c = a[np.ix_(k, e)], a[np.ix_(e, k)]
+    br, bc = b.nonzero()
+    cr, cc = c.nonzero()
+    bv, cv = b[br, bc, None], c[cr, cc, None]
+    schur = a[np.ix_(k, k)]
+    np.add.at(schur, br, -(bv * c[bc]))
+    w = np.linalg.inv(schur)
+
+    inv = np.empty_like(a)
+    inv[np.ix_(k, k)] = w
+    x = np.zeros((e.size, k.size), dtype=a.dtype)
+    np.add.at(x, cr, -(cv * w[cc]))
+    inv[np.ix_(e, k)] = x
+    y = np.zeros_like(x)
+    np.add.at(y, bc, -(bv * w.T[br]))
+    inv[np.ix_(k, e)] = y.T
+    z = np.eye(e.size, dtype=a.dtype)
+    np.add.at(z, cr, -(cv * y.T[cc]))
+    inv[np.ix_(e, e)] = z
+    return inv
+
+
+def _np_carrier_inverse(a):
+    a = np.asarray(a)
+    result = np.empty_like(a)
+    for index in np.ndindex(a.shape[:-2]):
+        result[index] = _np_unit_schur_inverse(a[index])
+    return result
+
+
 def host_inverse(a):
-    """Inverse of (..., m, m) through ``np.linalg.inv`` in a host callback (no LAPACK lowering)."""
-    return _host(np.linalg.inv, a, a)
+    """Carrier inverse in a NumPy callback with a pivoted dense Schur complement."""
+    return _host(_np_carrier_inverse, a, a)
 
 
 def _np_factor_coefs(plan, a):
