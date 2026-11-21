@@ -36,33 +36,55 @@ from ._profile import cold_level_mode
 
 # ------------------------------------------------------------------ symbolic phase
 def min_degree_order(pattern):
-    """Greedy minimum-degree order on the symmetrised graph (ties: lowest index)."""
+    """Greedy minimum-degree order on the symmetrised graph (ties: lowest index).
+
+    Adjacency rows are Python integer bitsets: eliminating v only changes the rows of
+    its neighbours (the clique), so only their degrees are recounted."""
     n = pattern.shape[0]
     g = pattern | pattern.T
     np.fill_diagonal(g, False)
-    alive = np.ones(n, bool)
-    order = []
-    for _ in range(n):
-        v = int(np.argmin(np.where(alive, g.sum(1), n + 1)))
-        order.append(v)
-        nb = np.nonzero(g[v])[0]
-        g[np.ix_(nb, nb)] = True
-        g[nb, nb] = False
-        g[v, :] = False
-        g[:, v] = False
-        alive[v] = False
-    return np.array(order, np.int64)
+    packed = np.packbits(g, axis=1, bitorder="little")
+    adj = [int.from_bytes(row.tobytes(), "little") for row in packed]
+    degree = g.sum(1).astype(np.int64)
+    order = np.empty(n, np.int64)
+    for i in range(n):
+        v = int(np.argmin(degree))
+        order[i] = v
+        clique = adj[v]
+        rest, keep = clique, ~(1 << v)
+        while rest:
+            low = rest & -rest
+            rest ^= low
+            u = low.bit_length() - 1
+            row = (adj[u] | clique) & keep & ~low
+            adj[u] = row
+            degree[u] = row.bit_count()
+        adj[v] = 0
+        degree[v] = n + 1  # eliminated
+    return order
 
 
 def symbolic_fill(pattern):
-    """Structural fill of LU without pivoting (pattern already permuted, diagonal set)."""
-    a = pattern.copy()
-    for k in range(a.shape[0]):
-        r = np.nonzero(a[k + 1 :, k])[0] + k + 1
-        c = np.nonzero(a[k, k + 1 :])[0] + k + 1
-        if r.size and c.size:
-            a[np.ix_(r, c)] = True
-    return a
+    """Structural fill of LU without pivoting (pattern already permuted, diagonal set).
+
+    Rows and columns are kept as integer bitsets: eliminating k sets the block
+    (rows below k in column k) x (columns right of k in row k)."""
+    n = pattern.shape[0]
+    rows = [int.from_bytes(r.tobytes(), "little") for r in np.packbits(pattern, axis=1, bitorder="little")]
+    cols = [int.from_bytes(c.tobytes(), "little") for c in np.packbits(pattern.T, axis=1, bitorder="little")]
+    for k in range(n):
+        later = -1 << (k + 1)
+        below, right = cols[k] & later, rows[k] & later
+        if below and right:
+            for bits, mask, lines in ((below, right, rows), (right, below, cols)):
+                while bits:
+                    low = bits & -bits
+                    bits ^= low
+                    i = low.bit_length() - 1
+                    lines[i] |= mask
+    width = (n + 7) // 8
+    packed = np.frombuffer(b"".join(r.to_bytes(width, "little") for r in rows), np.uint8).reshape(n, width)
+    return np.unpackbits(packed, axis=1, count=n, bitorder="little").astype(bool)
 
 
 def dense_tail(filled):
@@ -88,6 +110,10 @@ class LUPlan:
     efactor: tuple  # "elementwise" levels: (den, TL, TD, TU), each over all nnz+2 slots
     esolve: dict  # trans -> (pre, post); op: (TS, CI) over all n+1 rows
     scoef: dict  # trans -> (TL, TD, offsets): every solve coefficient lu[TL] / lu[TD]
+
+
+def diag_slots(slot, n):
+    return slot[np.arange(n), np.arange(n)]
 
 
 def _cat(v):
@@ -122,27 +148,27 @@ def make_lu_plan(n, rows, cols, root_min=0):
     lower, upper = fr > fc, fr < fc
     in_root = (fr >= n0) & (fc >= n0)
     factor_levels, fwd, bwd, fwd_t, bwd_t = [], [], [], [], []
+    # Rank-1 update terms of every sparse pivot j: (r, j) x (j, c), pivots ascending, r-major.
+    # Slot i is the i-th nonzero of the filled pattern, so entry indices are slots.
+    col_level, row_level = level[fc], level[fr]
+    below = np.flatnonzero(lower & (fc < n0))
+    right = np.flatnonzero(upper & (fr < n0))
+    ls_all, us_all = C.cross_pairs(below, fc[below], right, fr[right], n)
+    pivot = fc[ls_all]
+    tg_all, ds_all, term_level = slot[fr[ls_all], fc[us_all]], diag_slots(slot, n)[pivot], level[pivot]
     for t in range(1, n_levels + 1):
-        piv = np.nonzero((level == t) & (np.arange(n) < n0))[0]
-        lm = lower & np.isin(fc, piv)
+        lm = lower & (col_level == t)
         l_slots = slot[fr[lm], fc[lm]]
-        tg, ls, us, ds = [], [], [], []
-        for j in piv:
-            r = np.nonzero(filled[j + 1 :, j])[0] + j + 1
-            c = np.nonzero(filled[j, j + 1 :])[0] + j + 1
-            if r.size and c.size:
-                rr, cc = np.repeat(r, c.size), np.tile(c, r.size)
-                tg.append(slot[rr, cc])
-                ls.append(slot[rr, j])
-                us.append(slot[j, cc])  # noqa: E702
-                ds.append(np.full(rr.size, slot[j, j]))
-        factor_levels.append((l_slots, slot[fc[lm], fc[lm]], _cat(tg), _cat(ls), _cat(us), _cat(ds)))
+        terms = term_level == t
+        factor_levels.append(
+            (l_slots, slot[fc[lm], fc[lm]], tg_all[terms], ls_all[terms], us_all[terms], ds_all[terms])
+        )
         fwd.append((fc[lm], fr[lm], l_slots))
-        um = upper & np.isin(fc, piv)
+        um = upper & (col_level == t)
         bwd.append((fc[um], fr[um], slot[fr[um], fc[um]]))
-        ur = upper & np.isin(fr, piv)
+        ur = upper & (row_level == t)
         fwd_t.append((fr[ur], fc[ur], slot[fr[ur], fc[ur]]))
-        lr = lower & np.isin(fr, piv)
+        lr = lower & (row_level == t)
         bwd_t.append((fr[lr], fc[lr], slot[fr[lr], fc[lr]]))
     u12 = upper & (fc >= n0) & ~in_root
     l21 = lower & (fr >= n0) & ~in_root
