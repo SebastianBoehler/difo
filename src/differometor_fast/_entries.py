@@ -86,13 +86,43 @@ def make_entry_plan(fii, fidx, out, mat, shape, changing, canonical=False):
     return EntryPlan(tuple(groups), gather, fii, rows, cols)
 
 
+_DIRECT = {"enabled": False}
+
+
+def set_direct_entries(enabled: bool) -> bool:
+    """Call each component function once on whole (rows, entries) input columns instead of
+    under ``vmap(vmap(...))``; returns the previous setting.
+
+    Only valid when every function in ``FUNCTIONS`` is elementwise in its inputs and its
+    ``standardize_output`` stacks array outputs (``jnp.stack`` of broadcast entries, not
+    ``jnp.array`` of a list with scalar padding, which needs scalars).  The values are the
+    same element by element; tracing skips the two batching levels per operation."""
+    old = _DIRECT["enabled"]
+    _DIRECT["enabled"] = bool(enabled)
+    return old
+
+
+def _direct(g, src, fii):
+    """FUNCTIONS[g] on columns: (R, K, n) inputs -> (R, K, 4), one gather per read slot."""
+    n = fii.shape[1]
+    used = used_inputs(g, n)
+    shape = (src.shape[0], fii.shape[0])
+    cols = tuple(C.take(src, fii[:, i], 1) if used[i] else jnp.zeros(shape, src.dtype) for i in range(n))
+    y = FUNCTIONS[g](cols)
+    y = jnp.reshape(y, y.shape + (1,) * (3 - y.ndim))  # input-independent outputs: (4,)
+    return jnp.moveaxis(jnp.broadcast_to(y, (y.shape[0], *shape)), 0, -1)
+
+
 def eval_entries(plan: EntryPlan, parameters):
     """Values (R, M) of the updated matrix entries; sweep-independent groups use row 0 only."""
     r = parameters.shape[0]
     parts = []
     for g, ks, is_dep in plan.groups:
-        x = C.take(parameters if is_dep else parameters[:1], plan.fii[ks], 1)
-        y = vmap(vmap(FUNCTIONS[g]))(x)
+        src = parameters if is_dep else parameters[:1]
+        if _DIRECT["enabled"]:
+            y = _direct(g, src, plan.fii[ks])
+        else:
+            y = vmap(vmap(FUNCTIONS[g]))(C.take(src, plan.fii[ks], 1))
         parts.append(jnp.broadcast_to(y, (r, *y.shape[1:])).reshape(r, -1))
     if not parts:
         return jnp.zeros((r, 0), jnp.complex128)
