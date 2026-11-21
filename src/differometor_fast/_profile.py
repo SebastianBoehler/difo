@@ -27,12 +27,23 @@ def _cpu_compiler_flags() -> bool:
     return not (find_spec("jax_plugins") or find_spec("libtpu") or os.environ.get("PJRT_NAMES_AND_LIBRARY_PATHS"))
 
 
+def _available_cpus() -> int:
+    try:
+        return len(os.sched_getaffinity(0))
+    except (AttributeError, OSError):
+        return os.cpu_count() or 1
+
+
 def _merge_flags() -> None:
     flags = {"--xla_backend_optimization_level": "0"}
     # JAXlib 0.9 and 0.10 support the faster-to-compile legacy CPU emitters.
     # Newer XLA builds can abort on this flag, so limit it to those series.
     if jaxlib_version < (0, 11):
         flags["--xla_cpu_use_fusion_emitters"] = "false"
+    # XLA splits each CPU program into 32 LLVM modules to compile them in parallel.
+    # With one or two CPUs the split and module clones only add compile time.
+    if _available_cpus() <= 2:
+        flags["--xla_cpu_parallel_codegen_split_count"] = "1"
     current = os.environ.get("XLA_FLAGS", "")
     # XLA accepts a file path in place of a flag string.
     if current.strip() and not current.lstrip().startswith("-"):
