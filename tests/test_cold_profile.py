@@ -1,0 +1,186 @@
+"""Fresh process tests for startup settings and callbacks on the public solver."""
+
+import os
+import subprocess
+import sys
+import textwrap
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+import pytest
+
+from differometor_fast._components import COLD_FUNCTIONS, _cos_asin, upstream
+
+
+def _fresh(source, *, profile="default", flags="", platforms="cpu", one_core=False, timeout=60):
+    env = {
+        **os.environ,
+        "DIFFEROMETOR_FAST_PROFILE": profile,
+        "JAX_PLATFORMS": platforms,
+        "JAX_ENABLE_COMPILATION_CACHE": "false",
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "XLA_FLAGS": flags,
+    }
+    pin = (
+        """\
+import os
+if hasattr(os, 'sched_setaffinity'):
+    os.sched_setaffinity(0, {min(os.sched_getaffinity(0))})
+"""
+        if one_core
+        else ""
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", pin + textwrap.dedent(source)], capture_output=True, text=True, env=env, timeout=timeout
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_environment_profile_merges_flags_before_initialization():
+    _fresh(
+        """
+        import os
+        import jax
+        import differometor_fast as dff
+        from jax._src import xla_bridge
+
+        assert not xla_bridge.backends_are_initialized()
+        assert jax.config.values['jax_cpu_enable_async_dispatch'] is False
+        assert os.environ['XLA_FLAGS'] == (
+            '--xla_cpu_use_fusion_emitters=true --xla_dump_to=/tmp/--xla_backend_optimization_level '
+            '--xla_backend_optimization_level=0'
+        )
+        assert dff.level_mode('cpu') == 'host'
+        assert dff.level_mode('gpu') == 'elementwise'
+        assert dff.level_mode('tpu') == 'scatter'
+        dff.configure(profile='default')
+        assert dff.level_mode('cpu') == 'scatter'
+        """,
+        profile="cold",
+        flags="--xla_cpu_use_fusion_emitters=true --xla_dump_to=/tmp/--xla_backend_optimization_level",
+    )
+
+
+def test_late_configuration_warns_and_uses_the_callback_free_loop():
+    _fresh(
+        """
+        import os
+        import warnings
+        import jax
+        import differometor_fast as dff
+
+        jax.devices('cpu')
+        before = jax.config.values['jax_cpu_enable_async_dispatch']
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            dff.configure(profile='cold')
+        assert any('backend already initialized' in str(w.message) and 'skipped' in str(w.message) for w in caught)
+        assert os.environ['XLA_FLAGS'] == '--xla_cpu_multi_thread_eigen=false'
+        assert jax.config.values['jax_cpu_enable_async_dispatch'] == before
+        assert dff.level_mode('cpu') == 'loop'
+        """,
+        flags="--xla_cpu_multi_thread_eigen=false",
+    )
+
+
+@pytest.mark.parametrize("platform", ["cuda", "tpu"])
+def test_accelerator_requested_preserves_flags_and_level_mode(platform):
+    _fresh(
+        """
+        import os
+        import differometor_fast as dff
+
+        assert os.environ['XLA_FLAGS'] == ''
+        assert dff.level_mode('gpu') == 'elementwise'
+        assert dff.level_mode('tpu') == 'scatter'
+        assert dff.level_mode('cpu') == 'loop'
+        """,
+        profile="cold",
+        platforms=f"{platform},cpu",
+    )
+
+
+def test_callback_without_vmap_support_uses_loop():
+    _fresh(
+        """
+        import jax
+        import differometor_fast as dff
+
+        def unbatchable_callback(callback, result_shape_dtypes, *args):
+            raise AssertionError('profile selected a callback with no vmap support')
+
+        jax.pure_callback = unbatchable_callback
+        dff.configure(profile='cold')
+        assert dff.level_mode('cpu') == 'loop'
+        """,
+    )
+
+
+def test_projection_and_jvp_match_complex_incidence_branches():
+    # Above the critical angle, the real cut and each side select different signs.
+    sine = jnp.asarray([0j, -0.9 + 0j, 0.707 + 0j, 0.99999 + 0j, 1.4 + 0j, -1.4 + 0j, 1.4 + 0.01j, 1.4 - 0.01j])
+    tangent = jnp.full_like(sine, 0.8 + 0.3j)
+    for got, want in zip(
+        jax.jvp(_cos_asin, (sine,), (tangent,)),
+        jax.jvp(lambda x: jnp.cos(jnp.arcsin(x)), (sine,), (tangent,)),
+    ):
+        np.testing.assert_allclose(got, want, rtol=1e-12, atol=1e-15)
+
+
+def test_cold_components_match_upstream():
+    cases = {
+        upstream.force_calculation_right: [45, 1, 1.45],
+        upstream.surface: [0.005, 0.82, 34, 101, 1, 1.45, 45],
+        upstream.corrected_optomechanical_phase_right: [101, 34, 0.82, 0.005, 1, 1.45, 45],
+    }
+    for function, parameters in cases.items():
+        x = jnp.array(parameters, dtype=jnp.complex128)
+        cold = COLD_FUNCTIONS[upstream.FUNCTIONS.index(function)]
+        assert cold is not function
+        np.testing.assert_allclose(jax.jit(cold)(x), jax.jit(function)(x), rtol=1e-12)
+
+
+def test_single_core_host_simulation_repeated_with_vmap_and_grad():
+    _fresh(
+        """
+        import jax
+        import jax.numpy as jnp
+        import numpy as np
+        from differometor import setups
+        import differometor_fast as dff
+
+        dff.configure(profile='cold')
+        assert jax.config.values['jax_cpu_enable_async_dispatch'] is False
+        assert dff.level_mode('cpu') == 'host'
+        setup, pairs = setups.voyager('space_modulation')
+        arrays, *_ = dff.run_build_step(setup, [('f', 'frequency')], jnp.array([[50., 100.]]), pairs)
+        x = dff.initial_parameters(arrays).real
+        del arrays['optimized_parameters']
+
+        def loss(p):
+            _, _, noise = dff.simulate(p, **arrays)
+            return jnp.mean(jnp.log(noise))
+
+        sample = jnp.stack((x, x))
+        lowered = jax.jit(jax.vmap(jax.value_and_grad(loss))).lower(sample)
+        assert 'callback' in lowered.as_text()
+        evaluate = lowered.compile()
+        outputs = []
+        for i in range(8):
+            pending = evaluate(sample)
+            # Compile a different graph before blocking, the original deadlock pattern.
+            jax.jit(lambda y: y + i).lower(x).compile()
+            outputs.append(jax.device_get(pending))
+
+        dff.configure(profile='default')
+        expected = jax.device_get(jax.jit(jax.vmap(jax.value_and_grad(lambda p: loss(p))))(sample))
+        for value, grad in outputs:
+            np.testing.assert_allclose(value, expected[0], rtol=1e-12)
+            np.testing.assert_allclose(grad, expected[1], rtol=1e-8, atol=1e-12 * np.abs(expected[1]).max())
+        """,
+        one_core=True,
+        flags="--xla_cpu_multi_thread_eigen=false",
+        timeout=120,
+    )

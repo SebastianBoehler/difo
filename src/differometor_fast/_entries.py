@@ -18,6 +18,8 @@ from differometor.components import FUNCTIONS
 from jax import vmap
 
 from . import _indexing as C
+from ._components import COLD_FUNCTIONS
+from ._profile import use_cold_components
 
 
 @dataclass(frozen=True)
@@ -88,11 +90,12 @@ def make_entry_plan(fii, fidx, out, mat, shape, changing, canonical=False):
 
 def eval_entries(plan: EntryPlan, parameters):
     """Values (R, M) of the updated matrix entries; sweep-independent groups use row 0 only."""
+    functions = COLD_FUNCTIONS if use_cold_components() else FUNCTIONS
     r = parameters.shape[0]
     parts = []
     for g, ks, is_dep in plan.groups:
         x = C.take(parameters if is_dep else parameters[:1], plan.fii[ks], 1)
-        y = vmap(vmap(FUNCTIONS[g]))(x)
+        y = vmap(vmap(functions[g]))(x)
         parts.append(jnp.broadcast_to(y, (r, *y.shape[1:])).reshape(r, -1))
     if not parts:
         return jnp.zeros((r, 0), jnp.complex128)
@@ -104,6 +107,7 @@ def eval_entries_many(jobs):
     each component function per (function, sweep dependence, rows, dtype) across all jobs.
     Each element sees exactly the inputs it sees in ``eval_entries``; only the batching of
     the elementwise evaluation changes."""
+    functions = COLD_FUNCTIONS if use_cold_components() else FUNCTIONS
     buckets, outs = {}, {}
     for i, (plan, parameters) in enumerate(jobs):
         for j, (g, ks, is_dep) in enumerate(plan.groups):
@@ -112,7 +116,7 @@ def eval_entries_many(jobs):
             buckets.setdefault((g, is_dep, x.shape[0], x.dtype), []).append(((i, j), x))
     for (g, *_), items in buckets.items():
         xs = [x for _, x in items]
-        y = vmap(vmap(FUNCTIONS[g]))(xs[0] if len(xs) == 1 else jnp.concatenate(xs, axis=1))
+        y = vmap(vmap(functions[g]))(xs[0] if len(xs) == 1 else jnp.concatenate(xs, axis=1))
         cuts = np.cumsum([x.shape[1] for x in xs])[:-1]
         for (key, _), part in zip(items, jnp.split(y, cuts, axis=1) if len(xs) > 1 else [y]):
             outs[key] = part
