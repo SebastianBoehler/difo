@@ -58,6 +58,39 @@ def test_sparse_lu_solves(mode, trans):
     assert float(piv) > 0 and np.isfinite(float(growth))
 
 
+@pytest.mark.parametrize("trans", [0, 1, 2])
+def test_host_solve_without_root_block(trans):
+    """A bidiagonal pattern fills no dense tail, so the host form has an empty root."""
+    rng = np.random.default_rng(11)
+    n = 12
+    rows = np.concatenate([np.arange(n), np.arange(1, n)])
+    cols = np.concatenate([np.arange(n), np.arange(n - 1)])
+    vals = _rand_c(rng, rows.size) + 8.0 * (rows == cols)
+    dense = np.zeros((n, n), complex)
+    dense[rows, cols] = vals
+    plan = SL.make_lu_plan(n, rows, cols)
+    assert plan.n0 == plan.n
+    b = _rand_c(rng, 3, n, 2)
+    x = jax.vmap(lambda v, rhs: SL.solve(plan, SL.factor(plan, v, "host"), rhs, trans, "host"))(
+        jnp.asarray(np.broadcast_to(vals, (3, vals.size))), jnp.asarray(b)
+    )
+    op = {0: dense, 1: dense.T, 2: dense.conj().T}[trans]
+    np.testing.assert_allclose(np.einsum("ij,bjk->bik", op, np.asarray(x)), b, atol=1e-12)
+    piv, growth = SL.pivot_stats(plan, SL.factor(plan, jnp.asarray(vals), "host"), jnp.asarray(vals))
+    assert float(piv) > 0 and np.isfinite(float(growth))
+
+
+def test_host_pivot_stats_match_scatter():
+    """The host form inverts the root block; pivot_stats factors it with a NumPy LU."""
+    rng = np.random.default_rng(5)
+    rows, cols, vals, dense = _sparse_system(rng)
+    plan = SL.make_lu_plan(dense.shape[0], rows, cols)
+    v = jnp.asarray(vals[None] * (1 + 0.1 * rng.random((3, 1))))
+    stats = {m: jax.jit(jax.vmap(lambda x, m=m: SL.pivot_stats(plan, SL.factor(plan, x, m), x)))(v) for m in ("scatter", "host")}
+    for got, want in zip(stats["host"], stats["scatter"]):
+        np.testing.assert_allclose(np.asarray(got), np.asarray(want), rtol=1e-12)
+
+
 @pytest.mark.parametrize("mode", ["loop", "host"])
 def test_level_forms_match_scatter_batched(mode):
     """loop / host: same factors and solves as scatter under jit and vmap (to round-off)."""

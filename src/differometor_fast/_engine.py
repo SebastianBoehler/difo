@@ -129,12 +129,14 @@ def carrier_solve(a, parameters, qhd, ep, cm, refine=CARRIER_REFINE, w=None, *, 
     def solve(A, b):
         # The loss can hinge on dark-port carrier amplitudes ~1e-18 of the largest one,
         # whose componentwise error after plain LU reaches O(1) at near-resonant points.
-        lu, _, perm = lax.linalg.lu(lax.stop_gradient(A))
+        if SL.level_mode() == "host":  # NumPy inverse, no LAPACK call in the program
+            inv = SL.host_inverse(lax.stop_gradient(A))
+            sol, tsol = (lambda r: inv @ r), (lambda r: inv.T @ r)
+        else:
+            lu, _, perm = lax.linalg.lu(lax.stop_gradient(A))
+            sol, tsol = (lambda r: lu_solve(lu, perm, r, 0)), (lambda r: lu_solve(lu, perm, r, 1))
         return lax.custom_linear_solve(
-            lambda x: A @ x,
-            b,
-            solve=refined(lambda r: lu_solve(lu, perm, r, 0), refine),
-            transpose_solve=_refined(lambda r: lu_solve(lu, perm, r, 1), refine),
+            lambda x: A @ x, b, solve=refined(sol, refine), transpose_solve=_refined(tsol, refine)
         )
 
     return parameters, qhd, vmap(solve)(m[:, :, :-1], m[:, :, -1])

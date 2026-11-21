@@ -179,6 +179,7 @@ def test_cold_components_match_upstream():
 def test_single_core_host_simulation_repeated_with_vmap_and_grad():
     _fresh(
         """
+        import sys
         import jax
         import jax.numpy as jnp
         import numpy as np
@@ -199,7 +200,11 @@ def test_single_core_host_simulation_repeated_with_vmap_and_grad():
 
         sample = jnp.stack((x, x))
         lowered = jax.jit(jax.vmap(jax.value_and_grad(loss))).lower(sample)
-        assert 'callback' in lowered.as_text()
+        text = lowered.as_text()
+        assert 'callback' in text
+        # Lowering a LAPACK call makes jaxlib import SciPy; the host callbacks do that work.
+        assert 'lapack' not in text and 'triangular_solve' not in text
+        assert not any(name == 'scipy' or name.startswith('scipy.') for name in sys.modules)
         evaluate = lowered.compile()
         outputs = []
         for i in range(8):
