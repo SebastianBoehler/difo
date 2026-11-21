@@ -56,8 +56,11 @@ def test_environment_profile_merges_flags_before_initialization():
         assert dff.level_mode('cpu') == 'host'
         assert dff.level_mode('gpu') == 'elementwise'
         assert dff.level_mode('tpu') == 'scatter'
+        from differometor_fast import _entries, _profile
+        assert _entries.direct_entries_enabled() and _profile.numpy_build()
         dff.configure(profile='default')
         assert dff.level_mode('cpu') == 'scatter'
+        assert not _entries.direct_entries_enabled() and not _profile.numpy_build()
         """,
         profile="cold",
         flags="--xla_cpu_use_fusion_emitters=true --xla_dump_to=/tmp/--xla_backend_optimization_level",
