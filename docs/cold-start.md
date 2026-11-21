@@ -184,3 +184,19 @@ tokens and right-hand sides instead of about 10 MB of coefficients per call, whi
 also transposed (0.8 ms per call). The tokens point to state outside JAX, so
 a pullback kept past the registry's capacity can no longer find its factors. The package
 keeps the factors in JAX arrays.
+
+## `cold-host` profile (experimental)
+
+`configure(profile="cold-host")` (or `DIFFEROMETOR_FAST_PROFILE=cold-host`) is `cold` plus
+NumPy evaluation of the optical matrix entries on the host with a hand-written reverse pass.
+The forward and gradient XLA programs shrink (optimized entry HLO 894 -> 346 forward, 1083 -> 532
+backward), which removes about 0.9 s of trace, lowering and compile time.
+
+Limits: first-order reverse mode only. `jax.jvp` and Hessian-vector products are rejected, so use
+`cold` or `default` if you need them. CPU only; GPU-default processes use the existing JAX path.
+Nested CPU `vmap` works through sequential callbacks. Results differ from `cold` at round-off
+level (gradient relative L2 about 4e-10).
+
+Official UIFO benchmark, one pinned core, cache off, three interleaved fresh processes each
+(Docker arm64 on an M4 Max, shared host): first run median `cold` 2.23 s, `cold-host` 1.51 s;
+warm evaluation 163 ms for both. The validator passed in all six processes.

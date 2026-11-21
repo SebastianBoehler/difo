@@ -14,6 +14,8 @@ from jax._src.lib import version as jaxlib_version
 
 _ASYNC_DISPATCH = "jax_cpu_enable_async_dispatch"
 _profile = "default"
+_requested = "default"
+_host_entries = False
 _synchronous_cpu_configured = False
 _cold_level_mode = "loop"
 
@@ -56,18 +58,27 @@ def _merge_flags() -> None:
 
 
 def configure(*, profile: str) -> None:
-    """Select ``default`` or ``cold`` for future traces in this process.
+    """Select ``default``, ``cold`` or ``cold-host`` for future traces in this process.
+
+    ``cold-host`` is ``cold`` plus NumPy evaluation of the optical entries on the host with a
+    hand-written reverse pass (first-order reverse mode only; no ``jax.jvp``, no Hessian-vector
+    products).
 
     Select cold before JAX initializes its backend for faster CPU compilation
     and synchronous CPU dispatch. Previously traced functions retain their
     compiled program. XLA startup settings last for the life of the backend.
     """
-    global _profile, _synchronous_cpu_configured, _cold_level_mode
-    if profile not in ("default", "cold"):
-        raise ValueError(f"profile must be 'default' or 'cold', got {profile!r}")
-    if profile == _profile:
+    global _profile, _requested, _host_entries, _synchronous_cpu_configured, _cold_level_mode
+    if profile not in ("default", "cold", "cold-host"):
+        raise ValueError(f"profile must be 'default', 'cold' or 'cold-host', got {profile!r}")
+    if profile == _requested:
         return
-    if profile == "cold":
+    base = "cold" if profile.startswith("cold") else "default"
+    _requested = profile
+    _host_entries = profile == "cold-host"
+    if base == _profile:
+        return
+    if base == "cold":
         callback = getattr(jax, "pure_callback", None)
         batchable = callback is not None and "vmap_method" in inspect.signature(callback).parameters
         # The existing callback kernels broadcast over sweep rows and outer vmap
@@ -86,11 +97,15 @@ def configure(*, profile: str) -> None:
                 jax.config.update(_ASYNC_DISPATCH, False)
                 _synchronous_cpu_configured = True
         _cold_level_mode = "host" if can_configure_host and _synchronous_cpu_configured else "loop"
-    _profile = profile
+    _profile = base
 
 
 def cold_level_mode(backend: str) -> str | None:
     return _cold_level_mode if _profile == "cold" and backend == "cpu" else None
+
+
+def host_entries_enabled() -> bool:
+    return _host_entries and _profile == "cold"
 
 
 def numpy_build() -> bool:
