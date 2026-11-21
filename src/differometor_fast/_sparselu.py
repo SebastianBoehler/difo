@@ -256,7 +256,7 @@ def _full_solve(n, op, off):
 # "auto" uses the form set per backend by ``set_level_mode``: scatter, except elementwise on
 # GPU (docs/profile-2026-10-24.md has the measurements).
 _AUTO = {"gpu": "elementwise"}
-LEVEL_MODES = ("scatter", "elementwise")
+LEVEL_MODES = ("scatter", "elementwise", "loop", "host")
 
 
 def set_level_mode(mode, backend="cpu"):
@@ -299,12 +299,197 @@ def _set(a, idx, v):
     return a.at[idx].set(v, **kw)
 
 
+# ------------------------------------------------------------------ "loop" form
+# The scatter form's levels as a few ``fori_loop``s: consecutive levels are grouped into
+# segments (``_segments``), each level of a segment padded to the segment's widest level,
+# so XLA emits one loop body per segment instead of kernels per level (compile time
+# scales with the number of kernels; the plans here have ~55 levels per sweep).  Pads read
+# the zero / one slots (rows) and write to their own scratch slots past the real ones, so
+# every written slot gets the scatter form's arithmetic (plus exact zero terms).
+LOOP_KERNEL_COST = 4096  # padded element-ops one extra segment is worth
+_LOOP_PLANS = {}
+
+
+def _segments(rows, widths, kernel_cost=None):
+    """Split consecutive levels (rows[i] x widths[i] work) into segments minimising
+    sum(len * max_rows * max_width) + kernel_cost per segment (dynamic programming)."""
+    c = LOOP_KERNEL_COST if kernel_cost is None else kernel_cost
+    n = len(rows)
+    best, cut = [0.0] + [np.inf] * n, [0] * (n + 1)
+    for j in range(1, n + 1):
+        r = w = 0
+        for i in range(j - 1, -1, -1):
+            r, w = max(r, rows[i]), max(w, widths[i])
+            cost = best[i] + (j - i) * max(r, 1) * max(w, 1) + c
+            if cost < best[j]:
+                best[j], cut[j] = cost, i
+    out, j = [], n
+    while j:
+        out.append((cut[j], j))
+        j = cut[j]
+    return out[::-1]
+
+
+def _pad_stack(mats, shape, fill):
+    out = np.full((len(mats), *shape), fill, np.int64)
+    for i, m in enumerate(mats):
+        out[(i, *(slice(0, s) for s in m.shape))] = m
+    return out
+
+
+def _loop_factor(plan):
+    """Segments of the factor levels: (single op) or (stacked padded tables)."""
+    zero, one, scratch = plan.nnz, plan.nnz + 1, plan.nnz + 2
+    ff = plan.ffactor
+    rows = [op[0].size + op[2].size for op in ff]
+    widths = [max(op[3].shape[1], 1) for op in ff]
+    segs = []
+    for i, j in _segments(rows, widths):
+        ops = ff[i:j]
+        lmax = max(op[0].size for op in ops)
+        tmax = max(op[2].size for op in ops)
+        kmax = max(op[3].shape[1] for op in ops)
+        ln_r, ln_w, ld, t_r, t_w = [], [], [], [], []
+        for l_num, l_den, t, *_ in ops:
+            pad_l, pad_t = lmax - l_num.size, tmax - t.size
+            ln_r.append(np.concatenate([l_num, np.full(pad_l, zero)]))
+            ln_w.append(np.concatenate([l_num, scratch + np.arange(pad_l)]))
+            ld.append(np.concatenate([l_den, np.full(pad_l, one)]))
+            t_r.append(np.concatenate([t, np.full(pad_t, zero)]))
+            t_w.append(np.concatenate([t, scratch + lmax + np.arange(pad_t)]))
+        tl = _pad_stack([op[3] for op in ops], (tmax, kmax), zero)
+        td = _pad_stack([op[4] for op in ops], (tmax, kmax), one)
+        tu = _pad_stack([op[5] for op in ops], (tmax, kmax), zero)
+        w = np.concatenate([np.stack(ln_w), np.stack(t_w)], 1)
+        segs.append(tuple(np.asarray(x, np.int32) for x in (np.stack(ln_r), np.stack(ld), np.stack(t_r), tl, td, tu, w)))
+    n_scratch = max((s[6].shape[1] for s in segs), default=0)
+    return tuple(segs), n_scratch
+
+
+def _loop_solve(plan, ops, base):
+    """Segments of solve ops (t, ts, tl, td, out) with coefficient offsets from ``base``."""
+    n = plan.n
+    rows = [op[0].size for op in ops]
+    widths = [max(op[1].shape[1], 1) for op in ops]
+    segs = []
+    for i, j in _segments(rows, widths):
+        seg = ops[i:j]
+        tmax = max(max(op[0].size for op in seg), 1)
+        kmax = max(op[1].shape[1] for op in seg)
+        t_r, t_w, ts, ci = [], [], [], []
+        for q, (t, s, *_rest) in enumerate(seg):
+            pad = tmax - t.size
+            t_r.append(np.concatenate([t, np.full(pad, n)]))
+            t_w.append(np.concatenate([t, n + 1 + np.arange(pad)]))
+            k = s.shape[1]
+            ts.append(np.pad(s, ((0, pad), (0, kmax - k)), constant_values=n))
+            c = np.zeros((tmax, kmax), np.int64)
+            c[: t.size, :k] = base[i + q] + np.arange(t.size * k).reshape(t.size, k)
+            ci.append(c)
+        segs.append(tuple(np.asarray(np.stack(x), np.int32) for x in (t_r, t_w, ts, ci)))
+    return tuple(segs)
+
+
+def loop_plan(plan: LUPlan):
+    hit = _LOOP_PLANS.get(id(plan))
+    if hit is not None and hit[0] is plan:
+        return hit[1]
+    fac = _loop_factor(plan)
+    sol = {}
+    for k, (pre, post) in plan.fsolve.items():
+        _, _, offs = plan.scoef[k]
+        ops = list(pre) + list(post)
+        base = list(offs[:-1])
+        sol[k] = (_loop_solve(plan, ops[: len(pre)], base[: len(pre)]), _loop_solve(plan, ops[len(pre) :], base[len(pre) :]))
+    _LOOP_PLANS[id(plan)] = (plan, (fac, sol))
+    return fac, sol
+
+
+def _run_loop(segs, step, carry):
+    for seg in segs:
+        if seg[0].shape[0] == 1:
+            carry = step(tuple(x[0] for x in seg), carry)
+        else:
+            carry = lax.fori_loop(
+                0, seg[0].shape[0], lambda i, c, seg=seg: step(tuple(jnp.asarray(x)[i] for x in seg), c), carry
+            )
+    return carry
+
+
+def _factor_loop(plan, a):
+    segs, n_scratch = loop_plan(plan)[0]
+    a = jnp.concatenate([a, jnp.zeros(n_scratch, a.dtype)])
+
+    def step(tables, a):
+        ln_r, ld, t_r, tl, td, tu, w = tables
+        lv = a[ln_r] / a[ld]
+        tv = a[t_r] - jnp.sum(a[tl] / a[td] * a[tu], axis=-1)
+        return a.at[w].set(jnp.concatenate([lv, tv]), unique_indices=True, mode="promise_in_bounds")
+
+    return _run_loop(segs, step, a)[: plan.nnz + 2]
+
+
+def _solve_loop(segs, coef, x):
+    n_scratch = max((s[0].shape[1] for s in segs), default=0)
+    m = x.shape[0]
+    x = jnp.concatenate([x, jnp.zeros((n_scratch, x.shape[1]), x.dtype)], 0)
+
+    def step(tables, x):
+        t_r, t_w, ts, ci = tables
+        v = x[t_r] - jnp.sum(coef[ci][..., None] * x[ts], axis=1)
+        return x.at[t_w].set(v, unique_indices=True, mode="promise_in_bounds")
+
+    return _run_loop(segs, step, x)[:m]
+
+
+# ------------------------------------------------------------------ "host" form
+# The scatter form's level loop in NumPy behind ``jax.pure_callback`` (vectorised over any
+# leading batch axes, i.e. the sweep rows): XLA compiles one host call per factor / solve
+# half instead of ~4 kernels per level, and the loop does not depend on XLA's code
+# quality (e.g. ``--xla_backend_optimization_level=0``).  The callbacks sit under
+# ``stop_gradient`` (factor) and inside ``custom_linear_solve`` (solves), so they are never
+# differentiated; the root block stays a JAX LU.  Same arithmetic per written slot as the
+# scatter form; NumPy and XLA may round the K-term sums differently.
+# Caveat: with asynchronous CPU dispatch and one core, tracing / compiling another program
+# while such an executable runs can deadlock (the callback waits for the GIL, the main
+# thread for XLA's single worker); block on the results first, or set
+# ``jax_cpu_enable_async_dispatch`` to False before the backend starts.
+def _np_factor(plan, a):
+    a = np.array(a)  # writable NumPy copy (callback arguments may arrive as jax Arrays), (..., nnz+2)
+    for l_num, l_den, t, tl, td, tu, _ in plan.ffactor:
+        lv = a[..., l_num] / a[..., l_den]
+        tv = a[..., t] - np.sum(a[..., tl] / a[..., td] * a[..., tu], axis=-1)
+        a[..., l_num] = lv
+        a[..., t] = tv
+    return a
+
+
+def _np_run(ops, offs, base, coef, x):
+    """``_run_s`` in NumPy: coef (..., C), x (..., n+1, k)."""
+    x, coef = np.array(x), np.asarray(coef)  # callback arguments may arrive as jax Arrays
+    batch = coef.shape[:-1]
+    for i, (t, ts, tl, _, _) in enumerate(ops):
+        if not t.size:
+            continue
+        c = coef[..., offs[base + i] : offs[base + i + 1]].reshape(*batch, *tl.shape)
+        x[..., t, :] = x[..., t, :] - np.sum(c[..., None] * x[..., ts, :], axis=-2)
+    return x
+
+
+def _host(fn, out, *args):
+    return jax.pure_callback(fn, jax.ShapeDtypeStruct(out.shape, out.dtype), *args, vmap_method="broadcast_all")
+
+
 def factor(plan: LUPlan, values, mode="auto"):
     """values (m_in,) -> (packed L\\U (nnz+2,), root LU (m, m), root perm (m,)).  vmap for batches."""
     v = jnp.concatenate([values, jnp.zeros(1, values.dtype), jnp.ones(1, values.dtype)])
     a = v[plan.entry_map]
     mode = _mode(mode)
-    if mode == "elementwise":
+    if mode == "loop":
+        a = _factor_loop(plan, a)
+    elif mode == "host":
+        a = _host(lambda v: _np_factor(plan, v), a, a)
+    elif mode == "elementwise":
         for den, tl, td, tu in plan.efactor:
             a = a / a[den] - jnp.sum(a[tl] / a[td] * a[tu], axis=-1)
     else:
@@ -347,6 +532,18 @@ def solve(plan: LUPlan, factors, b, trans=0, mode="auto"):
     tl, td, offs = plan.scoef[min(trans, 1)]
     coef = lu[tl] / lu[td]  # every L/U ratio of this solve, divided once
     run = _run_e if ew else _run_s
+    if mode == "loop":
+        lpre, lpost = loop_plan(plan)[1][min(trans, 1)]
+        pre, post = (lpre,), (lpost,)
+
+        def run(ops, coef, x, offs, base):
+            return _solve_loop(ops[0], coef, x)
+
+    elif mode == "host":
+
+        def run(ops, coef, x, offs, base):
+            return _host(lambda c, y: _np_run(ops, offs, base, c, y), x, coef, x)
+
     n0, n = plan.n0, plan.n
     scale = np.full(n + 1, plan.nnz + 1, np.int32)
     scale[:n0] = plan.diag[:n0]
