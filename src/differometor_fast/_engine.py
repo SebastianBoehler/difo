@@ -39,6 +39,7 @@ KINDS = ("root", "dense")
 CARRIER_REFINE = 3  # refinement steps on the carrier solve
 CORE_REFINE = 2  # refinement steps on every Schur-core solve (incl. implicit-diff transposes)
 _LU_PLANS = {}
+_CPU_DROPIN_ROOT_MIN = 32
 
 
 # --------------------------------------------------------------------------- helpers
@@ -209,14 +210,16 @@ def selections(a, qhd, carrier, rows):
     return jnp.broadcast_to(sel, (sel.shape[0], rows, sel.shape[2]))
 
 
-def lu_plan(plan):
-    key = (plan.keep.size, plan.s_rows.tobytes(), plan.s_cols.tobytes())
+def lu_plan(plan, root_min=0):
+    key = (plan.keep.size, plan.s_rows.tobytes(), plan.s_cols.tobytes(), root_min)
     if key not in _LU_PLANS:
-        _LU_PLANS[key] = SL.make_lu_plan(plan.keep.size, plan.s_rows, plan.s_cols)
+        _LU_PLANS[key] = SL.make_lu_plan(plan.keep.size, plan.s_rows, plan.s_cols, root_min)
     return _LU_PLANS[key]
 
 
-def setup_state(a, x, kind="root", carrier_refine=CARRIER_REFINE, core_refine=CORE_REFINE, carrier=None, *, refined=_refined):
+def setup_state(
+    a, x, kind="root", carrier_refine=CARRIER_REFINE, core_refine=CORE_REFINE, carrier=None, *, refined=_refined, root_min=0
+):
     """carrier: the carrier solution of another setup that provably solves the same carrier
     system (``_shareproof.same_carrier``); then only this setup's parameters are built."""
     if kind not in KINDS:
@@ -226,10 +229,10 @@ def setup_state(a, x, kind="root", carrier_refine=CARRIER_REFINE, core_refine=CO
     else:
         parameters, qhd = carrier_inputs(a, x)[:2]
     parameters, plan, w = signal_stage(a, parameters, carrier)
-    return make_state(a, parameters, qhd, carrier, plan, w, kind, core_refine, refined=refined)
+    return make_state(a, parameters, qhd, carrier, plan, w, kind, core_refine, refined=refined, root_min=root_min)
 
 
-def make_state(a, parameters, qhd, carrier, plan, w, kind, core_refine, nv=None, *, refined=_refined):
+def make_state(a, parameters, qhd, carrier, plan, w, kind, core_refine, nv=None, *, refined=_refined, root_min=0):
     u = SC.u_values(plan, w)
     return dict(
         a=a,
@@ -244,7 +247,7 @@ def make_state(a, parameters, qhd, carrier, plan, w, kind, core_refine, nv=None,
         kind=kind,
         core_refine=int(core_refine),
         refined=refined,
-        lu_plan=None if kind == "dense" else lu_plan(plan),
+        lu_plan=None if kind == "dense" else lu_plan(plan, root_min),
         nv=nv,
     )
 
@@ -344,8 +347,12 @@ def solve_signals_shared(states, fac):
 
 def simulate_arrays(a, optimized_parameters, kind="root", carrier_refine=CARRIER_REFINE, core_refine=CORE_REFINE):
     """(carrier.T, signal.T, noise) for one built setup, as differometor.simulate.simulate."""
-    # Keep the primal solve compact for the separately compiled CPU forward pass.
-    refined = loop_refined if kind == "root" and jax.default_backend() == "cpu" else _refined
-    st = setup_state(a, optimized_parameters, kind, carrier_refine, core_refine, refined=refined)
+    # Keep the CPU forward pass compact with a loop and a shorter sparse schedule.
+    cpu_root = kind == "root" and jax.default_backend() == "cpu"
+    st = setup_state(
+        a, optimized_parameters, kind, carrier_refine, core_refine,
+        refined=loop_refined if cpu_root else _refined,
+        root_min=_CPU_DROPIN_ROOT_MIN if cpu_root else 0,
+    )
     signal, noise = solve_signal_and_noise(st, factor(st))
     return st["carrier"].T, signal.T, noise.squeeze()

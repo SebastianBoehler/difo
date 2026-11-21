@@ -93,8 +93,11 @@ def _cat(v):
     return np.concatenate(v) if v else np.zeros(0, np.int64)
 
 
-def make_lu_plan(n, rows, cols):
-    """rows/cols: positions (original numbering) of the unique input entries."""
+def make_lu_plan(n, rows, cols, root_min=0):
+    """Build the schedule for unique entries in original numbering.
+
+    Use a dense root of at least ``root_min`` rows when the matrix is large enough.
+    """
     rows, cols = np.asarray(rows), np.asarray(cols)
     pat = np.zeros((n, n), bool)
     pat[rows, cols] = True
@@ -103,7 +106,7 @@ def make_lu_plan(n, rows, cols):
     pos = np.empty(n, np.int64)
     pos[order] = np.arange(n)
     filled = symbolic_fill(pat[np.ix_(order, order)])
-    m = dense_tail(filled)
+    m = max(dense_tail(filled), min(int(root_min), n))
     m = m if m > 1 else 0
     n0 = n - m
     filled[n0:, n0:] = True
