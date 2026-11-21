@@ -21,8 +21,12 @@ from __future__ import annotations
 import numpy as np
 from jax import lax
 from jax import numpy as jnp
-from jax.extend.core import Primitive
 from jax.interpreters import ad, batching, mlir
+
+try:  # already loaded by jax; the public jax.extend package costs about 6 ms to import
+    from jax._src.core import Primitive
+except ImportError:  # pragma: no cover
+    from jax.extend.core import Primitive
 
 
 class Index:
@@ -121,9 +125,12 @@ _take_lowering = mlir.lower_fun(lambda x, *, idx, axis: _gather(x, idx.array, ax
 _segment_lowering = mlir.lower_fun(_segment_sum, multiple_results=False)
 
 try:  # emit the few StableHLO ops directly: lower_fun traces a jaxpr per call site
-    from jax.extend.mlir.dialects import stablehlo as _hlo
+    from jax._src.lib.mlir.dialects import hlo as _hlo
 except ImportError:  # pragma: no cover
-    _hlo = None
+    try:
+        from jax.extend.mlir.dialects import stablehlo as _hlo
+    except ImportError:
+        _hlo = None
 
 
 def _gather_ir(x, shape, idx, axis):

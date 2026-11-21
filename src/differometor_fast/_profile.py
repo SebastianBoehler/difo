@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import inspect
 import os
-import shlex
 import warnings
 from importlib.util import find_spec
 
@@ -51,6 +50,8 @@ def _merge_flags() -> None:
     if current.strip() and not current.lstrip().startswith("-"):
         warnings.warn("Cold profile skipped XLA flags because XLA_FLAGS points to a file.", stacklevel=3)
         return
+    import shlex  # only when merging flags
+
     specified = {token.partition("=")[0] for token in shlex.split(current)}
     missing = [f"{flag}={value}" for flag, value in flags.items() if flag not in specified]
     if missing:
