@@ -240,3 +240,25 @@ def test_health_screen_and_auto_kind():
     assert prob._fast_info["kind"] == "root" and prob._fast_info["screen"]["ok"]
     with pytest.raises(RuntimeError):
         dff.patch_uifo_problem(prob)
+
+
+@pytest.mark.parametrize(
+    "shape, axis, ishape",
+    [((7, 9), 1, (4,)), ((7, 9), 0, (3,)), ((5, 6, 2), 1, (2, 3)), ((5, 6, 2), -1, (3,)), ((8,), 0, ()), ((5, 6), 1, (0,))],
+)
+def test_static_gather_matches_indexing(monkeypatch, shape, axis, ishape):
+    from differometor_fast import _profile
+
+    rng = np.random.default_rng(len(shape) + axis)
+    x = jnp.asarray(rng.normal(size=shape) + 1j * rng.normal(size=shape))
+    idx = rng.integers(-shape[axis], shape[axis], size=ishape)
+
+    def reference(x):
+        return x.at[C._ix(axis % x.ndim, idx)].get(mode="promise_in_bounds")
+
+    monkeypatch.setattr(_profile, "static_gathers", lambda: True)
+    eqns = [e.primitive.name for e in jax.make_jaxpr(lambda x: C.take(x, idx, axis))(x).jaxpr.eqns]
+    assert eqns == ["gather"]
+    assert np.array_equal(C.take(x, idx, axis), reference(x))
+    grad = jax.grad(lambda x: jnp.sum(jnp.abs(C.take(x, idx, axis)) ** 2))(x.real)
+    assert np.array_equal(grad, jax.grad(lambda x: jnp.sum(jnp.abs(reference(x)) ** 2))(x.real))

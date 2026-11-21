@@ -97,5 +97,10 @@ def numpy_build() -> bool:
     return _profile == "cold"
 
 
+def static_gathers() -> bool:
+    # One gather equation per static-index take; the default profile keeps its programs.
+    return _profile == "cold"
+
+
 def use_cold_components() -> bool:
     return _profile == "cold" and jax.default_backend() == "cpu"

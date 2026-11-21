@@ -20,6 +20,8 @@ import jax.numpy as jnp
 import numpy as np
 from jax import lax
 
+from . import _profile
+
 
 def static(x, name="array"):
     """Concrete numpy copy of a build-time array (index arrays must not be traced)."""
@@ -49,11 +51,28 @@ def _ix(axis, idx):
     return (slice(None),) * axis + (idx,)
 
 
+def _static_gather(x, idx, axis):
+    """``x.at[_ix(axis, idx)].get(mode="promise_in_bounds")`` for a NumPy integer ``idx``:
+    the same gather, with the index normalization done here instead of in the program."""
+    n = x.shape[axis]
+    idx = np.where(idx < 0, idx + n, idx).astype(np.int32 if n <= np.iinfo(np.int32).max else np.int64)
+    rest = x.ndim - axis - 1
+    dims = lax.GatherDimensionNumbers(
+        offset_dims=tuple(range(axis)) + tuple(range(axis + idx.ndim, axis + idx.ndim + rest)),
+        collapsed_slice_dims=(axis,),
+        start_index_map=(axis,),
+    )
+    sizes = x.shape[:axis] + (1,) + x.shape[axis + 1 :]
+    return lax.gather(x, idx[..., None], dims, sizes, mode=lax.GatherScatterMode.PROMISE_IN_BOUNDS)
+
+
 def take(x, idx, axis=0):
     """x[..., idx, ...] along ``axis`` (idx: static numpy or traced int array)."""
     axis = axis % x.ndim
     if jnp.iscomplexobj(x) and complex_views():
-        return cx(ri(x).at[_ix(axis, idx)].get(mode="promise_in_bounds"))
+        return cx(take(ri(x), idx, axis))
+    if isinstance(idx, np.ndarray) and idx.dtype.kind in "iu" and _profile.static_gathers():
+        return _static_gather(x, idx, axis)
     return x.at[_ix(axis, idx)].get(mode="promise_in_bounds")
 
 
