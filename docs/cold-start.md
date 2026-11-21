@@ -58,8 +58,9 @@ remains in the standalone challenge patch. [`scripts/challenge_patch.py`](../scr
 
 The cold programs contain no LAPACK call. The sparse LU's factor callback also inverts the
 dense root block with NumPy, and each sparse solve is one callback: the levels, the product
-with the root inverse and the diagonal scaling. A NumPy inverse of the dense carrier matrix
-replaces its LAPACK LU, and the carrier solves multiply by it. Lowering the first LAPACK call
+with the root inverse and the diagonal scaling. The carrier callback eliminates disjoint
+unit-pivot rows and inverts the remaining block with NumPy. The carrier solves multiply
+by the reconstructed inverse. Lowering the first LAPACK call
 makes jaxlib import SciPy for the LAPACK symbols, and the forward trace and lowering took
 0.19 s longer with it. Multiplying by an inverse rounds differently from triangular solves.
 Every carrier and core solve is refined, so the outputs change only at round-off level.
@@ -197,6 +198,96 @@ Limits: first-order reverse mode only. `jax.jvp` and Hessian-vector products are
 Nested CPU `vmap` works through sequential callbacks. Results differ from `cold` at round-off
 level (gradient relative L2 about 4e-10).
 
-Official UIFO benchmark, one pinned core, cache off, three interleaved fresh processes each
-(Docker arm64 on an M4 Max, shared host): first run median `cold` 2.23 s, `cold-host` 1.51 s;
-warm evaluation 163 ms for both. The validator passed in all six processes.
+At `8c6532f`, three interleaved fresh processes per profile ran on one pinned core
+with the cache off (Docker arm64 on an M4 Max). Median first runs took 2.23 s for
+`cold` and 1.51 s for `cold-host`. Warm evaluation took 163 ms for both.
+The validator passed in all six processes.
+
+### Complete first run after the host runtime changes
+
+Eleven interleaved fresh Python processes per variant ran inside one Linux arm64
+Docker container pinned to logical CPU 3 on an Apple M4 Max. The runs used JAX
+0.9.0.1, float64, one numerical thread, and the persistent compilation cache off.
+The official workload had 101 frequencies and 193 parameters.
+
+| Phase | `cold-host` at `8c6532f` | `cold-host` optimized | `cold` at `8c6532f` | `cold` optimized |
+|---|---:|---:|---:|---:|
+| Imports, initialization and setup (ms) | 460.5 | 411.8 | 404.4 | 438.4 |
+| Forward trace / lower (ms) | 233.8 | 230.6 | 420.9 | 417.8 |
+| Forward compile (ms) | 161.5 | 155.2 | 481.6 | 454.5 |
+| Forward execution (ms) | 95.9 | 77.2 | 95.8 | 77.5 |
+| Readout trace / lower (ms) | 32.5 | 30.8 | 18.1 | 17.8 |
+| Readout compile (ms) | 14.5 | 14.7 | 15.3 | 14.9 |
+| Readout execution (ms) | 0.57 | 0.59 | 0.53 | 0.51 |
+| Pullback trace / lower (ms) | 52.3 | 53.6 | 101.3 | 97.5 |
+| Pullback compile (ms) | 216.1 | 207.8 | 424.0 | 431.2 |
+| Pullback execution (ms) | 94.9 | 78.0 | 86.6 | 77.7 |
+| Host transfer (ms) | 0.26 | 0.20 | 0.31 | 0.30 |
+| First execution including readout and transfer (ms) | 193.8 | 154.4 | 186.1 | 156.6 |
+| **Complete first run (s)** | **1.419** | **1.251** | **2.066** | **2.046** |
+| Warm evaluation (ms) | 174.4 | 150.7 | 165.5 | 148.2 |
+
+Each row reports its own median. First execution was faster in all 11 pairs for
+both profiles. The median paired reduction was 34.7 ms for `cold-host` and 25.1 ms
+for `cold`. Complete first-run paired reductions were 123.8 ms and 12.5 ms,
+respectively. Imports and compilation varied with host load. A separate seven-pair
+run using a fresh container per process measured complete first-run medians of
+1.688 → 1.596 s for `cold-host` and 2.568 → 2.494 s for `cold`.
+
+All 72 uninstrumented cold-profile processes passed the official sensitivity and
+finite-difference checks. The maximum optimized absolute log-sensitivity error was
+`5.374237e-6` against the `1e-5` limit. Against `8c6532f`, the maximum pointwise
+relative sensitivity difference was `8.36e-10`. The maximum relative gradient L2
+difference was `5.30e-10` for `cold-host` and `8.61e-10` for `cold`.
+
+Three fresh processes per default variant produced bit-identical saved arrays.
+The three default programs (forward, readout and pullback) also had identical
+StableHLO hashes. Warm medians were 72.40 → 71.55 ms. Complete first-run medians
+were 20.747 → 23.340 s on the shared host, with most of the difference in compilation.
+
+### Host runtime
+
+The sparse factor callback normalizes each multiplier once, then reuses it in the
+trailing updates. The solve callbacks receive packed coefficients and reduce only the
+contributions to each destination. The forward pass saves the factors as JAX arrays.
+The carrier inverse eliminates 127 disjoint unit pivots on the public UIFO before
+inverting the remaining 159 × 159 block. Under `cold-host`, the optical pullback also
+groups duplicate entries and parameter indices before accumulating cotangents. These
+reductions operate on contiguous frequency vectors.
+
+Each timed evaluation runs a forward pass with saved pullback inputs, the readout, and
+one pullback. Benchmark validation runs the loss-only program four more times at
+perturbed parameters. Those runs are outside the official first-run timer. The forward
+pass calls the carrier inverse and sparse factorization once and the sparse solve six
+times. The pullback calls the sparse solve six times and reuses the forward factors.
+`cold-host` adds three entry callbacks in each pass. Between callbacks, XLA builds the
+Schur values, evaluates the refinement residuals, and expands the solutions and
+contracts the detector weights.
+
+Separate in-process timers measured the following callback totals on three fresh
+processes per variant under `cold-host`. Warm numbers average the three repeats within
+each process before taking the median across processes.
+
+| Callback, summed per program (ms) | First at `8c6532f` | First optimized | Warm at `8c6532f` | Warm optimized |
+|---|---:|---:|---:|---:|
+| Carrier inverse | 7.58 | 4.60 | 6.33 | 3.36 |
+| Core factor, root inverse, and coefficients | 14.74 | 9.95 | 14.27 | 9.24 |
+| Forward sparse solves | 23.10 | 17.25 | 25.32 | 16.76 |
+| Pullback sparse solves | 24.93 | 15.78 | 22.66 | 15.50 |
+| Optical entry evaluation | 4.84 | 5.93 | 3.75 | 3.55 |
+| Optical entry pullback | 10.48 | 7.45 | 10.58 | 7.31 |
+
+The first forward pass spent about 0.25 ms constructing private optical functions and
+about 1 ms more than warm in each of the carrier inverse and sparse factor callbacks.
+Coefficient packing reduced each forward and pullback solve program's six callback
+inputs from 77.31 MB to 46.45 MB and the factor callback's outputs from 28.29 MB to
+18.00 MB. These figures count array payloads at the CPU callback boundary. The solves
+make three writable NumPy staging copies per call for the coefficients, diagonal, and
+right-hand side.
+
+The pullback already did zero factorizations, so a registry to reuse the forward
+factorization would remove zero calls. With packed coefficients, a batch-first solve
+layout took 4.69 ms versus 2.62 ms for batch-last on a captured forward solve.
+Reciprocal multiplication took 1.04 ms versus 1.50 ms for coefficient construction.
+Direct division preserves behavior for very small pivots. Removing padding from the
+factor updates saved 0.49 ms on the captured kernel and added 0.19 ms of planning work.
