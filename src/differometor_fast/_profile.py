@@ -117,5 +117,9 @@ def static_gathers() -> bool:
     return _profile == "cold"
 
 
+def gather_transposes() -> bool:
+    return host_entries_enabled()
+
+
 def use_cold_components() -> bool:
     return _profile == "cold" and jax.default_backend() == "cpu"
