@@ -35,7 +35,17 @@ import hashlib
 import pathlib
 import shutil
 
-ENGINE = ("_engine.py", "_entries.py", "_indexing.py", "_linalg.py", "_schur.py", "_shared.py", "_sparselu.py")
+ENGINE = (
+    "_components.py",
+    "_engine.py",
+    "_entries.py",
+    "_indexing.py",
+    "_linalg.py",
+    "_profile.py",
+    "_schur.py",
+    "_shared.py",
+    "_sparselu.py",
+)
 UPSTREAM = {  # differometor files at the challenge's baseline commit
     "simulate.py": "a67c5fb0f08764037aa49ecd35bf340afc1634450db0136b20ed042a0c3a5ab9",
     "__init__.py": "505d559d5a17409680a91f555882edf23f78cbb7c98ee28845018fa9bfeba7e7",
@@ -63,27 +73,16 @@ OPTIONS = dict(kind="root", carrier_refine=3, core_refine=2, level_mode="host")
 for _item in filter(None, os.environ.get("DIFFEROMETOR_FAST_OPTS", "").split(",")):
     _key, _value = _item.split("=")
     OPTIONS[_key] = _value if _key in ("kind", "level_mode") else int(_value)
-
-# XLA:CPU compiles every fusion as its own LLVM module.  The legacy elemental emitters
-# (``use_fusion_emitters=false``) emit those modules ~2x faster than the MLIR fusion
-# emitters, and -O0 halves LLVM's share; the hot loops (sparse LU levels) run in NumPy,
-# unaffected.  Only effective when set before the CPU backend starts (``import
-# differometor`` before the first computation).
-XLA_FLAGS = "--xla_backend_optimization_level=0 --xla_cpu_use_fusion_emitters=false"
 '''
 
 INIT_PATCH = '''
 # differometor-fast: compile-time XLA flags, before the CPU backend initialises.
-import os as _os
-
 from differometor.fast import config as _fast_config
 
 if _fast_config.ENABLED:  # flags the user set explicitly win
-    _flags = _os.environ.get("XLA_FLAGS", "")
-    for _flag in _fast_config.XLA_FLAGS.split():
-        if _flag.split("=")[0] not in _flags:
-            _flags = (_flags + " " + _flag).strip()
-    _os.environ["XLA_FLAGS"] = _flags
+    from differometor.fast._profile import _merge_flags
+
+    _merge_flags()
 if _fast_config.ENABLED and _fast_config.OPTIONS["level_mode"] == "host":
     # The host level loop is a Python callback inside the executable.  With asynchronous CPU
     # dispatch on a single core, tracing or compiling the next program while it runs can

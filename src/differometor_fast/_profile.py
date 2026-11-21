@@ -1,0 +1,86 @@
+"""Process startup settings, applied before any JAX device query."""
+
+from __future__ import annotations
+
+import inspect
+import os
+import shlex
+import warnings
+from importlib.util import find_spec
+
+import jax
+from jax._src import xla_bridge
+from jax._src.lib import version as jaxlib_version
+
+_ASYNC_DISPATCH = "jax_cpu_enable_async_dispatch"
+_profile = "default"
+_synchronous_cpu_configured = False
+_cold_level_mode = "loop"
+
+
+def _cpu_compiler_flags() -> bool:
+    # Backend optimization level is process-wide. Leave it alone when JAX may
+    # select an accelerator. JAX_PLATFORMS=cpu also works on accelerator hosts.
+    platforms = jax.config.jax_platforms or jax.config.values.get("jax_platform_name")
+    if platforms:
+        return platforms == "cpu"
+    return not (find_spec("jax_plugins") or find_spec("libtpu") or os.environ.get("PJRT_NAMES_AND_LIBRARY_PATHS"))
+
+
+def _merge_flags() -> None:
+    flags = {"--xla_backend_optimization_level": "0"}
+    # JAXlib 0.9 and 0.10 support the faster-to-compile legacy CPU emitters.
+    # Newer XLA builds can abort on this flag, so limit it to those series.
+    if jaxlib_version < (0, 11):
+        flags["--xla_cpu_use_fusion_emitters"] = "false"
+    current = os.environ.get("XLA_FLAGS", "")
+    # XLA accepts a file path in place of a flag string.
+    if current.strip() and not current.lstrip().startswith("-"):
+        warnings.warn("Cold profile skipped XLA flags because XLA_FLAGS points to a file.", stacklevel=3)
+        return
+    specified = {token.partition("=")[0] for token in shlex.split(current)}
+    missing = [f"{flag}={value}" for flag, value in flags.items() if flag not in specified]
+    if missing:
+        os.environ["XLA_FLAGS"] = " ".join(filter(None, (current, *missing)))
+
+
+def configure(*, profile: str) -> None:
+    """Select ``default`` or ``cold`` for future traces in this process.
+
+    Select cold before JAX initializes its backend for faster CPU compilation
+    and synchronous CPU dispatch. Previously traced functions retain their
+    compiled program. XLA startup settings last for the life of the backend.
+    """
+    global _profile, _synchronous_cpu_configured, _cold_level_mode
+    if profile not in ("default", "cold"):
+        raise ValueError(f"profile must be 'default' or 'cold', got {profile!r}")
+    if profile == _profile:
+        return
+    if profile == "cold":
+        callback = getattr(jax, "pure_callback", None)
+        batchable = callback is not None and "vmap_method" in inspect.signature(callback).parameters
+        # The existing callback kernels broadcast over sweep rows and outer vmap
+        # axes. Without this JAX batching API, use the callback-free level loop.
+        can_configure_host = batchable and _ASYNC_DISPATCH in jax.config.values
+        if xla_bridge.backends_are_initialized():
+            warnings.warn(
+                "JAX backend already initialized. Cold profile skipped its XLA flags. "
+                "Set DIFFEROMETOR_FAST_PROFILE=cold before the first JAX device query or computation "
+                "to enable them and synchronous CPU dispatch.",
+                stacklevel=2,
+            )
+        elif _cpu_compiler_flags():
+            _merge_flags()
+            if can_configure_host:
+                jax.config.update(_ASYNC_DISPATCH, False)
+                _synchronous_cpu_configured = True
+        _cold_level_mode = "host" if can_configure_host and _synchronous_cpu_configured else "loop"
+    _profile = profile
+
+
+def cold_level_mode(backend: str) -> str | None:
+    return _cold_level_mode if _profile == "cold" and backend == "cpu" else None
+
+
+def use_cold_components() -> bool:
+    return _profile == "cold" and jax.default_backend() == "cpu"

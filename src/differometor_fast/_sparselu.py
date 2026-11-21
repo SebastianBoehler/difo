@@ -31,6 +31,7 @@ from jax import lax
 
 from . import _indexing as C
 from ._linalg import lu_solve
+from ._profile import cold_level_mode
 
 
 # ------------------------------------------------------------------ symbolic phase
@@ -270,7 +271,8 @@ def set_level_mode(mode, backend="cpu"):
 
 
 def level_mode(backend=None):
-    return _AUTO.get(backend or jax.default_backend(), "scatter")
+    backend = backend or jax.default_backend()
+    return _AUTO.get(backend) or cold_level_mode(backend) or "scatter"
 
 
 @contextlib.contextmanager
@@ -280,11 +282,15 @@ def level_mode_as(mode):
         yield
         return
     backend = jax.default_backend()
-    old = set_level_mode(mode, backend)
+    old = _AUTO.get(backend)
+    set_level_mode(mode, backend)
     try:
         yield
     finally:
-        _AUTO[backend] = old
+        if old is None:
+            _AUTO.pop(backend, None)
+        else:
+            _AUTO[backend] = old
 
 
 def _mode(mode):

@@ -13,8 +13,10 @@ differometor/simulate.py (differometor 0.0.5): the parameter expansion
 (expand_parameters), the carrier scaling and sideband-conjugation rules of the
 signal matrix, the detector-selection construction with homodyne phases, and the
 quantum-noise amplitude formula. They are re-expressed for a sparse schedule but
-follow the original's semantics line by line. Those portions are used under the
-following license:
+follow the original's semantics line by line. The cold profile's entries in
+src/differometor_fast/_components.py adapt the surface, right-side force and
+right-side optomechanical functions from differometor/components.py. Those
+portions are used under the following license:
 
 ------------------------------------------------------------------------------
 MIT License

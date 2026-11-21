@@ -14,13 +14,19 @@ Public API:
 * ``VERIFIED_CONFIGS`` -- the (size, grid, sensitivity) configurations that passed parity.
 * ``enable_startup_caches()`` -- persistent compilation cache and dfbench reference memo
   (bitwise neutral; see docs/performance.md).
+* ``configure(profile="cold")`` -- prioritize first evaluation on CPU.
 
 Requires 64-bit JAX; importing this package enables ``jax_enable_x64`` (differometor does too).
 """
 
+import os as _os
+
 import jax
 
+from ._profile import configure
+
 jax.config.update("jax_enable_x64", True)
+configure(profile=_os.environ.get("DIFFEROMETOR_FAST_PROFILE", "default"))
 
 from . import grids  # noqa: E402
 from ._cache import cache_dir, clear_caches, enable_compilation_cache, enable_startup_caches  # noqa: E402
@@ -93,6 +99,7 @@ __all__ = [
     "can_share_carrier",
     "can_share_core",
     "clear_caches",
+    "configure",
     "enable_compilation_cache",
     "enable_startup_caches",
     "fast_simulate",
