@@ -17,6 +17,8 @@ The challenge's ``benchmark.py`` runs ``jax.jit(f).lower(parameters, arrays)`` w
   ``numpy`` for ``jnp``): the build is concrete work, and eager JAX compiled ~60 one-op
   programs for it (~0.6 s);
 * imports the plotting module (plotly) on first use of ``visualize_setup`` only;
+* lets ``standardize_output`` stack array outputs, so the engine calls each component
+  function once on whole input columns instead of tracing it under ``vmap(vmap(...))``;
 * computes ``incidence_angle_right`` = cos(arcsin(s)) as sqrt((1 - s)(1 + s)), the same
   function on the principal branches without XLA's large complex-arcsin expansion
   (~100 fewer kernels in the forward program);
@@ -69,7 +71,7 @@ Environment overrides: ``DIFFEROMETOR_FAST=0`` (original solver), ``DIFFEROMETOR
 import os
 
 ENABLED = os.environ.get("DIFFEROMETOR_FAST", "1") != "0"
-OPTIONS = dict(kind="root", carrier_refine=3, core_refine=2, level_mode="host")
+OPTIONS = dict(kind="root", carrier_refine=3, core_refine=2, level_mode="host", direct_entries=1)
 for _item in filter(None, os.environ.get("DIFFEROMETOR_FAST_OPTS", "").split(",")):
     _key, _value = _item.split("=")
     OPTIONS[_key] = _value if _key in ("kind", "level_mode") else int(_value)
@@ -101,6 +103,19 @@ def __getattr__(name):  # differometor-fast: plotly is imported on first use onl
         return visualize_setup
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 '''
+
+STANDARDIZE_OLD = """    output_length = len(output)
+    if output_length < 4:
+        output.extend([0] * (4 - output_length))
+    return jnp.array(output, dtype=jnp.complex128)
+"""
+
+STANDARDIZE_NEW = """    output_length = len(output)
+    if output_length < 4:
+        output.extend([0] * (4 - output_length))
+    # differometor-fast: also stacks equally shaped array outputs (scalars: unchanged).
+    return jnp.stack(jnp.broadcast_arrays(*[jnp.asarray(o, dtype=jnp.complex128) for o in output]))
+"""
 
 ARCSIN_PATCH = '''    # differometor-fast: cos(arcsin(s)) = sqrt((1 - s)(1 + s)) on the principal branches.
     sine = refractive_index_left / refractive_index_right * jnp.sin(jnp.radians(alpha))
@@ -206,8 +221,9 @@ def simulate(*args, **kwargs):
     if not (config.ENABLED and all(_concrete(v) for v in arrays.values())):
         unwrapped = {k: (jnp.asarray(v.value) if isinstance(v, BuildArray) else v) for k, v in arrays.items()}
         return reference_simulate(optimized_parameters=x, **unwrapped)
-    from differometor.fast import _engine, _sparselu
+    from differometor.fast import _engine, _entries, _sparselu
 
+    _entries.set_direct_entries(config.OPTIONS["direct_entries"])
     o = config.OPTIONS
     arrays = {k: (v.value if isinstance(v, BuildArray) else _np.asarray(v)) for k, v in arrays.items()}
     with _sparselu.level_mode_as(o["level_mode"]):
@@ -253,7 +269,9 @@ def main():
     )
     if comp_text.count(old) != 1:
         parser.error("unexpected components.py")
-    comp.write_text(comp_text.replace(old, ARCSIN_PATCH))
+    if comp_text.count(STANDARDIZE_OLD) != 1:
+        parser.error("unexpected components.py (standardize_output)")
+    comp.write_text(comp_text.replace(old, ARCSIN_PATCH).replace(STANDARDIZE_OLD, STANDARDIZE_NEW))
 
     sim = package / "simulate.py"
     text = sim.read_text()

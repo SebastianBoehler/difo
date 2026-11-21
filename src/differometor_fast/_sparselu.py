@@ -460,41 +460,69 @@ def _solve_loop(segs, coef, x):
 # while such an executable runs can deadlock (the callback waits for the GIL, the main
 # thread for XLA's single worker); block on the results first, or set
 # ``jax_cpu_enable_async_dispatch`` to False before the backend starts.
+def _batch_last(v, lead):
+    """(*batch, *lead) -> (*lead, nb), a C-contiguous copy (one slot's / unknown's batch values
+    are contiguous).  Callback arguments may be read-only jax Arrays."""
+    v = np.asarray(v)
+    batch = v.shape[: v.ndim - len(lead)]
+    nb = int(np.prod(batch, dtype=np.int64))
+    flat = v.reshape(nb, -1).T if len(lead) == 1 else np.moveaxis(v.reshape(nb, *lead), 0, -1)
+    return np.array(flat, order="C"), batch  # always a writable copy
+
+
 def _np_factor(plan, a):
-    a = np.array(a)  # writable NumPy copy (callback arguments may arrive as jax Arrays), (..., nnz+2)
+    """The scatter form's factor levels on (..., nnz+2) values, batch axes kept last inside."""
+    shape = np.shape(a)
+    at, _ = _batch_last(a, shape[-1:])  # (nnz+2, nb), a copy
     for l_num, l_den, t, tl, td, tu, _ in plan.ffactor:
-        lv = a[..., l_num] / a[..., l_den]
-        tv = a[..., t] - np.sum(a[..., tl] / a[..., td] * a[..., tu], axis=-1)
-        a[..., l_num] = lv
-        a[..., t] = tv
-    return a
+        lv = at[l_num] / at[l_den]
+        tv = at[t] - np.sum(at[tl] / at[td] * at[tu], axis=1)
+        at[l_num] = lv
+        at[t] = tv
+    return at.T.reshape(shape)
 
 
 def _np_run(ops, offs, base, coef, x):
-    """``_run_s`` in NumPy: coef (..., C), x (..., n+1, k)."""
-    x, coef = np.array(x), np.asarray(coef)  # callback arguments may arrive as jax Arrays
-    batch = coef.shape[:-1]
+    """``_run_s`` in NumPy: coef (..., C), x (..., n+1, k); inside, the batch axes are last so
+    each level gathers whole contiguous rows."""
+    shape = np.shape(x)
+    xt, _ = _batch_last(x, shape[-2:])  # (n+1, k, nb)
+    ct, _ = _batch_last(coef, np.shape(coef)[-1:])  # (C, nb)
     for i, (t, ts, tl, _, _) in enumerate(ops):
         if not t.size:
             continue
-        c = coef[..., offs[base + i] : offs[base + i + 1]].reshape(*batch, *tl.shape)
-        x[..., t, :] = x[..., t, :] - np.sum(c[..., None] * x[..., ts, :], axis=-2)
-    return x
+        c = ct[offs[base + i] : offs[base + i + 1]].reshape(*tl.shape, 1, -1)  # (T, K, 1, nb)
+        if tl.shape[1] == 1:
+            xt[t] -= c[:, 0] * xt[ts[:, 0]]
+        else:
+            xt[t] -= np.sum(c * xt[ts], axis=1)
+    return np.moveaxis(xt, -1, 0).reshape(shape)
 
 
 def _host(fn, out, *args):
-    return jax.pure_callback(fn, jax.ShapeDtypeStruct(out.shape, out.dtype), *args, vmap_method="broadcast_all")
+    spec = jax.tree.map(lambda o: jax.ShapeDtypeStruct(o.shape, o.dtype), out)
+    return jax.pure_callback(fn, spec, *args, vmap_method="broadcast_all")
+
+
+def _np_factor_coefs(plan, a):
+    """Host factor plus both solves' L/U ratios (``lu[tl] / lu[td]``, trans 0 and 1), so the
+    solves need no XLA gather-divide of all coefficients (slow at -O0)."""
+    a = _np_factor(plan, a)
+    return (a, *(a[..., plan.scoef[k][0]] / a[..., plan.scoef[k][1]] for k in (0, 1)))
 
 
 def factor(plan: LUPlan, values, mode="auto"):
-    """values (m_in,) -> (packed L\\U (nnz+2,), root LU (m, m), root perm (m,)).  vmap for batches."""
+    """values (m_in,) -> (packed L\\U (nnz+2,), root LU (m, m), root perm (m,)).  vmap for batches.
+
+    The host form appends the solve coefficients for trans 0 and 1 (computed in the callback)."""
     v = jnp.concatenate([values, jnp.zeros(1, values.dtype), jnp.ones(1, values.dtype)])
     a = v[plan.entry_map]
     mode = _mode(mode)
     if mode == "loop":
         a = _factor_loop(plan, a)
     elif mode == "host":
-        a = _host(lambda v: _np_factor(plan, v), a, a)
+        shapes = (a, *(jnp.zeros(plan.scoef[k][0].shape, a.dtype) for k in (0, 1)))
+        a, *coefs = _host(lambda v: _np_factor_coefs(plan, v), shapes, a)
     elif mode == "elementwise":
         for den, tl, td, tu in plan.efactor:
             a = a / a[den] - jnp.sum(a[tl] / a[td] * a[tu], axis=-1)
@@ -507,6 +535,8 @@ def factor(plan: LUPlan, values, mode="auto"):
         rlu, _, rperm = lax.linalg.lu(a[plan.root_slots])
     else:
         rlu, rperm = jnp.zeros((0, 0), a.dtype), jnp.zeros(0, jnp.int32)
+    if mode == "host":  # (..., solve coefficients for trans 0 and 1)
+        return a, rlu, rperm, *coefs
     return a, rlu, rperm
 
 
@@ -527,7 +557,7 @@ def _run_s(ops, coef, x, offs, base):
 
 def solve(plan: LUPlan, factors, b, trans=0, mode="auto"):
     """Solve A x = b (trans 0), A^T x = b (1) or A^H x = b (2).  b: (n,) or (n, k)."""
-    lu, rlu, rperm = factors
+    lu, rlu, rperm = factors[:3]
     lu = jnp.conj(lu) if trans == 2 else lu
     vec = b.ndim == 1
     x = b[plan.order][:, None] if vec else b[plan.order]
@@ -536,7 +566,11 @@ def solve(plan: LUPlan, factors, b, trans=0, mode="auto"):
     ew = mode == "elementwise"
     pre, post = (plan.esolve if ew else plan.fsolve)[min(trans, 1)]
     tl, td, offs = plan.scoef[min(trans, 1)]
-    coef = lu[tl] / lu[td]  # every L/U ratio of this solve, divided once
+    if len(factors) == 5:  # host factors carry the ratios
+        coef = factors[3 + min(trans, 1)]
+        coef = jnp.conj(coef) if trans == 2 else coef
+    else:
+        coef = lu[tl] / lu[td]  # every L/U ratio of this solve, divided once
     run = _run_e if ew else _run_s
     if mode == "loop":
         lpre, lpost = loop_plan(plan)[1][min(trans, 1)]
@@ -567,7 +601,7 @@ def solve(plan: LUPlan, factors, b, trans=0, mode="auto"):
 def pivot_stats(plan: LUPlan, factors, values):
     """Static-pivot health: min |u_kk| / max|A| over sparse and root pivots, and the
     growth max(|L\\U|) / max|A|."""
-    lu, rlu, _ = factors
+    lu, rlu, _ = factors[:3]
     amax = jnp.max(jnp.abs(values), axis=-1)
     piv = jnp.abs(lu[..., plan.diag[: plan.n0]])
     big = jnp.max(jnp.abs(lu[..., : plan.nnz]), axis=-1)

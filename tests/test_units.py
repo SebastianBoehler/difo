@@ -100,6 +100,77 @@ def test_engine_level_forms_match_scatter(mode):
     np.testing.assert_allclose(out[mode][1], out["scatter"][1], rtol=1e-8, atol=1e-12 * np.abs(out["scatter"][1]).max())
 
 
+def test_direct_entries_match_vmapped(monkeypatch):
+    """set_direct_entries: same simulate outputs once standardize_output stacks arrays."""
+    import differometor.components as components
+    from differometor import run_build_step, setups
+
+    from differometor_fast import _entries
+
+    def stacking(output):
+        output = list(output) + [0] * (4 - len(output))
+        return jnp.stack(jnp.broadcast_arrays(*[jnp.asarray(o, dtype=jnp.complex128) for o in output]))
+
+    monkeypatch.setattr(components, "standardize_output", stacking)
+    setup, pairs = setups.voyager("frequency_modulation")
+    freqs = jnp.asarray(np.geomspace(20, 5000, 7)[None])
+    arrays, *_ = run_build_step(setup, [("f", "frequency")], freqs, pairs)
+    arrays = {k: v for k, v in arrays.items() if k != "optimized_parameters"}
+    x = dff.initial_parameters(arrays).real
+
+    def loss(x):
+        _, signal, noise = dff.fast_simulate(**arrays, optimized_parameters=x)
+        return jnp.mean(jnp.log(noise / jnp.abs(signal).max(0)))
+
+    out = {}
+    for direct in (False, True):
+        old = _entries.set_direct_entries(direct)
+        try:
+            out[direct] = jax.device_get(jax.jit(jax.value_and_grad(loss))(x))
+        finally:
+            _entries.set_direct_entries(old)
+    np.testing.assert_allclose(out[True][0], out[False][0], rtol=1e-14)
+    np.testing.assert_allclose(out[True][1], out[False][1], rtol=1e-12, atol=1e-14 * np.abs(out[False][1]).max())
+
+
+_HOST_REPEAT = """
+import os
+if hasattr(os, "sched_setaffinity"):
+    os.sched_setaffinity(0, sorted(os.sched_getaffinity(0))[:1])
+import jax, jax.numpy as jnp, numpy as np
+jax.config.update("jax_enable_x64", True)
+jax.config.update("jax_cpu_enable_async_dispatch", False)
+import differometor_fast as dff
+from differometor import run_build_step, setups
+from differometor_fast import _sparselu as SL
+setup, pairs = setups.voyager("space_modulation")
+arrays, *_ = run_build_step(setup, [("f", "frequency")], jnp.asarray(np.geomspace(20, 5000, 5)[None]), pairs)
+arrays = {k: v for k, v in arrays.items() if k != "optimized_parameters"}
+x = dff.initial_parameters(arrays).real
+outs = []
+with SL.level_mode_as("host"):
+    for i in range(3):
+        f = jax.jit(jax.value_and_grad(lambda x, i=i: (i + 1) * jnp.mean(jnp.log(dff.fast_simulate(**arrays, optimized_parameters=x)[2]))))
+        outs.append(f(x))  # not blocked: the next iteration traces and compiles meanwhile
+        outs.append(f(x * (1 + 1e-9)))
+jax.block_until_ready(outs)
+assert all(np.isfinite(np.asarray(v)).all() for out in outs for v in out)
+print("ok")
+"""
+
+
+def test_host_callbacks_repeat_without_deadlock():
+    """Host-form executables run back to back while the next program is traced and
+    compiled, on one CPU, with synchronous CPU dispatch (as the cold profile sets it)."""
+    import os
+    import subprocess
+    import sys
+
+    env = dict(os.environ, JAX_PLATFORMS="cpu")
+    out = subprocess.run([sys.executable, "-c", _HOST_REPEAT], env=env, capture_output=True, text=True, timeout=600)
+    assert out.returncode == 0 and out.stdout.strip().endswith("ok"), out.stderr[-2000:]
+
+
 def test_set_at_and_add_at():
     x = jnp.asarray(_rand_c(np.random.default_rng(0), 4, 6))
     v = jnp.ones((4, 2), complex) * (2 + 3j)
