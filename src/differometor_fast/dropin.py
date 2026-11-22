@@ -160,6 +160,11 @@ def simulate(
             stacklevel=2,
         )
         return REFERENCE_SIMULATE(optimized_parameters=x, **arrays)
+    if _profile.fused_enabled():
+        from . import _fused
+
+        if _fused.applicable(arrays):
+            return _fused.fused_simulate(x, arrays)
     return fast_simulate(optimized_parameters=x, **arrays, **_OPTIONS)
 
 

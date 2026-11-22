@@ -85,6 +85,12 @@ profile moves sparse LU levels to NumPy callbacks and reduces XLA compilation wo
 official single-core START Hack UIFO benchmark, first evaluation fell from **18.83 s to 3.49 s**.
 Warm evaluation rose from **70 ms to 281 ms**. See [docs/cold-start.md](docs/cold-start.md).
 
+The experimental `cold-fused` profile runs the whole simulation and its reverse pass as two
+NumPy host callbacks, so JAX compiles almost nothing. In the official single-CPU START Hack
+benchmarks (Docker on an M4 Max), first evaluation took **0.34 s on aLIGO** (upstream 13.9 s)
+and **0.45 s on the UIFO grid** (upstream 42.1 s); warm evaluation took 5.0 ms and 37.5 ms.
+First-order reverse mode only, one carrier row.
+
 ## Scope
 
 * **Drop-in functions.** Checked against differometor's pipeline with 3 float64 refinement steps

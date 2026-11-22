@@ -367,3 +367,49 @@ Rejected, with the measurement (Docker arm64, one pinned core, medians of 3–6 
 - Python imports are 0.5–0.65 s, almost all JAX's own import before the benchmark imports this
   package. The benchmark's three `jnp.asarray` conversions compile three small programs during
   setup, and the first lowering in a process builds the MLIR context.
+
+## `cold-fused` profile (experimental)
+
+`configure(profile="cold-fused")` (or `DIFFEROMETOR_FAST_PROFILE=cold-fused`) runs the whole
+simulation as one NumPy host callback and its reverse pass as a second one
+([`_fused.py`](../src/differometor_fast/_fused.py)). JAX traces only the parameter insertion,
+the linking functions and the two callbacks, so trace, lowering and compilation nearly vanish.
+The host side reuses the cold pieces: the NumPy component functions and their tape
+(`_host_entries`), and the static-pattern sparse LU (`_sparselu`, NumPy form) for the signal
+system, with one refinement step per solve. The carrier is a dense solve with three
+refinement steps. The reverse pass is the hand-written adjoint of each step. The last
+forward state is kept on the host, so the reverse pass does not solve the forward again.
+
+Limits: first-order reverse mode only (no `jax.jvp`, no Hessian-vector products), CPU only,
+and one carrier row. A carrier sweep (`carrier_changing_values` with several columns) falls
+back to the `cold-host` engine. `vmap` runs the callbacks sequentially. Outputs match the
+default engine to about 1e-10 (relative L2) and noise and power gradients to about 1e-11 on
+Voyager and aLIGO (`tests/test_fused.py`). On the public UIFO grid, sensitivity is within
+4e-10 and the gradient within 1.1e-8 of the default engine, the same as `cold-host`.
+
+### Official START Hack benchmarks
+
+Linux arm64 in Docker on an Apple M4 Max, the challenge's pinned packages (JAX 0.9.0,
+NumPy 2.5.5), one CPU (`--cpus 1`, `taskset`), `--xla_cpu_multi_thread_eigen=false`,
+interleaved fresh processes, medians. Upstream is the unmodified challenge checkout. Run with
+`scripts/benchmark_challenge.py ... --setup aligo` for `benchmark_aligo.py`.
+
+| aLIGO (101 frequencies, 29 gradients), 3 processes | Upstream | `cold-host` | `cold-fused` |
+|---|---:|---:|---:|
+| Imports (s) | 0.187 | 0.217 | 0.214 |
+| Trace, lower and compile (s) | 13.204 | 0.330 | 0.091 |
+| Forward (s) | 0.0491 | 0.0128 | 0.0051 |
+| Gradient (s) | 0.0243 | 0.0076 | 0.0054 |
+| **First-run total (s)** | **13.855** | **0.590** | **0.341** |
+| Warm evaluation (ms) | 46.9 | 13.7 | 5.0 |
+
+| UIFO 3×3 grid (101 frequencies, 193 gradients) | Upstream (1) | `cold-host` (3) | `cold-fused` (3) |
+|---|---:|---:|---:|
+| Trace, lower and compile (s) | 11.68 | 0.394 | 0.118 |
+| Forward (s) | 27.21 | 0.073 | 0.048 |
+| Gradient (s) | 2.59 | 0.058 | 0.039 |
+| **First-run total (s)** | **42.11** | **0.754** | **0.454** |
+| Warm evaluation (ms) | 13815 | 110.2 | 37.5 |
+
+All runs passed the official sensitivity and finite-difference checks. About 0.13–0.19 s of
+every first run is `import jax` itself, which the harness times.
