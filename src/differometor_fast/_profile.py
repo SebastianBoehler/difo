@@ -15,6 +15,7 @@ _ASYNC_DISPATCH = "jax_cpu_enable_async_dispatch"
 _profile = "default"
 _requested = "default"
 _host_entries = False
+_fused = False
 _synchronous_cpu_configured = False
 _cold_level_mode = "loop"
 
@@ -61,6 +62,9 @@ def _merge_flags() -> None:
 def configure(*, profile: str) -> None:
     """Select ``default``, ``cold`` or ``cold-host`` for future traces in this process.
 
+    ``cold-fused`` (experimental) runs the whole simulation and its reverse pass as two NumPy
+    host callbacks, so the traced programs hold a few equations.
+
     ``cold-host`` is ``cold`` plus NumPy evaluation of the optical entries on the host with a
     hand-written reverse pass (first-order reverse mode only; no ``jax.jvp``, no Hessian-vector
     products).
@@ -69,14 +73,15 @@ def configure(*, profile: str) -> None:
     and synchronous CPU dispatch. Previously traced functions retain their
     compiled program. XLA startup settings last for the life of the backend.
     """
-    global _profile, _requested, _host_entries, _synchronous_cpu_configured, _cold_level_mode
-    if profile not in ("default", "cold", "cold-host"):
-        raise ValueError(f"profile must be 'default', 'cold' or 'cold-host', got {profile!r}")
+    global _profile, _requested, _host_entries, _fused, _synchronous_cpu_configured, _cold_level_mode
+    if profile not in ("default", "cold", "cold-host", "cold-fused"):
+        raise ValueError(f"profile must be 'default', 'cold', 'cold-host' or 'cold-fused', got {profile!r}")
     if profile == _requested:
         return
     base = "cold" if profile.startswith("cold") else "default"
     _requested = profile
-    _host_entries = profile == "cold-host"
+    _host_entries = profile in ("cold-host", "cold-fused")
+    _fused = profile == "cold-fused"
     if base == _profile:
         return
     if base == "cold":
@@ -107,6 +112,11 @@ def cold_level_mode(backend: str) -> str | None:
 
 def host_entries_enabled() -> bool:
     return _host_entries and _profile == "cold"
+
+
+def fused_enabled() -> bool:
+    """``cold-fused``: simulate is one NumPy host callback and its VJP another (CPU only)."""
+    return _fused and host_entries_enabled() and _cold_level_mode == "host" and jax.default_backend() == "cpu"
 
 
 def numpy_build() -> bool:
