@@ -1,6 +1,9 @@
 """Run the official START Hack benchmark with the package's public drop-in API.
 
-Usage: python scripts/benchmark_challenge.py /path/to/challenge [benchmark.py options]
+Usage: python scripts/benchmark_challenge.py /path/to/challenge [--setup grid|aligo] [benchmark.py options]
+
+``--setup aligo`` runs the aLIGO workload of ``benchmark_aligo.py`` (101 frequencies,
+29 gradients) through the same harness; the default is the 3x3 UIFO grid.
 """
 
 import sys
@@ -11,6 +14,11 @@ def main():
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
     repo = Path(sys.argv.pop(1)).resolve()
+    setup_name = "grid"
+    if "--setup" in sys.argv:
+        index = sys.argv.index("--setup")
+        setup_name = sys.argv[index + 1]
+        del sys.argv[index : index + 2]
     benchmark = repo / "benchmark.py"
     source = benchmark.read_text()
     # Keep the official timers and validator. Close over the setup arrays so the
@@ -41,8 +49,11 @@ def main():
         source = source.replace(original, replacement)
 
     sys.path.insert(0, str(repo))
-    sys.argv[0] = str(benchmark)
-    exec(compile(source, str(benchmark), "exec"), {"__name__": "__main__", "__file__": str(benchmark)})
+    sys.argv[0] = str(repo / ("benchmark_aligo.py" if setup_name == "aligo" else "benchmark.py"))
+    # Run the module body (imports are timed there), then call main() as the entry point would.
+    namespace = {"__name__": "challenge_benchmark", "__file__": str(benchmark)}
+    exec(compile(source, str(benchmark), "exec"), namespace)
+    namespace["main"](setup_name=setup_name)
 
 
 if __name__ == "__main__":
