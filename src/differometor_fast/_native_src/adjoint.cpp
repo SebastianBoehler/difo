@@ -3,11 +3,10 @@
 #include <algorithm>
 
 namespace dff {
-void Model::reverse_signal(const Signal& st, const Carrier& cst, const Cx* ct_sig,
-                           const double* ct_noise, Cx* c_bar, Int row) {
+void Model::reverse_signal(const State& state, Workspace& w, const Signal& st, const Carrier& cst,
+                           const Cx* ct_sig, const double* ct_noise, Cx* c_bar, Int row) const {
     // Transposes follow JAX's bilinear cotangent convention. The noise forward
     // solves use S^H, so their adjoints use S^T and conj(S), respectively.
-    auto& w = scratch;
     w.rhs.resize(ns);
     w.x.resize(ns);
     w.y.resize(ns);
@@ -61,7 +60,7 @@ void Model::reverse_signal(const Signal& st, const Carrier& cst, const Cx* ct_si
     }
     for (Int d = 0; d < nd; ++d) {
         Cx* g = s_bar.data() + d * ns;
-        const Cx* sel = phased_selectors.data() + d * ns;
+        const Cx* sel = state.phased_selectors.data() + d * ns;
         for (Int i = 0; i < nc; ++i) {
             Cx lower = std::conj(g[nc + i]);
             c_bar[i] += g[i] * sel[i] + lower * sel[nc + i];
@@ -71,10 +70,9 @@ void Model::reverse_signal(const Signal& st, const Carrier& cst, const Cx* ct_si
     }
 }
 
-void Model::reverse_carrier(const Carrier& st, const Cx* c_bar, Cx* p_bar, bool cx) {
-    auto& w = scratch;
+void Model::reverse_carrier(Workspace& w, const Carrier& st, const Cx* c_bar, Cx* p_bar, bool cx) const {
     w.x.resize(nc);
-    solve_carrier(st, c_bar, w.x.data(), transpose);
+    solve_carrier(w, st, c_bar, w.x.data(), transpose);
     w.carrier_ct.resize(std::size_t(nc) * (nc + 1));
     for (Int i = 0; i < nc; ++i) {
         Cx* v = w.carrier_ct.data() + i * (nc + 1);
@@ -84,8 +82,10 @@ void Model::reverse_carrier(const Carrier& st, const Cx* c_bar, Cx* p_bar, bool 
     carrier_entries.adjoint(programs, st.p.data(), cx, w.carrier_ct, p_bar, w.tape);
 }
 
-void Model::reverse(const Cx* ct_c, const Cx* ct_sig, const double* ct_noise, Cx* p_bar, bool cx) {
-    auto& w = scratch;
+void Model::reverse(const State& state, Workspace& w, const Cx* ct_c, const Cx* ct_sig,
+                    const double* ct_noise, Cx* p_bar, bool cx) const {
+    const auto& carriers = state.carriers;
+    const auto& signals = state.signals;
     std::fill_n(p_bar, np, Cx{});
     w.carrier_bar.resize(std::size_t(nc_rows) * nc);
     for (Int j = 0; j < nc; ++j)
@@ -99,7 +99,7 @@ void Model::reverse(const Cx* ct_c, const Cx* ct_sig, const double* ct_noise, Cx
     for (Int r = 0; r < sweep_rows; ++r) {
         const Int cidx = nc_rows == 1 ? 0 : r;
         const auto& st = signals[r];
-        reverse_signal(st, carriers[cidx], ct_sig, ct_noise, w.carrier_bar.data() + cidx * nc, r);
+        reverse_signal(state, w, st, carriers[cidx], ct_sig, ct_noise, w.carrier_bar.data() + cidx * nc, r);
 
         w.grad_row.assign(np, {});
         const EntrySubset subset = share_entries ? swept_entries : all_entries;
@@ -115,7 +115,7 @@ void Model::reverse(const Cx* ct_c, const Cx* ct_sig, const double* ct_noise, Cx
 
         for (std::size_t i = 0; i < phases.size(); i += 2) {
             Int slot = phases[i];
-            Cx g = w.selector_ct[slot] * selectors[slot] * derivative * phase_values[i / 2];
+            Cx g = w.selector_ct[slot] * selectors[slot] * derivative * state.phase_values[i / 2];
             p_bar[phases[i + 1]] += cx ? g : Cx(g.real());
         }
     }
@@ -128,20 +128,9 @@ void Model::reverse(const Cx* ct_c, const Cx* ct_sig, const double* ct_noise, Cx
         for (Int i : signal_changing) w.grad_row[i] = {};
     }
     for (Int r = 0; r < nc_rows; ++r)
-        reverse_carrier(carriers[r], w.carrier_bar.data() + r * nc, w.grad_row.data(), cx);
+        reverse_carrier(w, carriers[r], w.carrier_bar.data() + r * nc, w.grad_row.data(), cx);
     for (Int i : carrier_changing) w.grad_row[i] = {};
     for (Int i = 0; i < np; ++i) p_bar[i] += w.grad_row[i];
 }
 
-void Model::backward(int batch, bool cx, const Cx* p, const Cx* ct_c, const Cx* ct_sig,
-                     const double* ct_noise, Cx* gradient) {
-    const std::lock_guard<std::mutex> lock(mutex);
-    // Start with the design just evaluated by forward, so its factorization can be reused.
-    while (batch-- > 0) {
-        const auto design = static_cast<std::size_t>(batch);
-        run(p + design * np, cx);
-        reverse(ct_c + design * nc * nc_rows, ct_sig + design * ns * sweep_rows,
-                ct_noise + design * nd * sweep_rows, gradient + design * np, cx);
-    }
-}
 }
