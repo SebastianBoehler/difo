@@ -433,8 +433,17 @@ The kernel builds one sparse elimination plan for each optical topology. It eval
 the component formulas, factors and refines the carrier and signal solves, and computes
 the noise and its reverse pass without leaving native code. A native context supports a
 frequency sweep or a carrier sweep and any number of detector rows. JAX `vmap` sends
-the entire batch to one callback per forward or backward pass. The context retains
-the latest design's factors for reuse by its backward pass.
+the entire batch to one callback per forward or backward pass. A shared worker pool
+evaluates independent designs in parallel. Set `DIFFEROMETOR_FAST_NATIVE_THREADS`
+before the first batch to cap the worker count, including the calling thread. The
+default uses the available logical CPUs and respects Linux CPU affinity. The kernel
+uses one worker when `XLA_FLAGS` sets `--xla_cpu_multi_thread_eigen=false` and no native
+cap is supplied.
+
+The kernel retains forward factors and intermediate solutions for the most recent
+differentiated batch, up to 128 MiB of saved state. The backward pass checks the complete
+parameter row before reuse and recomputes any missing design. Single-design calls
+reuse the context's latest single-design factors.
 
 When the shared library is absent, `cold-fused` uses the NumPy callbacks on their
 supported shapes. The device solver handles other shapes. The fused callbacks support

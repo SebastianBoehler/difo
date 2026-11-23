@@ -26,11 +26,24 @@ class Model {
         std::vector<Signal> signals;
         Vec key, phased_selectors, phase_values, signal_const, noise_const;
         bool valid = false, complex = false;
+
+        bool matches(const Cx* p, Int size, bool cx) const;
+        std::size_t bytes() const;
     };
     struct Lane {
         State state;
         Workspace scratch;
     };
+    struct CachedBatch {
+        const Model* owner = nullptr;
+        int batch = 0;
+        std::vector<std::vector<State>> slices;
+    };
+
+    static std::mutex cache_mutex;
+    static CachedBatch recent_batch;
+    CachedBatch take_cached_batch(int batch, int workers) const;
+    static void store_cached_batch(CachedBatch cache);
 
     const Int np, nc, ns, nd, nc_rows, ns_rows, sweep_rows;
     const double noise_scale;
@@ -63,7 +76,9 @@ class Model {
 
 public:
     explicit Model(const ModelSpec& spec);
-    void forward(int batch, bool cx, const Cx* p, Cx* carrier, Cx* signal, double* noise);
+    ~Model();
+    void forward(int batch, bool cx, const Cx* p, Cx* carrier, Cx* signal, double* noise,
+                 bool retain = false);
     void backward(int batch, bool cx, const Cx* p, const Cx* ct_c, const Cx* ct_sig,
                   const double* ct_noise, Cx* gradient);
 };

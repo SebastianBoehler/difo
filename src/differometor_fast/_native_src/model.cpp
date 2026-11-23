@@ -1,7 +1,6 @@
 #include "model.h"
 
 #include <algorithm>
-#include <cstring>
 #include <stdexcept>
 
 namespace dff {
@@ -147,7 +146,7 @@ void Model::run_signal(const State& state, Workspace& scratch, Signal& st,
 }
 
 void Model::run(State& state, Workspace& scratch, const Cx* p, bool cx) const {
-    if (state.valid && cx == state.complex && std::memcmp(p, state.key.data(), np * sizeof(Cx)) == 0) return;
+    if (state.matches(p, np, cx)) return;
     state.valid = false;
     auto& carriers = state.carriers;
     auto& signals = state.signals;

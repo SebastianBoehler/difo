@@ -392,11 +392,16 @@ def fused_simulate(x, a):
         return jax.pure_callback(ctx.forward, specs, p, vmap_method=vmap_method)
 
     def fwd(p):
-        return run(p), p
+        if ctx._native is None:
+            return run(p), p
+        return jax.pure_callback(native_forward, specs, p, vmap_method=vmap_method), p
 
     def bwd(p, cts):
         spec = jax.ShapeDtypeStruct(p.shape, p.dtype)
         return (jax.pure_callback(ctx.backward, spec, p, *cts, vmap_method=vmap_method),)
+
+    def native_forward(p):
+        return ctx._native.forward(p, retain=True)
 
     run.defvjp(fwd, bwd)
     carrier, signal, noise = run(row)
