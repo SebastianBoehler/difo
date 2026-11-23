@@ -21,6 +21,7 @@ from differometor.utils import calculate_powers, calculate_sensitivities
 
 from . import _engine as E
 from . import _joint as J
+from . import _profile
 from . import _sparselu as SL
 from ._shared import shared_traces_enabled, tracing_with
 from ._shareproof import _share_check, can_share_carrier, can_share_core  # noqa: F401  (public)
@@ -149,6 +150,12 @@ def make_eval_core(
     if kind not in E.KINDS:
         raise ValueError(f"kind must be one of {E.KINDS}, got {kind!r}")
     check_problem_scope(problem, allow_unverified, kind)
+    native_defaults = (
+        kind == "root"
+        and carrier_refine == E.CARRIER_REFINE
+        and core_refine == E.CORE_REFINE
+        and all(v is None for v in (share_core, joint_entries, shared_traces, level_mode))
+    )
     if share_core is None:
         share_core = can_share_core(problem)
     qa, aa, fa = dict(problem._q_arrays), dict(problem._ampl_arrays), dict(problem._freq_arrays)
@@ -162,6 +169,13 @@ def make_eval_core(
             return _core(x)
 
     def _core(x):
+        if native_defaults and _profile.fused_enabled() and SL.level_mode() == "host":
+            from . import _fused
+
+            if all(_fused._native_supported(a) for a in (qa, aa, fa)):
+                q, ampl, freq = (_fused.fused_simulate(x, a) for a in (qa, aa, fa))
+                return readout(q[0], [(*q, *qm), (*ampl, *am), (*freq, *fm)])
+
         if joint:
             sq, sa, sf = J.setup_states((qa, aa, fa), x, kind, carrier_refine, core_refine, share_carrier=share_carrier)
         else:
@@ -180,10 +194,13 @@ def make_eval_core(
             (sa["carrier"].T, signal_a.T, unused, *am),
             (sf["carrier"].T, signal_f.T, unused, *fm),
         ]
+        return readout(sq["carrier"].T, results)
+
+    def readout(carrier, results):
         sens = calculate_sensitivities(
             results, problem._sensitivity_function, problem._frequencies, problem._homodyne, problem._signal_floor
         )
-        powers = calculate_powers(sq["carrier"].T, *qm)
+        powers = calculate_powers(carrier, *qm)
         loss, penalty, violations = problem._calculate_loss(sens, problem._target_sensitivities, powers)
         return powers, loss, penalty, violations
 
