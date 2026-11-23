@@ -2,8 +2,8 @@
 
 import numpy as np
 
-from differometor_fast._indexing import cross_pairs
-from differometor_fast._sparselu import min_degree_order, symbolic_fill
+from difo._indexing import cross_pairs
+from difo._sparselu import min_degree_order, symbolic_fill
 
 
 def _reference_min_degree(pattern):

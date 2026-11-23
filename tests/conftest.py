@@ -15,14 +15,14 @@ TOL_LOSS, TOL_GRAD = 1e-12, 1e-9
 
 def pytest_configure(config):
     # A build whose model corrections fail must fail the test, not warn.
-    config.addinivalue_line("filterwarnings", "error::differometor_fast.physics.ModelWarning")
+    config.addinivalue_line("filterwarnings", "error::difo.physics.ModelWarning")
 
 
 @pytest.fixture
 def legacy_model():
     """``run_build_step`` builds differometor 0.0.5's model: for the regression tests that
     compare a build or a result with the differometor package itself."""
-    from differometor_fast import _testing
+    from difo import _testing
 
     with _testing.legacy_model():
         yield

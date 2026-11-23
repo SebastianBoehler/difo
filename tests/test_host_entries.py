@@ -5,10 +5,10 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from differometor_fast import _numpy_components as N
-from differometor_fast._components import COLD_FUNCTIONS, _cos_asin
-from differometor_fast._entries import EntryPlan
-from differometor_fast._host_entries import host_entries
+from difo import _numpy_components as N
+from difo._components import COLD_FUNCTIONS, _cos_asin
+from difo._entries import EntryPlan
+from difo._host_entries import host_entries
 
 
 def _case(group):
@@ -79,8 +79,8 @@ def test_host_entry_pullback_under_nested_vmap():
 def test_host_used_inputs_match_jaxpr_analysis():
     from differometor.components import FUNCTIONS
 
-    from differometor_fast._entries import used_inputs
-    from differometor_fast._host_entries import host_used_inputs
+    from difo._entries import used_inputs
+    from difo._host_entries import host_used_inputs
 
     for n in (7, 8, 9, 12):
         for group in range(len(FUNCTIONS)):

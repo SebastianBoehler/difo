@@ -8,14 +8,14 @@ derivatives through the same implicit linear solves.
 ## Enable the profile
 
 ```python
-import differometor_fast as df
+import difo as df
 
 df.configure(profile="cold")
 # Build the setup and call df.simulate as usual.
 ```
 
 Call `configure` before the first JAX device query or computation. To select the profile
-at import time, set `DIFFEROMETOR_FAST_PROFILE=cold`. For a CPU-only process on a machine
+at import time, set `DIFO_PROFILE=cold`. For a CPU-only process on a machine
 with accelerator plugins, also set `JAX_PLATFORMS=cpu` before importing JAX.
 
 - The profile adds `--xla_backend_optimization_level=0` to `XLA_FLAGS`. JAXlib 0.9 and
@@ -120,7 +120,7 @@ Use an unmodified challenge checkout. [`scripts/benchmark_challenge.py`](../scri
 ```bash
 for profile in default cold; do
   for repeat in 1 2 3; do
-    taskset -c 2 env DIFFEROMETOR_FAST_PROFILE="$profile" PYTHONHASHSEED=0 \
+    taskset -c 2 env DIFO_PROFILE="$profile" PYTHONHASHSEED=0 \
       XLA_FLAGS=--xla_cpu_multi_thread_eigen=false PYTHONPATH=src \
       python scripts/benchmark_challenge.py /path/to/start-hack-munich-2026 \
       --cpus 1 --repeats 3 --output "results_${profile}_${repeat}.json" \
@@ -188,7 +188,7 @@ keeps the factors in JAX arrays.
 
 ## `cold-host` profile (experimental)
 
-`configure(profile="cold-host")` (or `DIFFEROMETOR_FAST_PROFILE=cold-host`) is `cold` plus
+`configure(profile="cold-host")` (or `DIFO_PROFILE=cold-host`) is `cold` plus
 NumPy evaluation of the optical matrix entries on the host with a hand-written reverse pass.
 The forward and gradient XLA programs shrink (optimized entry HLO 894 -> 346 forward, 1083 -> 532
 backward), which removes about 0.9 s of trace, lowering and compile time.
@@ -370,9 +370,9 @@ Rejected, with the measurement (Docker arm64, one pinned core, medians of 3–6 
 
 ## `cold-fused` profile (experimental)
 
-`configure(profile="cold-fused")` (or `DIFFEROMETOR_FAST_PROFILE=cold-fused`) runs the whole
+`configure(profile="cold-fused")` (or `DIFO_PROFILE=cold-fused`) runs the whole
 simulation as one NumPy host callback and its reverse pass as a second one
-([`_fused.py`](../src/differometor_fast/_fused.py)). JAX traces only the parameter insertion,
+([`_fused.py`](../src/difo/_fused.py)). JAX traces only the parameter insertion,
 the linking functions and the two callbacks, so trace, lowering and compilation nearly vanish.
 The host side reuses the cold pieces: the NumPy component functions and their tape
 (`_host_entries`), and the static-pattern sparse LU (`_sparselu`, NumPy form) for the signal
@@ -434,7 +434,7 @@ the component formulas, factors and refines the carrier and signal solves, and c
 the noise and its reverse pass without leaving native code. A native context supports a
 frequency sweep or a carrier sweep and any number of detector rows. JAX `vmap` sends
 the entire batch to one callback per forward or backward pass. A shared worker pool
-evaluates independent designs in parallel. Set `DIFFEROMETOR_FAST_NATIVE_THREADS`
+evaluates independent designs in parallel. Set `DIFO_NATIVE_THREADS`
 before the first batch to cap the worker count, including the calling thread. The
 default uses the available logical CPUs and respects Linux CPU affinity. The kernel
 uses one worker when `XLA_FLAGS` sets `--xla_cpu_multi_thread_eigen=false` and no native

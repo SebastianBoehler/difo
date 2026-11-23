@@ -104,8 +104,8 @@ They agree to 1e-10 or better except in four places, each with a small fix in di
    vacuum. Voyager with the squeezer removed has 25× too little quantum noise. Fix: add the
    ports of those two components to `all_ports`.
 
-`differometor_fast` builds with all four (three as edits of the built arrays in
-`differometor_fast.physics`, the third in `reflectivity_right` itself); with them every matrix
+`difo` builds with all four (three as edits of the built arrays in
+`difo.physics`, the third in `reflectivity_right` itself); with them every matrix
 entry agrees with Finesse's to 7e-13.
 
 ---

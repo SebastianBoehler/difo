@@ -9,14 +9,14 @@ setups, and lists every disagreement with its cause and size.
 Finesse and differometor are not dependencies. To rerun anything here:
 
 ```bash
-uv venv fin --python 3.12 && uv pip install --python fin/bin/python finesse ipython differometor differometor-fast
+uv venv fin --python 3.12 && uv pip install --python fin/bin/python finesse ipython differometor difo
 fin/bin/python scripts/finesse_suite.py --out results.json --markdown table.md   # all 34 cases, ~10 min
 fin/bin/python -m pytest tests/test_finesse.py                                   # the same as tests
 ```
 
 ## How the comparison works
 
-`differometor_fast.finesse_reference` translates a `Setup` into a `finesse.Model`
+`difo.finesse_reference` translates a `Setup` into a `finesse.Model`
 (`to_finesse`) and maps every unknown to a Finesse node:
 
 | this package (and differometor) | Finesse |
@@ -59,7 +59,7 @@ of a model; it separates a solver's rounding from a model difference.
 | C3 | **Back surface of a tilted beamsplitter between two refractive indices.** `reflectivity_right` calls Snell's law with the two indices exchanged. | Any beamsplitter with `n_left ≠ n_right`, `alpha ≠ 0`, `tuning ≠ 0`. None of the stock setups (all indices 1). | Matrix entry 22 %; power 5 %, transfer function 4 %, quantum noise 3 % in the probe setup. |
 | C4 | **No vacuum at open ports of `directional_beamsplitter` and `nothing`.** Only mirror and beamsplitter ports get vacuum; Finesse injects it at every unconnected input. | Quantum noise of any readout the port reaches. Voyager's two open isolator ports are dumped, so stock Voyager is unaffected (9e-11). | A `nothing` in front of a photodiode: noise **53 %** low. Voyager with the squeezer removed (the isolator's injection port open): noise **96 %** low, i.e. 25× too small. |
 
-This package corrects all four (`differometor_fast.physics`; C3 in the component function
+This package corrects all four (`difo.physics`; C3 in the component function
 `reflectivity_right`, the others in the arrays the builder returns). Its matrix entries agree
 with Finesse's to ≤ 7e-13 on 30 of the 34 cases and to 2e-10 on the four Voyager cases (the
 remainder is Finesse's own float64 carrier inside its signal matrix), and no entry exists on
@@ -154,12 +154,12 @@ Reading the table:
 ## The model in this package
 
 ```python
-import differometor_fast as dff
+import difo
 
-arrays, *meta = dff.run_build_step(setup, pairs, values)        # Finesse's model, always
-problem = dff.make_uifo_problem(size=3, topology_seed=7)         # a dfbench problem on it
+arrays, *meta = difo.run_build_step(setup, pairs, values)        # Finesse's model, always
+problem = difo.make_uifo_problem(size=3, topology_seed=7)         # a dfbench problem on it
 
-from differometor_fast import physics
+from difo import physics
 physics.differences(setup)      # the open ports and the couplings that differ from differometor's build
 ```
 

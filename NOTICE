@@ -1,4 +1,4 @@
-differometor-fast
+difo
 Copyright (c) 2026 Sebastian Boehler. Licensed under the MIT License (see LICENSE).
 
 This project includes code from Differometor
@@ -6,26 +6,26 @@ This project includes code from Differometor
 frequency-domain interferometer simulator by the Artificial Scientist Lab.
 It does not depend on the differometor package at run time.
 
-Copied from differometor 0.0.5 with the changes marked "differometor-fast:" in each
+Copied from differometor 0.0.5 with the changes marked "difo:" in each
 file (the array namespace import, the linking-function registry, the import of
 Plotly, and the angle of the reflection at the back surface of a beamsplitter):
 
-  src/differometor_fast/components.py   from differometor/components.py
-  src/differometor_fast/setups.py       from differometor/setups.py
-  src/differometor_fast/build.py        from differometor/build.py
-  src/differometor_fast/utils.py        from differometor/utils.py
-  src/differometor_fast/plot.py         from differometor/plot.py
-  src/differometor_fast/_dense.py       from differometor/simulate.py (simulate and its helpers)
+  src/difo/components.py   from differometor/components.py
+  src/difo/setups.py       from differometor/setups.py
+  src/difo/build.py        from differometor/build.py
+  src/difo/utils.py        from differometor/utils.py
+  src/difo/plot.py         from differometor/plot.py
+  src/difo/_dense.py       from differometor/simulate.py (simulate and its helpers)
 
-Derived from differometor 0.0.5: src/differometor_fast/dropin.py follows
+Derived from differometor 0.0.5: src/difo/dropin.py follows
 differometor/simulate.py in the signatures and bodies of run_build_step,
-run_simulation_step, run and run_setups. Portions of src/differometor_fast/_engine.py
+run_simulation_step, run and run_setups. Portions of src/difo/_engine.py
 are derived from differometor/simulate.py: the parameter expansion
 (expand_parameters), the carrier scaling and sideband-conjugation rules of the
 signal matrix, the detector-selection construction with homodyne phases, and the
 quantum-noise amplitude formula. They are re-expressed for a sparse schedule but
 follow the original's semantics line by line. The cold profile's entries in
-src/differometor_fast/_components.py adapt the surface, right-side force and
+src/difo/_components.py adapt the surface, right-side force and
 right-side optomechanical functions from differometor/components.py. All of the
 above is used under the following license:
 
@@ -53,12 +53,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ------------------------------------------------------------------------------
 
-The dfbench integration (src/differometor_fast/uifo.py) mirrors the evaluation
+The dfbench integration (src/difo/uifo.py) mirrors the evaluation
 body of dfbench.problems.uifo.uifo_problem.UIFOProblem._eval_core from dfbench
 0.3.3 (https://github.com/artificial-scientist-lab/Differometor-Benchmark,
 MIT License, Copyright (c) 2025 Artificial Scientist Lab) and calls dfbench's own
 code for everything else. dfbench is an optional dependency.
 
-The private helper jax._src.lax.linalg.lu_solve is not used; src/differometor_fast/_linalg.py
+The private helper jax._src.lax.linalg.lu_solve is not used; src/difo/_linalg.py
 re-implements the LU solve from public JAX primitives (JAX: Apache License 2.0,
 Copyright The JAX Authors).

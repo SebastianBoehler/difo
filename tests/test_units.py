@@ -7,10 +7,10 @@ import pytest
 from conftest import problem
 from jax import lax
 
-import differometor_fast as dff
-from differometor_fast import _indexing as C
-from differometor_fast import _sparselu as SL
-from differometor_fast._linalg import lu_solve
+import difo
+from difo import _indexing as C
+from difo import _sparselu as SL
+from difo._linalg import lu_solve
 
 
 def _rand_c(rng, *shape):
@@ -86,7 +86,10 @@ def test_host_pivot_stats_match_scatter():
     rows, cols, vals, dense = _sparse_system(rng)
     plan = SL.make_lu_plan(dense.shape[0], rows, cols)
     v = jnp.asarray(vals[None] * (1 + 0.1 * rng.random((3, 1))))
-    stats = {m: jax.jit(jax.vmap(lambda x, m=m: SL.pivot_stats(plan, SL.factor(plan, x, m), x)))(v) for m in ("scatter", "host")}
+    stats = {
+        m: jax.jit(jax.vmap(lambda x, m=m: SL.pivot_stats(plan, SL.factor(plan, x, m), x)))(v)
+        for m in ("scatter", "host")
+    }
     for got, want in zip(stats["host"], stats["scatter"]):
         np.testing.assert_allclose(np.asarray(got), np.asarray(want), rtol=1e-12)
 
@@ -119,10 +122,10 @@ def test_engine_level_forms_match_scatter(mode):
     freqs = jnp.asarray(np.geomspace(20, 5000, 12)[None])
     arrays, *_ = run_build_step(setup, [("f", "frequency")], freqs, pairs)
     arrays = {k: v for k, v in arrays.items() if k != "optimized_parameters"}
-    x = dff.initial_parameters(arrays).real
+    x = difo.initial_parameters(arrays).real
 
     def loss(x):
-        _, _, noise = dff.fast_simulate(**arrays, optimized_parameters=x)
+        _, _, noise = difo.fast_simulate(**arrays, optimized_parameters=x)
         return jnp.mean(jnp.log(noise))
 
     out = {}
@@ -138,17 +141,17 @@ def test_direct_entries_match_vmapped():
     import differometor.components as components
     from differometor import run_build_step, setups
 
-    from differometor_fast import _entries
+    from difo import _entries
 
     standardize = components.standardize_output
     setup, pairs = setups.voyager("frequency_modulation")
     freqs = jnp.asarray(np.geomspace(20, 5000, 7)[None])
     arrays, *_ = run_build_step(setup, [("f", "frequency")], freqs, pairs)
     arrays = {k: v for k, v in arrays.items() if k != "optimized_parameters"}
-    x = dff.initial_parameters(arrays).real
+    x = difo.initial_parameters(arrays).real
 
     def loss(x):
-        _, signal, noise = dff.fast_simulate(**arrays, optimized_parameters=x)
+        _, signal, noise = difo.fast_simulate(**arrays, optimized_parameters=x)
         return jnp.mean(jnp.log(noise / jnp.abs(signal).max(0)))
 
     assert not _entries.direct_entries_enabled()  # default profile
@@ -167,8 +170,8 @@ def test_direct_entries_match_vmapped():
 def test_direct_entries_cover_differometor_and_cold_functions():
     from differometor.components import FUNCTIONS
 
-    from differometor_fast import _entries
-    from differometor_fast._components import COLD_FUNCTIONS
+    from difo import _entries
+    from difo._components import COLD_FUNCTIONS
 
     for function in {*FUNCTIONS, *COLD_FUNCTIONS}:
         assert _entries._column_function(function) is not None, function.__name__
@@ -189,7 +192,7 @@ def _scalar_only_component(parameters):
 
 @pytest.mark.parametrize("function", [_reducing_component, _scalar_only_component])
 def test_direct_entries_fall_back_to_vmap(monkeypatch, function):
-    from differometor_fast import _entries
+    from difo import _entries
 
     monkeypatch.setattr(_entries, "used_inputs", lambda g, n: (True,) * n)
     assert _entries._columns_ok(function, 2) == (function is _scalar_only_component)
@@ -207,17 +210,17 @@ if hasattr(os, "sched_setaffinity"):
 import jax, jax.numpy as jnp, numpy as np
 jax.config.update("jax_enable_x64", True)
 jax.config.update("jax_cpu_enable_async_dispatch", False)
-import differometor_fast as dff
+import difo
 from differometor import run_build_step, setups
-from differometor_fast import _sparselu as SL
+from difo import _sparselu as SL
 setup, pairs = setups.voyager("space_modulation")
 arrays, *_ = run_build_step(setup, [("f", "frequency")], jnp.asarray(np.geomspace(20, 5000, 5)[None]), pairs)
 arrays = {k: v for k, v in arrays.items() if k != "optimized_parameters"}
-x = dff.initial_parameters(arrays).real
+x = difo.initial_parameters(arrays).real
 outs = []
 with SL.level_mode_as("host"):
     for i in range(3):
-        f = jax.jit(jax.value_and_grad(lambda x, i=i: (i + 1) * jnp.mean(jnp.log(dff.fast_simulate(**arrays, optimized_parameters=x)[2]))))
+        f = jax.jit(jax.value_and_grad(lambda x, i=i: (i + 1) * jnp.mean(jnp.log(difo.fast_simulate(**arrays, optimized_parameters=x)[2]))))
         outs.append(f(x))  # not blocked: the next iteration traces and compiles meanwhile
         outs.append(f(x * (1 + 1e-9)))
 jax.block_until_ready(outs)
@@ -252,35 +255,42 @@ def test_set_at_and_add_at():
 
 def test_problem_scope_rejects_other_problems():
     with pytest.raises(NotImplementedError):
-        dff.make_eval_core(object())
+        difo.make_eval_core(object())
 
 
 def test_bad_kind():
     with pytest.raises(ValueError):
-        dff.make_eval_core(problem(42), kind="sparse")
+        difo.make_eval_core(problem(42), kind="sparse")
 
 
 @pytest.mark.slow
 def test_health_screen_and_auto_kind():
     from dfbench.problems.uifo.uifo_problem import UIFOProblem
 
-    from differometor_fast.health import screen
+    from difo.health import screen
 
     rep = screen(problem(42), n_random=1, n_edge=1)
     assert rep["ok"] and rep["share_core"] and rep["backward"] < 1e-12, rep
     prob = UIFOProblem(size=3, topology_seed=42)
-    dff.patch_uifo_problem(prob, "auto", screen_kwargs=dict(n_random=1, n_edge=1))
+    difo.patch_uifo_problem(prob, "auto", screen_kwargs=dict(n_random=1, n_edge=1))
     assert prob._fast_info["kind"] == "root" and prob._fast_info["screen"]["ok"]
     with pytest.raises(RuntimeError):
-        dff.patch_uifo_problem(prob)
+        difo.patch_uifo_problem(prob)
 
 
 @pytest.mark.parametrize(
     "shape, axis, ishape",
-    [((7, 9), 1, (4,)), ((7, 9), 0, (3,)), ((5, 6, 2), 1, (2, 3)), ((5, 6, 2), -1, (3,)), ((8,), 0, ()), ((5, 6), 1, (0,))],
+    [
+        ((7, 9), 1, (4,)),
+        ((7, 9), 0, (3,)),
+        ((5, 6, 2), 1, (2, 3)),
+        ((5, 6, 2), -1, (3,)),
+        ((8,), 0, ()),
+        ((5, 6), 1, (0,)),
+    ],
 )
 def test_static_gather_matches_indexing(monkeypatch, shape, axis, ishape):
-    from differometor_fast import _profile
+    from difo import _profile
 
     rng = np.random.default_rng(len(shape) + axis)
     x = jnp.asarray(rng.normal(size=shape) + 1j * rng.normal(size=shape))

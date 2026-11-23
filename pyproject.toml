@@ -58,13 +58,13 @@ Issues = "https://github.com/SebastianBoehler/difo/issues"
 Changelog = "https://github.com/SebastianBoehler/difo/blob/main/CHANGELOG.md"
 
 [tool.hatch.version]
-path = "src/differometor_fast/__init__.py"
+path = "src/difo/__init__.py"
 
 [tool.hatch.build]
 exclude = ["**/_native_kernel-*"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/differometor_fast"]
+packages = ["src/difo"]
 
 [tool.hatch.build.targets.wheel.hooks.custom]
 path = "scripts/hatch_build.py"

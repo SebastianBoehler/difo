@@ -26,7 +26,7 @@ The challenge's ``benchmark.py`` runs ``jax.jit(f).lower(parameters, arrays)`` w
   sparse LU level loop on the host, ``--xla_backend_optimization_level=0``,
   ``--xla_cpu_use_fusion_emitters=false``.
 
-``DIFFEROMETOR_FAST=0`` in the environment restores the original solver.  The patch is
+``DIFO=0`` in the environment restores the original solver.  The patch is
 idempotent on an unmodified checkout and refuses to patch a modified one.
 """
 
@@ -55,30 +55,30 @@ UPSTREAM = {  # differometor files at the challenge's baseline commit
     "components.py": "2e857e19d468d94b46594f71a76221d9d8b677bad05f6cf03b9e57b0e1613593",
 }
 
-FAST_INIT = '''"""differometor-fast engine (vendored): exact sparse Schur / LU solver for ``simulate``.
+FAST_INIT = '''"""difo engine (vendored): exact sparse Schur / LU solver for ``simulate``.
 
 See ``differometor.simulate.simulate`` and ``config.py``.  Source:
-https://github.com/SebastianBoehler/differometor-fast
+https://github.com/SebastianBoehler/difo
 """
 '''
 
 CONFIG = '''"""Engine options of the patched ``differometor.simulate`` (read once, at first use).
 
-Environment overrides: ``DIFFEROMETOR_FAST=0`` (original solver), ``DIFFEROMETOR_FAST_OPTS``
+Environment overrides: ``DIFO=0`` (original solver), ``DIFO_OPTS``
 (comma-separated ``key=value``: kind, carrier_refine, core_refine, level_mode).
 """
 
 import os
 
-ENABLED = os.environ.get("DIFFEROMETOR_FAST", "1") != "0"
+ENABLED = os.environ.get("DIFO", "1") != "0"
 OPTIONS = dict(kind="root", carrier_refine=3, core_refine=2, level_mode="host", direct_entries=1)
-for _item in filter(None, os.environ.get("DIFFEROMETOR_FAST_OPTS", "").split(",")):
+for _item in filter(None, os.environ.get("DIFO_OPTS", "").split(",")):
     _key, _value = _item.split("=")
     OPTIONS[_key] = _value if _key in ("kind", "level_mode") else int(_value)
 '''
 
-INIT_PATCH = '''
-# differometor-fast: compile-time XLA flags, before the CPU backend initialises.
+INIT_PATCH = """
+# difo: compile-time XLA flags, before the CPU backend initialises.
 from differometor.fast import config as _fast_config
 
 if _fast_config.ENABLED:  # flags the user set explicitly win
@@ -92,17 +92,17 @@ if _fast_config.ENABLED and _fast_config.OPTIONS["level_mode"] == "host":
     import jax as _jax
 
     _jax.config.update("jax_cpu_enable_async_dispatch", False)
-'''
+"""
 
-LAZY_PLOT = '''
+LAZY_PLOT = """
 
-def __getattr__(name):  # differometor-fast: plotly is imported on first use only
+def __getattr__(name):  # difo: plotly is imported on first use only
     if name == "visualize_setup":
         from differometor.plot import visualize_setup
 
         return visualize_setup
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-'''
+"""
 
 STANDARDIZE_OLD = """    output_length = len(output)
     if output_length < 4:
@@ -113,18 +113,18 @@ STANDARDIZE_OLD = """    output_length = len(output)
 STANDARDIZE_NEW = """    output_length = len(output)
     if output_length < 4:
         output.extend([0] * (4 - output_length))
-    # differometor-fast: also stacks equally shaped array outputs (scalars: unchanged).
+    # difo: also stacks equally shaped array outputs (scalars: unchanged).
     return jnp.stack(jnp.broadcast_arrays(*[jnp.asarray(o, dtype=jnp.complex128) for o in output]))
 """
 
-ARCSIN_PATCH = '''    # differometor-fast: cos(arcsin(s)) = sqrt((1 - s)(1 + s)) on the principal branches.
+ARCSIN_PATCH = """    # difo: cos(arcsin(s)) = sqrt((1 - s)(1 + s)) on the principal branches.
     sine = refractive_index_left / refractive_index_right * jnp.sin(jnp.radians(alpha))
     return jnp.sqrt((1 - sine) * (1 + sine))
-'''
+"""
 
 SIMULATE_PATCH = '''
 
-# --------------------------------------------------------------------------- differometor-fast
+# --------------------------------------------------------------------------- difo
 import hashlib as _hashlib
 import inspect as _inspect
 
@@ -210,7 +210,7 @@ def _concrete(value):
 
 
 def simulate(*args, **kwargs):
-    """``reference_simulate``, solved by the differometor-fast engine when the build arrays
+    """``reference_simulate``, solved by the difo engine when the build arrays
     are concrete (as returned by ``run_build_step``, also when passed through jit).
 
     Same arguments and outputs: ``(carrier.T, signal.T, noise)``."""
@@ -240,7 +240,7 @@ def main():
     parser.add_argument("checkout", type=pathlib.Path)
     args = parser.parse_args()
     package = args.checkout.resolve() / "differometor"
-    source = pathlib.Path(__file__).resolve().parents[1] / "src" / "differometor_fast"
+    source = pathlib.Path(__file__).resolve().parents[1] / "src" / "difo"
     for name, digest in UPSTREAM.items():
         if sha256(package / name) != digest:
             parser.error(f"{package / name} is not the challenge's unmodified file")
@@ -280,7 +280,7 @@ def main():
     old = "import jax.numpy as jnp\n"
     if build_text.count(old) != 1:
         parser.error("unexpected build.py")
-    build.write_text(build_text.replace(old, "import numpy as jnp  # differometor-fast: the build is concrete NumPy work\n"))
+    build.write_text(build_text.replace(old, "import numpy as jnp  # difo: the build is concrete NumPy work\n"))
 
     replacements = [
         ("def simulate(\n", "def reference_simulate(\n"),

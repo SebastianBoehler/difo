@@ -1,4 +1,4 @@
-"""``import differometor_fast as df`` in place of ``import differometor as df``.
+"""``import difo as df`` in place of ``import differometor as df``.
 
 The entry points are compared with the dense solver with 3 float64 refinement steps on every
 solve (the refined reference) on the Voyager and aLIGO setups, in all three modulation modes,
@@ -16,9 +16,9 @@ import pytest
 from conftest import rel
 from differometor import setups
 
-import differometor_fast as df
-from differometor_fast import _dense as REFERENCE
-from differometor_fast import dropin
+import difo as df
+from difo import _dense as REFERENCE
+from difo import dropin
 
 DIFFEROMETOR = sys.modules["differometor.simulate"]
 MODES = ["space_modulation", "amplitude_modulation", "frequency_modulation"]

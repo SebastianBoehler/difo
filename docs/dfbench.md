@@ -5,21 +5,21 @@ difo provides the evaluation core for the UIFO problem of
 `pip install "difo[dfbench]"`.
 
 ```python
-import difo as dff
+import difo
 
 # A genuine dfbench Objective with the fast core
-obj = dff.make_fast_objective(topology_seed=1491006541, max_time=3600, verbose=0)
+obj = difo.make_fast_objective(topology_seed=1491006541, max_time=3600, verbose=0)
 loss, grad = obj.value_and_grad(z)
 
 # Patch an existing UIFOProblem in place (before building the Objective)
 from dfbench.problems.uifo.uifo_problem import UIFOProblem
-problem = dff.patch_uifo_problem(UIFOProblem(size=3, topology_seed=42))          # kind="root"
-problem = dff.patch_uifo_problem(UIFOProblem(size=3, topology_seed=42), "auto")  # health screen
+problem = difo.patch_uifo_problem(UIFOProblem(size=3, topology_seed=42))          # kind="root"
+problem = difo.patch_uifo_problem(UIFOProblem(size=3, topology_seed=42), "auto")  # health screen
 
 # Another frequency grid (dfbench fixes 20-5000 Hz; GridUIFOProblem swaps the grid)
-dff.grids.grid_ids()                                   # "dfbench:broadband", "gravitune:4_8", ...
-obj = dff.make_fast_objective(42, problem_kwargs={"frequency_grid": "gravitune:post_merger"})
-problem = dff.patch_uifo_problem(dff.make_uifo_problem("gravitune:4_8", topology_seed=42), "dense")
+difo.grids.grid_ids()                                   # "dfbench:broadband", "gravitune:4_8", ...
+obj = difo.make_fast_objective(42, problem_kwargs={"frequency_grid": "gravitune:post_merger"})
+problem = difo.patch_uifo_problem(difo.make_uifo_problem("gravitune:4_8", topology_seed=42), "dense")
 ```
 
 `make_uifo_problem(grid, ...)` returns the plain `UIFOProblem` for the default grid and

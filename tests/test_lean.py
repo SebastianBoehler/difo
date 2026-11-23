@@ -9,7 +9,7 @@ from conftest import TOL_GRAD, TOL_LOSS, points, problem
 
 
 def test_same_s_and_carrier_proofs():
-    from differometor_fast import _shareproof as P
+    from difo import _shareproof as P
 
     prob = problem(1491006541)
     q, a, f = dict(prob._q_arrays), dict(prob._ampl_arrays), dict(prob._freq_arrays)
@@ -19,9 +19,9 @@ def test_same_s_and_carrier_proofs():
 
 
 def test_proofs_reject_a_difference_that_reaches_s():
-    from differometor_fast import _engine as E
-    from differometor_fast import _shareproof as P
-    from differometor_fast._entries import make_entry_plan
+    from difo import _engine as E
+    from difo import _shareproof as P
+    from difo._entries import make_entry_plan
 
     prob = problem(1491006541)
     a, f = dict(prob._ampl_arrays), dict(prob._freq_arrays)
@@ -50,7 +50,7 @@ def test_proofs_reject_a_difference_that_reaches_s():
 
 @pytest.mark.slow
 def test_share_proof_matches_guard():
-    from differometor_fast import _shareproof as P
+    from difo import _shareproof as P
 
     for seed in (42, 2140138500):
         prob = problem(seed)
@@ -58,7 +58,7 @@ def test_share_proof_matches_guard():
 
 
 def test_level_mode_settings():
-    from differometor_fast import _sparselu as SL
+    from difo import _sparselu as SL
 
     with pytest.raises(ValueError):
         SL.set_level_mode("bogus")
@@ -71,7 +71,7 @@ def test_level_mode_settings():
 def test_scatter_factor_and_solve_match_elementwise():
     import jax.numpy as jnp
 
-    from differometor_fast import _sparselu as SL
+    from difo import _sparselu as SL
 
     rng = np.random.default_rng(0)
     n = 40
@@ -91,8 +91,8 @@ def test_scatter_factor_and_solve_match_elementwise():
 def test_used_inputs_and_sweep_dependence():
     from differometor.components import FUNCTIONS
 
-    from differometor_fast import _engine as E
-    from differometor_fast._entries import make_entry_plan, used_inputs
+    from difo import _engine as E
+    from difo._entries import make_entry_plan, used_inputs
 
     names = [f.__name__ for f in FUNCTIONS]
     assert used_inputs(names.index("force_calculation_right"), 7) == (True,) * 3 + (False,) * 4
@@ -116,8 +116,8 @@ def test_used_inputs_and_sweep_dependence():
 
 @pytest.mark.slow
 def test_level_forms_and_joint_agree():
-    import differometor_fast as dff
-    from differometor_fast import reference as R
+    import difo
+    from difo import reference as R
 
     prob = problem(1428616627)
     pts = points(1428616627, prob)
@@ -128,7 +128,7 @@ def test_level_forms_and_joint_agree():
         "elementwise": dict(level_mode="elementwise"),
         "joint": dict(joint_entries=True),
     }.items():
-        core = dff.make_eval_core(prob, **kw)
+        core = difo.make_eval_core(prob, **kw)
         assert core.info["share_carrier"] and core.info["level_mode"] == kw.get("level_mode", "scatter")
         f = jax.jit(jax.vmap(jax.value_and_grad(R.objective_x(prob, core), has_aux=True)))
         out[name] = jax.device_get(f(xs))

@@ -15,7 +15,7 @@ from conftest import points, problem
 
 
 def test_shared_toggle_returns_plain_function():
-    from differometor_fast import _shared
+    from difo import _shared
 
     old = _shared.set_shared_traces(False)
     try:
@@ -31,18 +31,18 @@ def test_shared_toggle_returns_plain_function():
 
 
 def test_clear_caches():
-    import differometor_fast as dff
-    from differometor_fast import _cache, _fused, _shared
+    import difo
+    from difo import _cache, _fused, _shared
 
     _shared.shared("k", object(), lambda x: x)
     _cache._MEMO["k"] = True
     _fused._CONTEXTS["k"] = object()
-    dff.clear_caches(jax_caches=False)
+    difo.clear_caches(jax_caches=False)
     assert not _shared._CACHE and not _cache._MEMO and not _fused._CONTEXTS
 
 
 def test_memo_bool_disk(tmp_path):
-    from differometor_fast import _cache
+    from difo import _cache
 
     calls = []
 
@@ -60,8 +60,8 @@ def test_memo_bool_disk(tmp_path):
 _CHILD = textwrap.dedent("""
     import json, sys
     import jax, jax.numpy as jnp
-    import differometor_fast as dff
-    dff.enable_compilation_cache(sys.argv[1])
+    import difo
+    difo.enable_compilation_cache(sys.argv[1])
     hits = []
     jax.monitoring.register_event_listener(lambda e, **k: hits.append(e) if "cache_hits" in e else None)
     f = jax.jit(lambda x: jnp.linalg.solve(x @ x.T + 3 * jnp.eye(4), jnp.sin(x[:, 0])))
@@ -92,8 +92,8 @@ def test_reference_memo_bitwise(tmp_path):
     """dfbench's own construction (``fast_build=False``) with its Voyager reference reused."""
     import dfbench.problems.uifo.uifo_problem as up
 
-    import differometor_fast as dff
-    from differometor_fast import _cache
+    import difo
+    from difo import _cache
 
     plain = problem(42)
     calls = []
@@ -105,10 +105,10 @@ def test_reference_memo_bitwise(tmp_path):
 
     up.run_setups = counting
     try:
-        first = dff.make_uifo_problem(size=3, topology_seed=42, reference_cache=tmp_path, fast_build=False)
+        first = difo.make_uifo_problem(size=3, topology_seed=42, reference_cache=tmp_path, fast_build=False)
         _cache._MEMO.clear()  # force the disk path
-        second = dff.make_uifo_problem(size=3, topology_seed=42, reference_cache=tmp_path, fast_build=False)
-        third = dff.make_uifo_problem(size=3, topology_seed=42, reference_cache="memory", fast_build=False)
+        second = difo.make_uifo_problem(size=3, topology_seed=42, reference_cache=tmp_path, fast_build=False)
+        third = difo.make_uifo_problem(size=3, topology_seed=42, reference_cache="memory", fast_build=False)
     finally:
         up.run_setups = original
     assert len(calls) == 1 and up.run_setups is original
@@ -120,31 +120,31 @@ def test_reference_memo_bitwise(tmp_path):
 @pytest.mark.slow
 def test_share_core_memo_same_decision(monkeypatch):
     """With the static proof disabled, the numerical guard decides and its memo is used."""
-    import differometor_fast as dff
-    from differometor_fast import _cache, _shareproof, uifo
+    import difo
+    from difo import _cache, _shareproof, uifo
 
     prob = problem(2026)
     vars(prob).pop("_fast_share_core", None)
     expect = uifo._share_check(prob, 3, 12345)
     monkeypatch.setattr(_shareproof, "same_s", lambda a, f: False)
     _cache._MEMO.clear()
-    assert dff.can_share_core(prob) == expect
+    assert difo.can_share_core(prob) == expect
     vars(prob).pop("_fast_share_core", None)
-    assert dff.can_share_core(prob) == expect  # in-process memo
+    assert difo.can_share_core(prob) == expect  # in-process memo
     vars(prob).pop("_fast_share_core", None)
 
 
 @pytest.mark.slow
 def test_footprint_options_bitwise():
     """Trace sharing off/on and joint entry evaluation give the same bits as each other."""
-    import differometor_fast as dff
-    from differometor_fast import reference as R
+    import difo
+    from difo import reference as R
 
     prob = problem(1428616627)
     pts = points(1428616627, prob)
     out = {}
     for name, kw in {"plain": dict(shared_traces=False), "default": {}, "joint": dict(joint_entries=True)}.items():
-        core = dff.make_eval_core(prob, **kw)
+        core = difo.make_eval_core(prob, **kw)
         f = R.value_and_grad_x(prob, core)
         out[name] = [jax.device_get(f(pts[t])) for t in ("rand0", "edge0")]
         assert core.info["joint_entries"] == ("joint_entries" in kw)
@@ -157,13 +157,13 @@ def test_footprint_options_bitwise():
 
 @pytest.mark.slow
 def test_joint_entries_round3_bitwise():
-    import differometor_fast as dff
-    from differometor_fast import reference as R
+    import difo
+    from difo import reference as R
 
     prob = problem(42)
     x = points(42, prob)["edge0"]
     got = [
-        jax.device_get(R.value_and_grad_x(prob, dff.make_eval_core(prob, engine="r3-root96", joint_entries=j))(x))
+        jax.device_get(R.value_and_grad_x(prob, difo.make_eval_core(prob, engine="r3-root96", joint_entries=j))(x))
         for j in (False, True)
     ]
     for a, b in zip(*(jax.tree_util.tree_leaves(g) for g in got)):
@@ -175,8 +175,8 @@ def test_eval_entries_many_bitwise():
     import jax.numpy as jnp
     from differometor.utils import sigmoid_bounding
 
-    from differometor_fast import _engine as E
-    from differometor_fast._entries import eval_entries, eval_entries_many
+    from difo import _engine as E
+    from difo._entries import eval_entries, eval_entries_many
 
     prob = problem(2026)
     x = sigmoid_bounding(jnp.asarray(np.random.default_rng(1).normal(0, 2, prob.n_params)), prob.bounds)
@@ -194,10 +194,10 @@ def test_eval_entries_many_bitwise():
 _LOWER = textwrap.dedent("""
     import hashlib, sys
     import jax, jax.numpy as jnp
-    import differometor_fast as dff
-    p = dff.make_uifo_problem(size=3, topology_seed=42, reference_cache=sys.argv[1], fast_build=False)
+    import difo
+    p = difo.make_uifo_problem(size=3, topology_seed=42, reference_cache=sys.argv[1], fast_build=False)
     p._fast_share_core = True
-    dff.patch_uifo_problem(p)
+    difo.patch_uifo_problem(p)
     f = jax.jit(jax.vmap(lambda x: p.objective_function_aux(x)[0]))
     print(hashlib.sha256(f.lower(jnp.zeros((1, p.n_params))).as_text().encode()).hexdigest())
 """)

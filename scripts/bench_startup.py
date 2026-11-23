@@ -72,24 +72,24 @@ def single(opts, mode, batch, reps, seed, grid, cache_dir):
     import jax.numpy as jnp
     import numpy as np
 
-    import differometor_fast as dff
-    from differometor_fast.utils import sigmoid_bounding
+    import difo
+    from difo.utils import sigmoid_bounding
 
     ph["import"] = dict(wall=time.perf_counter() - w0, cpu=time.process_time() - c0, peak_rss=_rss())
     if "noshare" in opts:
-        dff.set_shared_traces(False)
+        difo.set_shared_traces(False)
     if "joint" in opts:
-        dff.set_joint_entries(True)
+        difo.set_joint_entries(True)
     if "cache" in opts:
-        dff.enable_startup_caches(cache_dir)
+        difo.enable_startup_caches(cache_dir)
     kw = {}
-    prob = _clock(ph, "build", lambda: dff.make_uifo_problem(grid, size=3, topology_seed=seed))
-    _clock(ph, "patch", lambda: dff.patch_uifo_problem(prob, "root", **kw))
+    prob = _clock(ph, "build", lambda: difo.make_uifo_problem(grid, size=3, topology_seed=seed))
+    _clock(ph, "patch", lambda: difo.patch_uifo_problem(prob, "root", **kw))
     z = jnp.asarray(np.random.default_rng(0).normal(0, 2, (batch, prob.n_params)))
     if "objective" in opts:
         from dfbench import Objective
 
-        obj = dff.jit_objective_vmaps(Objective(prob, max_time=1e9, verbose=0))
+        obj = difo.jit_objective_vmaps(Objective(prob, max_time=1e9, verbose=0))
         call = obj.vmap_value_and_grad_aux if mode == "vg" else obj.vmap_value_aux
         out = _clock(ph, "first_call", lambda: jax.block_until_ready(call(z)))
         temp = -1
@@ -153,12 +153,12 @@ def main():
     for opt in a.options:
         opts = set(opt.split(","))
         env = dict(os.environ)
-        env.setdefault("MPLCONFIGDIR", os.path.join(tempfile.gettempdir(), "dff-mpl"))
+        env.setdefault("MPLCONFIGDIR", os.path.join(tempfile.gettempdir(), "difo-mpl"))
         if a.platform:
             env["JAX_PLATFORMS"] = a.platform
         for name in sorted(opts & set(XLA_OPTS)):
             env["XLA_FLAGS"] = (env.get("XLA_FLAGS", "") + " " + XLA_OPTS[name]).strip()
-        cdir = a.cache_dir or tempfile.mkdtemp(prefix="dff-cache-")
+        cdir = a.cache_dir or tempfile.mkdtemp(prefix="difo-cache-")
         for mode in a.modes:
             for batch in a.batches:
                 for run in range(a.runs):

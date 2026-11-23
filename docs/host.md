@@ -10,7 +10,7 @@ primitive at a time and compiles a small program for each new operation and shap
 drop-in engine that meant seconds for the first call and hundreds of milliseconds for every
 later one.
 
-`differometor_fast.simulate` (and `run`, `run_simulation_step`, `run_setups`, which call it)
+`difo.simulate` (and `run`, `run_simulation_step`, `run_setups`, which call it)
 checks its inputs. The default profile solves eligible concrete CPU calls with the
 native kernel. The host engine (`_fused.Context`) runs a dense refined carrier
 solve, the static-pattern sparse LU for the signal rows, and the quantum-noise solves.
@@ -18,7 +18,7 @@ Nothing is traced and nothing is compiled. The first call builds the plans of th
 calls with the same build arrays reuse them.
 
 ```python
-import differometor_fast as df
+import difo as df
 
 S, pairs = df.setups.voyager()
 carrier, signal, noise, *ports = df.run(S, [("f", "frequency")], frequencies)   # no compile
@@ -53,7 +53,7 @@ half-saturated design. `tests/test_host.py` checks 1e-9 for outputs and 1e-8 for
 
 ## The package imports without JAX
 
-`import differometor_fast` used to import JAX (0.13–0.22 s), differometor's package
+`import difo` used to import JAX (0.13–0.22 s), differometor's package
 initializer and Plotly. It now imports NumPy and three differometor modules, about 30 ms in
 total. JAX is imported when a JAX path is first used: a traced call, a cold profile, the
 dfbench integration, `enable_startup_caches`, or `configure(device=...)`.
@@ -63,7 +63,7 @@ What stays the same:
 * `jax_enable_x64` is on. If JAX is already imported the package sets it at import, as
   before. Otherwise it sets `JAX_ENABLE_X64=true` in the environment, which JAX reads when it
   is imported by anyone, and sets the flag again when it loads JAX itself.
-* `DIFFEROMETOR_FAST_PROFILE=cold` (or `cold-host`, `cold-fused`) still imports JAX at package
+* `DIFO_PROFILE=cold` (or `cold-host`, `cold-fused`) still imports JAX at package
   import and applies the XLA flags before the backend initializes.
 * Results are JAX arrays whenever JAX is in the process. Only a process that has never
   imported JAX gets NumPy arrays from `run_build_step`, `simulate` and `run`.
@@ -80,16 +80,16 @@ was imported (`jnp.sqrt` stored in a `Setup`) follows JAX once it is there.
 profile (it was the cold profile's behaviour). Eager JAX compiled about 60 one-operation
 programs per build: 0.4 s against 5–15 ms. The build arrays are equal up to one ulp in a few
 matrix entries that `simulate` recomputes anyway (see [cold-start.md](cold-start.md)).
-`configure(build="jax")` or `DIFFEROMETOR_FAST_BUILD=jax` restores the eager JAX build.
+`configure(build="jax")` or `DIFO_BUILD=jax` restores the eager JAX build.
 
 ## JAX-free API
 
-`differometor_fast.host` exposes the host engine directly, for scripts and services that
+`difo.host` exposes the host engine directly, for scripts and services that
 never need JAX:
 
 ```python
 import numpy as np
-import differometor_fast as df
+import difo as df
 
 S, pairs = df.setups.aligo()
 arrays, ports, *_ = df.run_build_step(S, [("f", "frequency")], np.logspace(1, 3.7, 100)[None], pairs)
@@ -115,7 +115,7 @@ linking function written with other JAX calls is evaluated and transposed by JAX
 imported at that point.
 
 Limits: first-order reverse mode only, and one process-wide cache of the plans of the 16 most
-recently used setups (`differometor_fast.clear_caches()` empties it). The plans are keyed by
+recently used setups (`difo.clear_caches()` empties it). The plans are keyed by
 the identity of the build arrays, so pass the same arrays to reuse them. The component
 functions are swapped to NumPy while a build runs; other threads must not call differometor's
 component functions during a build.

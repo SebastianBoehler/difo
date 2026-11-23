@@ -8,8 +8,8 @@ import numpy as np
 import pytest
 from conftest import TOL_GRAD, TOL_LOSS, points, rel
 
-import differometor_fast as dff
-from differometor_fast import reference as R
+import difo
+from difo import reference as R
 
 pytestmark = pytest.mark.slow
 
@@ -19,10 +19,10 @@ CASES = [("gravitune:29_166", "root"), ("gravitune:4_8", "dense")]
 
 @pytest.mark.parametrize("grid,kind", CASES, ids=[f"{g}-{k}" for g, k in CASES])
 def test_registered_band_matches_refined_reference(grid, kind):
-    prob = dff.make_uifo_problem(grid, size=3, topology_seed=SEED)
-    cfg = dff.verified_config(prob)
+    prob = difo.make_uifo_problem(grid, size=3, topology_seed=SEED)
+    cfg = difo.verified_config(prob)
     assert cfg is not None and kind in cfg.kinds, (grid, kind)
-    f = R.value_and_grad_x(prob, dff.make_eval_core(prob, kind))
+    f = R.value_and_grad_x(prob, difo.make_eval_core(prob, kind))
     r = R.value_and_grad_x(prob, R.refined_eval_core(prob))
     pts = points(SEED, prob, n_rand=1, n_edge=1)
     for tag, x in pts.items():
@@ -38,6 +38,6 @@ def test_registered_band_matches_refined_reference(grid, kind):
 
 
 def test_low_band_rejects_root_engine():
-    prob = dff.make_uifo_problem("gravitune:4_8", size=3, topology_seed=SEED)
+    prob = difo.make_uifo_problem("gravitune:4_8", size=3, topology_seed=SEED)
     with pytest.raises(NotImplementedError, match="kind 'root'"):
-        dff.make_eval_core(prob)
+        difo.make_eval_core(prob)

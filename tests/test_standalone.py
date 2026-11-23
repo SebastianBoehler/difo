@@ -19,13 +19,13 @@ def test_simulator_runs_without_differometor():
         _BLOCK
         + """
 import numpy as np
-import differometor_fast as dff
-from differometor_fast.setups import Setup, voyager, aligo, uifo
-from differometor_fast.simulate import run, run_build_step, run_simulation_step, run_setups, simulate
-from differometor_fast.components import power_detector, signal_detector, FUNCTIONS, F0
-from differometor_fast.build import build, LINKING_FUNCTIONS, PORT_DICTS
-from differometor_fast.utils import sigmoid_bounding, inverse_sigmoid_bounding, set_value, calculate_powers
-assert Setup is dff.Setup and simulate is dff.simulate and run_build_step is dff.run_build_step
+import difo
+from difo.setups import Setup, voyager, aligo, uifo
+from difo.simulate import run, run_build_step, run_simulation_step, run_setups, simulate
+from difo.components import power_detector, signal_detector, FUNCTIONS, F0
+from difo.build import build, LINKING_FUNCTIONS, PORT_DICTS
+from difo.utils import sigmoid_bounding, inverse_sigmoid_bounding, set_value, calculate_powers
+assert Setup is difo.Setup and simulate is difo.simulate and run_build_step is difo.run_build_step
 assert 'jax' not in sys.modules
 
 # a setup written by hand, the stock ones, and a random UIFO
@@ -53,9 +53,9 @@ assert 'jax' not in sys.modules
 
 # the same through JAX: jit, grad, vmap
 import jax, jax.numpy as jnp
-x = jnp.asarray(dff.initial_parameters(arrays)).real
+x = jnp.asarray(difo.initial_parameters(arrays)).real
 static = {k: v for k, v in arrays.items() if k != 'optimized_parameters'}
-loss = lambda x: jnp.sum(jnp.log(dff.simulate(x, **static)[2]))
+loss = lambda x: jnp.sum(jnp.log(difo.simulate(x, **static)[2]))
 value, gradient = jax.jit(jax.value_and_grad(loss))(x)
 assert np.isfinite(value) and np.all(np.isfinite(gradient)) and np.any(gradient != 0)
 batch = jax.jit(jax.vmap(loss))(jnp.stack([x, x * (1 + 1e-6)]))
@@ -65,7 +65,7 @@ bounded = sigmoid_bounding(jnp.zeros(3), jnp.asarray([[0., 0., 0.], [1., 2., 4.]
 assert np.allclose(bounded, [0.5, 1.0, 2.0])
 
 # what does need the other packages says so
-for call, word in ((dff.patch_differometor, 'differometor'), (lambda: dff.visualize_setup(S), 'Plotly')):
+for call, word in ((difo.patch_differometor, 'differometor'), (lambda: difo.visualize_setup(S), 'Plotly')):
     try:
         call()
     except ImportError as error:

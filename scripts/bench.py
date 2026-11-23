@@ -7,7 +7,7 @@ original simulator does not stop the sweep.
         --configs differometor root:0:0 root:3:0 root:3:2 dense:3:2 --out results_bench.json
 
 config = differometor | KIND:CARRIER_REFINE:CORE_REFINE   (KIND in root, dense; root:3:2 is the default engine)
---grid picks a frequency grid (``differometor_fast.grids``; default dfbench's broadband grid).
+--grid picks a frequency grid (``difo.grids``; default dfbench's broadband grid).
 Recorded: first-call (compile) time, median / min wall time, designs per second, XLA
 temp memory (memory_analysis) and the device's peak bytes in use.
 """
@@ -28,13 +28,13 @@ def single(seed, config, batch, reps, grid):
     import jax.numpy as jnp
     import numpy as np
 
-    import differometor_fast as dff
-    from differometor_fast.utils import sigmoid_bounding
+    import difo
+    from difo.utils import sigmoid_bounding
 
-    prob = dff.make_uifo_problem(grid, size=3, topology_seed=seed)
+    prob = difo.make_uifo_problem(grid, size=3, topology_seed=seed)
     if config != "differometor":
         kind, carrier, core = config.split(":")
-        dff.patch_uifo_problem(prob, kind, carrier_refine=int(carrier), core_refine=int(core), allow_unverified=True)
+        difo.patch_uifo_problem(prob, kind, carrier_refine=int(carrier), core_refine=int(core), allow_unverified=True)
     b = jnp.asarray(prob.bounds)
     f = jax.jit(
         jax.vmap(jax.value_and_grad(lambda z: prob.objective_function_aux(sigmoid_bounding(z, b)), has_aux=True))

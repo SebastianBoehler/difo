@@ -104,7 +104,7 @@ truth_solve.defvjp(_fwd, _bwd)
 def truth_eval_core(problem):
     import differometor.simulate  # noqa: F401
 
-    from differometor_fast.reference import differometor_eval_core
+    from difo.reference import differometor_eval_core
 
     sim = sys.modules["differometor.simulate"]
     base = differometor_eval_core(problem)
@@ -126,25 +126,25 @@ def main():
 
     import parity
 
-    import differometor_fast as dff
-    from differometor_fast import reference as R
+    import difo
+    from difo import reference as R
 
     ap = argparse.ArgumentParser()
     ap.add_argument("seed", type=int)
     ap.add_argument("points", nargs="*", default=["edge0"])
-    ap.add_argument("--grid", default=dff.grids.DEFAULT_GRID)
+    ap.add_argument("--grid", default=difo.grids.DEFAULT_GRID)
     ap.add_argument("--designs", default="", help="JSONL of design points (see parity.py) for design:TASK points")
     a = ap.parse_args()
     seed, tags = a.seed, a.points
-    warnings.filterwarnings("ignore", message="differometor_fast is verified")
-    prob = dff.make_uifo_problem(a.grid, size=3, topology_seed=seed)
+    warnings.filterwarnings("ignore", message="difo is verified")
+    prob = difo.make_uifo_problem(a.grid, size=3, topology_seed=seed)
     designs = parity.load_designs(a.designs, 0).get(seed, [])
     pts = {t: x for t, x, _ in parity.points_for(seed, prob, 2, 1, designs)}
     fns = {
         "differometor": R.value_and_grad_x(prob, R.differometor_eval_core(prob)),
         "refin": R.value_and_grad_x(prob, R.refined_eval_core(prob)),
-        "fast": R.value_and_grad_x(prob, dff.make_eval_core(prob, allow_unverified=True)),
-        "dense": R.value_and_grad_x(prob, dff.make_eval_core(prob, "dense", allow_unverified=True)),
+        "fast": R.value_and_grad_x(prob, difo.make_eval_core(prob, allow_unverified=True)),
+        "dense": R.value_and_grad_x(prob, difo.make_eval_core(prob, "dense", allow_unverified=True)),
     }
     tf = R.value_and_grad_x(prob, truth_eval_core(prob))
     for t in tags:

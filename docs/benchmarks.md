@@ -1,7 +1,7 @@
 # Benchmarks
 
 Every number on this page was measured; the machine and the method are named with each table.
-"difo" is this package (it was called differometor-fast when these runs were made),
+"difo" is this package (it was called difo when these runs were made),
 "differometor 0.0.5" is the [Differometor](https://github.com/artificial-scientist-lab/Differometor)
 release from PyPI, on the same machine, Python and JAX.
 
@@ -208,7 +208,7 @@ decides the share-core question by a static proof instead of evaluating (bitwise
 and an opt-in cache removes almost all of the rest on a repeated topology or band:
 
 ```python
-dff.enable_startup_caches()   # persistent XLA cache + dfbench reference memo, see `difo.cache_dir()`
+difo.enable_startup_caches()   # persistent XLA cache + dfbench reference memo, see `difo.cache_dir()`
 ```
 
 | `value_and_grad`, batch 1, Apple M4 Max | startup | per call | XLA temp | peak RSS |
@@ -231,6 +231,6 @@ protocol on CPU and A100. The superseded code paths were removed; they are in th
 `joint_entries=True` (opt-in) evaluates the component functions of the three modulation setups
 together (bitwise identical). On a GPU, `level_mode="scatter"` speeds up large batches (1.4–2.2×
 from batch 8, 420 designs/s at batch 32 on one A100) but is ~10 % slower at batch 1, so it is the
-caller's choice (dfbench's inner `jit` hides the batch size from the core). `dff.clear_caches()` frees in-process caches in long sweeps.
+caller's choice (dfbench's inner `jit` hides the batch size from the core). `difo.clear_caches()` frees in-process caches in long sweeps.
 Details, the rejected ideas and the earlier GPU experiments are in
 [docs/performance.md](performance.md).

@@ -45,12 +45,12 @@ def main():
     import numpy as np
     from dfbench.problems.uifo.uifo_problem import UIFOProblem
 
-    import differometor_fast as dff
-    from differometor_fast import reference as R
-    from differometor_fast.utils import sigmoid_bounding
+    import difo
+    from difo import reference as R
+    from difo.utils import sigmoid_bounding
 
     prob = UIFOProblem(size=3, topology_seed=a.seed)
-    cores = {v: dff.make_eval_core(prob, **options(v)) for v in a.variants}
+    cores = {v: difo.make_eval_core(prob, **options(v)) for v in a.variants}
     rows = json.load(open(a.out)) if os.path.exists(a.out) else []
     for mode in a.modes:
         for b in a.batches:

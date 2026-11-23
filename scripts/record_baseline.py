@@ -22,8 +22,8 @@ jax.config.update("jax_enable_x64", True)
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "tests"))
 from conftest import points, problem  # noqa: E402
 
-import differometor_fast as dff  # noqa: E402
-from differometor_fast import reference as R  # noqa: E402
+import difo  # noqa: E402
+from difo import reference as R  # noqa: E402
 
 SEEDS = [1491006541, 2026, 1428616627]
 TAGS = ["rand0", "edge0"]
@@ -40,7 +40,7 @@ def compute(seeds=SEEDS, tags=TAGS, **core_kwargs):
     out = {}
     for seed in seeds:
         prob = problem(seed)
-        f = R.value_and_grad_x(prob, dff.make_eval_core(prob, **core_kwargs))
+        f = R.value_and_grad_x(prob, difo.make_eval_core(prob, **core_kwargs))
         pts = points(seed, prob)
         for tag in tags:
             (loss, aux), grad = jax.device_get(f(pts[tag]))

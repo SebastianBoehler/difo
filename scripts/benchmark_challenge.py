@@ -27,9 +27,9 @@ def main():
         (
             "import differometor as df",
             "import differometor as upstream\n"
-            "import differometor_fast as df\n"
+            "import difo as df\n"
             "import warnings\n"
-            'warnings.filterwarnings("error", message="differometor_fast.simulate got traced index arrays")',
+            'warnings.filterwarnings("error", message="difo.simulate got traced index arrays")',
             1,
         ),
         ("Path(df.__file__)", "Path(upstream.__file__)", 1),

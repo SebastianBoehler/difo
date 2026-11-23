@@ -7,14 +7,14 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-import differometor_fast as dff
-from differometor_fast import _fused, _native, _profile, dropin, setups
+import difo
+from difo import _fused, _native, _profile, dropin, setups
 
 
 def _build():
     setup, pairs = setups.aligo("space_modulation")
-    arrays, *_ = dff.run_build_step(setup, [("f", "frequency")], np.array([[30.0, 90.0, 300.0]]), pairs)
-    x = dff.initial_parameters(arrays).real
+    arrays, *_ = difo.run_build_step(setup, [("f", "frequency")], np.array([[30.0, 90.0, 300.0]]), pairs)
+    x = difo.initial_parameters(arrays).real
     arrays.pop("optimized_parameters")
     return arrays, x
 
@@ -24,7 +24,7 @@ def test_default_native_preserves_jax_transforms():
     arrays, x = _build()
 
     def loss(p):
-        return jnp.log(dff.simulate(p, **arrays)[2]).sum()
+        return jnp.log(difo.simulate(p, **arrays)[2]).sum()
 
     xs = jnp.stack((x, x * 1.000001))
     tangent = jnp.cos(jnp.arange(x.size))
@@ -35,7 +35,7 @@ def test_default_native_preserves_jax_transforms():
     hvp = jax.jit(lambda p: jax.jvp(jax.grad(loss), (p,), (tangent,)))(x)
 
     def reference(p):
-        return jnp.log(dff.fast_simulate(optimized_parameters=p, **arrays)[2]).sum()
+        return jnp.log(difo.fast_simulate(optimized_parameters=p, **arrays)[2]).sum()
 
     expected = (
         jax.jit(jax.vmap(jax.value_and_grad(reference)))(xs),
@@ -57,8 +57,8 @@ def test_public_default_falls_back_to_jax(reason, monkeypatch):
         monkeypatch.setattr(_profile, "jax", SimpleNamespace(config=jax.config, default_backend=lambda: "gpu"))
     else:
         monkeypatch.setattr(_profile, "_requested", _profile._requested)
-        dff.configure(profile="jax")
+        difo.configure(profile="jax")
     arrays, x = _build()
     assert not dropin._host_route(x, arrays)
-    simulate = lambda p: dff.simulate(p, **arrays)
+    simulate = lambda p: difo.simulate(p, **arrays)
     assert "pure_callback" not in str(jax.make_jaxpr(simulate)(x))
