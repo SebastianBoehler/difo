@@ -1,0 +1,40 @@
+cff-version: 1.2.0
+message: >-
+  If you use difo in your research, please cite it using this metadata, and cite Differometor,
+  on which its optical model is based, as well.
+title: "difo: a fast, differentiable frequency-domain simulator for laser interferometers"
+abstract: >-
+  difo simulates laser interferometers in the frequency domain: carrier fields, signal transfer
+  functions and quantum noise of setups such as Advanced LIGO, LIGO Voyager and randomly
+  generated interferometer topologies. It is differentiable (JAX jit, grad and vmap), solves on
+  the CPU with a native C++ kernel or on a GPU with a sparse JAX engine, and its optical model
+  is checked entry by entry against Finesse 3.
+type: software
+authors:
+  - family-names: Boehler
+    given-names: Sebastian
+repository-code: "https://github.com/SebastianBoehler/difo"
+url: "https://github.com/SebastianBoehler/difo"
+license: MIT
+version: 0.2.0
+keywords:
+  - interferometer
+  - gravitational waves
+  - differentiable simulation
+  - quantum noise
+  - JAX
+references:
+  - type: software
+    title: "Differometor: A Differentiable Interferometer Simulator for the Computational Design of Gravitational Wave Detectors"
+    authors:
+      - family-names: Klimesch
+        given-names: Jonathan
+      - family-names: Drori
+        given-names: Yehonathan
+      - family-names: Adhikari
+        given-names: Rana X
+      - family-names: Krenn
+        given-names: Mario
+    url: "https://github.com/artificial-scientist-lab/Differometor"
+    version: 0.0.5
+    notes: "difo's optical components, builder and stock setups are derived from Differometor (MIT)."

@@ -1,0 +1,26 @@
+name: Feature request
+description: A component, setup, output or workflow that difo should support
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The simulation or optimisation you want to run, and where difo stops you today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help
+      description: An API sketch, a reference (paper, Finesse feature) or an example of the result you need.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Workarounds you tried
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I can work on this myself with some guidance.
