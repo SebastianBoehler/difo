@@ -127,4 +127,4 @@ component functions during a build.
 
 ## Numbers
 
-See the table in the README (`scripts/bench_matrix.py`, fresh process per cell).
+See [benchmarks.md](benchmarks.md#first-call-and-eager-calls) (`scripts/bench_matrix.py`, fresh process per cell).

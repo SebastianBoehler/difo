@@ -1,147 +1,147 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 521" width="1000" height="521" role="img" aria-label="Benchmarks of difo against differometor 0.0.5: time to first result and batched gradient throughput per setup. The numbers are in the table next to this chart.">
-<rect x="0.0" y="0.0" width="1000.0" height="521.0" rx="16" fill="#0a1024"/>
-<rect x="0.5" y="0.5" width="999.0" height="520.0" rx="16" fill="none" stroke="#2a365e" stroke-width="1"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 530" width="1000" height="530" role="img" aria-label="Benchmarks of difo against differometor 0.0.5: time to first result and batched gradient throughput per setup. The numbers are in the table next to this chart.">
+<rect x="0.0" y="0.0" width="1000.0" height="530.0" rx="16" fill="#0a1024"/>
+<rect x="0.5" y="0.5" width="999.0" height="529.0" rx="16" fill="none" stroke="#2a365e" stroke-width="1"/>
 <text x="24.0" y="41.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" font-weight="650" text-anchor="start" fill="#f1f4ff">difo against differometor 0.0.5</text>
 <circle cx="30.0" cy="62.5" r="5" fill="#8391b6"/>
 <text x="41.0" y="67.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" text-anchor="start" fill="#bcc7e4">differometor 0.0.5</text>
 <circle cx="185.8" cy="62.5" r="5" fill="#f4566a"/>
 <text x="196.8" y="67.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" text-anchor="start" fill="#bcc7e4">difo</text>
 <text x="24.0" y="112.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="650" text-anchor="start" fill="#f1f4ff">Time to first result</text>
-<text x="24.0" y="131.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#8391b6">process start to the first simulate() output · seconds · lower is better</text>
+<text x="24.0" y="131.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#8391b6">process start to the first simulate() output · seconds · lower is better</text>
 <text x="488.0" y="160.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="400" text-anchor="end" fill="#8391b6" letter-spacing="0.12em">SPEED-UP</text>
-<line x1="256.5" y1="168" x2="256.5" y2="437" stroke="#1e294b" stroke-width="1"/>
-<text x="256.5" y="454.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#8391b6">0.1 s</text>
-<line x1="337.3" y1="168" x2="337.3" y2="437" stroke="#1e294b" stroke-width="1"/>
-<text x="337.3" y="454.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#8391b6">1 s</text>
-<line x1="418.2" y1="168" x2="418.2" y2="437" stroke="#1e294b" stroke-width="1"/>
-<text x="418.2" y="454.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#8391b6">10 s</text>
-<line x1="182" y1="437" x2="430" y2="437" stroke="#2a365e" stroke-width="1"/>
-<text x="24.0" y="190.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#bcc7e4">Voyager</text>
-<line x1="389.8" y1="186.5" x2="230.7" y2="186.5" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
-<circle cx="389.8" cy="186.5" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
-<circle cx="230.7" cy="186.5" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
-<text x="220.7" y="190.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="end" fill="#8391b6">0.05 s</text>
-<text x="399.8" y="190.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="start" fill="#8391b6">4.5 s</text>
-<text x="488.0" y="191.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="650" text-anchor="end" fill="#f1f4ff">93×</text>
-<text x="24.0" y="219.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#bcc7e4">Voyager · frequency mod.</text>
-<line x1="390.3" y1="215.5" x2="230.6" y2="215.5" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
-<circle cx="390.3" cy="215.5" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
-<circle cx="230.6" cy="215.5" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
-<text x="220.6" y="219.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="end" fill="#8391b6">0.05 s</text>
-<text x="400.3" y="219.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="start" fill="#8391b6">4.5 s</text>
-<text x="488.0" y="220.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="650" text-anchor="end" fill="#f1f4ff">94×</text>
-<text x="24.0" y="248.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#bcc7e4">aLIGO</text>
-<line x1="391.3" y1="244.5" x2="228.2" y2="244.5" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
-<circle cx="391.3" cy="244.5" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
-<circle cx="228.2" cy="244.5" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
-<text x="218.2" y="248.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="end" fill="#8391b6">0.04 s</text>
-<text x="401.3" y="248.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="start" fill="#8391b6">4.7 s</text>
-<text x="488.0" y="249.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="650" text-anchor="end" fill="#f1f4ff">104×</text>
-<text x="24.0" y="277.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#bcc7e4">aLIGO · amplitude mod.</text>
-<line x1="392.1" y1="273.5" x2="227.7" y2="273.5" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
-<circle cx="392.1" cy="273.5" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
-<circle cx="227.7" cy="273.5" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
-<text x="217.7" y="277.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="end" fill="#8391b6">0.04 s</text>
-<text x="402.1" y="277.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="start" fill="#8391b6">4.8 s</text>
-<text x="488.0" y="278.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="650" text-anchor="end" fill="#f1f4ff">108×</text>
-<text x="24.0" y="306.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#bcc7e4">aLIGO · 30 frequencies</text>
-<line x1="392.2" y1="302.5" x2="227.5" y2="302.5" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
-<circle cx="392.2" cy="302.5" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
-<circle cx="227.5" cy="302.5" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
-<text x="217.5" y="306.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="end" fill="#8391b6">0.04 s</text>
-<text x="402.2" y="306.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="start" fill="#8391b6">4.8 s</text>
-<text x="488.0" y="307.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="650" text-anchor="end" fill="#f1f4ff">109×</text>
-<text x="24.0" y="335.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#bcc7e4">UIFO 3×3 · 1491006541 *</text>
-<line x1="396.1" y1="331.5" x2="256.3" y2="331.5" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
-<circle cx="396.1" cy="331.5" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
-<circle cx="256.3" cy="331.5" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
-<text x="246.3" y="335.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="end" fill="#8391b6">0.10 s</text>
-<text x="406.1" y="335.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="start" fill="#8391b6">5.3 s</text>
-<text x="488.0" y="336.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="650" text-anchor="end" fill="#f1f4ff">54×</text>
-<text x="24.0" y="364.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#bcc7e4">UIFO 3×3 · 42 *</text>
-<line x1="403.8" y1="360.5" x2="261.7" y2="360.5" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
-<circle cx="403.8" cy="360.5" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
-<circle cx="261.7" cy="360.5" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
-<text x="251.7" y="364.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="end" fill="#8391b6">0.12 s</text>
-<text x="413.8" y="364.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="start" fill="#8391b6">6.6 s</text>
-<text x="488.0" y="365.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="650" text-anchor="end" fill="#f1f4ff">57×</text>
+<line x1="271.2" y1="168" x2="271.2" y2="446" stroke="#1e294b" stroke-width="1"/>
+<text x="271.2" y="464.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="middle" fill="#8391b6">0.1 s</text>
+<line x1="345.1" y1="168" x2="345.1" y2="446" stroke="#1e294b" stroke-width="1"/>
+<text x="345.1" y="464.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="middle" fill="#8391b6">1 s</text>
+<line x1="418.9" y1="168" x2="418.9" y2="446" stroke="#1e294b" stroke-width="1"/>
+<text x="418.9" y="464.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="middle" fill="#8391b6">10 s</text>
+<line x1="194" y1="446" x2="434" y2="446" stroke="#2a365e" stroke-width="1"/>
+<text x="24.0" y="191.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#bcc7e4">Voyager</text>
+<line x1="393.0" y1="187.0" x2="247.7" y2="187.0" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
+<circle cx="393.0" cy="187.0" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
+<circle cx="247.7" cy="187.0" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
+<text x="237.7" y="191.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="end" fill="#8391b6">0.05 s</text>
+<text x="403.0" y="191.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#8391b6">4.5 s</text>
+<text x="488.0" y="191.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="650" text-anchor="end" fill="#f1f4ff">93×</text>
+<text x="24.0" y="221.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#bcc7e4">Voyager · frequency mod.</text>
+<line x1="393.5" y1="217.0" x2="247.6" y2="217.0" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
+<circle cx="393.5" cy="217.0" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
+<circle cx="247.6" cy="217.0" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
+<text x="237.6" y="221.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="end" fill="#8391b6">0.05 s</text>
+<text x="403.5" y="221.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#8391b6">4.5 s</text>
+<text x="488.0" y="221.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="650" text-anchor="end" fill="#f1f4ff">94×</text>
+<text x="24.0" y="251.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#bcc7e4">aLIGO</text>
+<line x1="394.4" y1="247.0" x2="245.4" y2="247.0" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
+<circle cx="394.4" cy="247.0" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
+<circle cx="245.4" cy="247.0" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
+<text x="235.4" y="251.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="end" fill="#8391b6">0.04 s</text>
+<text x="404.4" y="251.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#8391b6">4.7 s</text>
+<text x="488.0" y="251.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="650" text-anchor="end" fill="#f1f4ff">104×</text>
+<text x="24.0" y="281.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#bcc7e4">aLIGO · amplitude mod.</text>
+<line x1="395.1" y1="277.0" x2="245.0" y2="277.0" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
+<circle cx="395.1" cy="277.0" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
+<circle cx="245.0" cy="277.0" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
+<text x="235.0" y="281.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="end" fill="#8391b6">0.04 s</text>
+<text x="405.1" y="281.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#8391b6">4.8 s</text>
+<text x="488.0" y="281.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="650" text-anchor="end" fill="#f1f4ff">108×</text>
+<text x="24.0" y="311.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#bcc7e4">aLIGO · 30 frequencies</text>
+<line x1="395.2" y1="307.0" x2="244.8" y2="307.0" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
+<circle cx="395.2" cy="307.0" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
+<circle cx="244.8" cy="307.0" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
+<text x="234.8" y="311.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="end" fill="#8391b6">0.04 s</text>
+<text x="405.2" y="311.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#8391b6">4.8 s</text>
+<text x="488.0" y="311.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="650" text-anchor="end" fill="#f1f4ff">109×</text>
+<text x="24.0" y="341.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#bcc7e4">UIFO 3×3 · 1491006541 *</text>
+<line x1="398.7" y1="337.0" x2="271.1" y2="337.0" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
+<circle cx="398.7" cy="337.0" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
+<circle cx="271.1" cy="337.0" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
+<text x="261.1" y="341.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="end" fill="#8391b6">0.10 s</text>
+<text x="408.7" y="341.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#8391b6">5.3 s</text>
+<text x="488.0" y="341.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="650" text-anchor="end" fill="#f1f4ff">54×</text>
+<text x="24.0" y="371.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#bcc7e4">UIFO 3×3 · 42 *</text>
+<line x1="405.8" y1="367.0" x2="276.0" y2="367.0" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
+<circle cx="405.8" cy="367.0" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
+<circle cx="276.0" cy="367.0" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
+<text x="266.0" y="371.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="end" fill="#8391b6">0.12 s</text>
+<text x="415.8" y="371.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#8391b6">6.6 s</text>
+<text x="488.0" y="371.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="650" text-anchor="end" fill="#f1f4ff">57×</text>
 <text x="512.0" y="112.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="650" text-anchor="start" fill="#f1f4ff">Batched gradient throughput</text>
-<text x="512.0" y="131.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#8391b6">jit(vmap(value_and_grad)), batch 4 · designs per second · higher is better</text>
+<text x="512.0" y="131.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#8391b6">jit(vmap(value_and_grad)), batch 4 · designs per second · higher is better</text>
 <text x="976.0" y="160.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="400" text-anchor="end" fill="#8391b6" letter-spacing="0.12em">SPEED-UP</text>
-<line x1="693.6" y1="168" x2="693.6" y2="437" stroke="#1e294b" stroke-width="1"/>
-<text x="693.6" y="454.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#8391b6">1</text>
-<line x1="745.2" y1="168" x2="745.2" y2="437" stroke="#1e294b" stroke-width="1"/>
-<text x="745.2" y="454.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#8391b6">10</text>
-<line x1="796.9" y1="168" x2="796.9" y2="437" stroke="#1e294b" stroke-width="1"/>
-<text x="796.9" y="454.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#8391b6">100</text>
-<line x1="848.6" y1="168" x2="848.6" y2="437" stroke="#1e294b" stroke-width="1"/>
-<text x="848.6" y="454.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#8391b6">1k</text>
-<line x1="900.3" y1="168" x2="900.3" y2="437" stroke="#1e294b" stroke-width="1"/>
-<text x="900.3" y="454.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#8391b6">10k</text>
-<line x1="670" y1="437" x2="918" y2="437" stroke="#2a365e" stroke-width="1"/>
-<text x="512.0" y="190.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#bcc7e4">Voyager · 51 frequencies</text>
-<line x1="768.6" y1="186.5" x2="859.3" y2="186.5" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
-<circle cx="768.6" cy="186.5" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
-<circle cx="859.3" cy="186.5" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
-<text x="758.6" y="190.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="end" fill="#8391b6">28</text>
-<text x="869.3" y="190.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="start" fill="#8391b6">1,610</text>
-<text x="976.0" y="191.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="650" text-anchor="end" fill="#f1f4ff">57×</text>
-<text x="512.0" y="219.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#bcc7e4">Voyager · amplitude mod.</text>
-<line x1="783.6" y1="215.5" x2="869.4" y2="215.5" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
-<circle cx="783.6" cy="215.5" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
-<circle cx="869.4" cy="215.5" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
-<text x="773.6" y="219.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="end" fill="#8391b6">55</text>
-<text x="879.4" y="219.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="start" fill="#8391b6">2,520</text>
-<text x="976.0" y="220.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="650" text-anchor="end" fill="#f1f4ff">46×</text>
-<text x="512.0" y="248.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#bcc7e4">Voyager · frequency mod.</text>
-<line x1="807.4" y1="244.5" x2="884.7" y2="244.5" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
-<circle cx="807.4" cy="244.5" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
-<circle cx="884.7" cy="244.5" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
-<text x="797.4" y="248.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="end" fill="#8391b6">160</text>
-<text x="894.7" y="248.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="start" fill="#8391b6">4,980</text>
-<text x="976.0" y="249.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="650" text-anchor="end" fill="#f1f4ff">31×</text>
-<text x="512.0" y="277.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#bcc7e4">Voyager · tuning sweep</text>
-<line x1="827.9" y1="273.5" x2="888.7" y2="273.5" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
-<circle cx="827.9" cy="273.5" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
-<circle cx="888.7" cy="273.5" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
-<text x="817.9" y="277.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="end" fill="#8391b6">397</text>
-<text x="898.7" y="277.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="start" fill="#8391b6">5,970</text>
-<text x="976.0" y="278.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="650" text-anchor="end" fill="#f1f4ff">15×</text>
-<text x="512.0" y="306.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#bcc7e4">aLIGO · 101 frequencies</text>
-<line x1="782.3" y1="302.5" x2="855.9" y2="302.5" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
-<circle cx="782.3" cy="302.5" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
-<circle cx="855.9" cy="302.5" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
-<text x="772.3" y="306.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="end" fill="#8391b6">52</text>
-<text x="865.9" y="306.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="start" fill="#8391b6">1,386</text>
-<text x="976.0" y="307.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="650" text-anchor="end" fill="#f1f4ff">27×</text>
-<text x="512.0" y="335.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#bcc7e4">aLIGO · amplitude mod.</text>
-<line x1="810.6" y1="331.5" x2="879.1" y2="331.5" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
-<circle cx="810.6" cy="331.5" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
-<circle cx="879.1" cy="331.5" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
-<text x="800.6" y="335.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="end" fill="#8391b6">184</text>
-<text x="889.1" y="335.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="start" fill="#8391b6">3,891</text>
-<text x="976.0" y="336.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="650" text-anchor="end" fill="#f1f4ff">21×</text>
-<text x="512.0" y="364.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#bcc7e4">aLIGO · frequency mod.</text>
-<line x1="834.4" y1="360.5" x2="892.7" y2="360.5" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
-<circle cx="834.4" cy="360.5" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
-<circle cx="892.7" cy="360.5" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
-<text x="824.4" y="364.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="end" fill="#8391b6">532</text>
-<text x="902.7" y="364.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="start" fill="#8391b6">7,114</text>
-<text x="976.0" y="365.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="650" text-anchor="end" fill="#f1f4ff">13×</text>
-<text x="512.0" y="393.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#bcc7e4">UIFO 2×2 · 42</text>
-<line x1="728.8" y1="389.5" x2="827.9" y2="389.5" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
-<circle cx="728.8" cy="389.5" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
-<circle cx="827.9" cy="389.5" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
-<text x="718.8" y="393.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="end" fill="#8391b6">4.8</text>
-<text x="837.9" y="393.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="start" fill="#8391b6">397</text>
-<text x="976.0" y="394.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="650" text-anchor="end" fill="#f1f4ff">83×</text>
-<text x="512.0" y="422.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#bcc7e4">UIFO 3×3 · 1491006541</text>
-<line x1="691.2" y1="418.5" x2="820.2" y2="418.5" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
-<circle cx="691.2" cy="418.5" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
-<circle cx="820.2" cy="418.5" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
-<text x="681.2" y="422.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="end" fill="#8391b6">0.9</text>
-<text x="830.2" y="422.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="start" fill="#8391b6">282</text>
-<text x="976.0" y="423.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="650" text-anchor="end" fill="#f1f4ff">313×</text>
-<text x="24.0" y="483.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start" fill="#8391b6">Apple M4 Max (14 cores), CPU · Python 3.12 · JAX 0.9.0.1 · one fresh process per cell</text>
-<text x="24.0" y="501.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start" fill="#8391b6">* without the construction of the dfbench problem · tables and method: docs/benchmarks.md</text>
+<line x1="712.7" y1="168" x2="712.7" y2="446" stroke="#1e294b" stroke-width="1"/>
+<text x="712.7" y="464.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="middle" fill="#8391b6">1</text>
+<line x1="759.5" y1="168" x2="759.5" y2="446" stroke="#1e294b" stroke-width="1"/>
+<text x="759.5" y="464.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="middle" fill="#8391b6">10</text>
+<line x1="806.2" y1="168" x2="806.2" y2="446" stroke="#1e294b" stroke-width="1"/>
+<text x="806.2" y="464.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="middle" fill="#8391b6">100</text>
+<line x1="853.0" y1="168" x2="853.0" y2="446" stroke="#1e294b" stroke-width="1"/>
+<text x="853.0" y="464.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="middle" fill="#8391b6">1k</text>
+<line x1="899.7" y1="168" x2="899.7" y2="446" stroke="#1e294b" stroke-width="1"/>
+<text x="899.7" y="464.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="middle" fill="#8391b6">10k</text>
+<line x1="682" y1="446" x2="922" y2="446" stroke="#2a365e" stroke-width="1"/>
+<text x="512.0" y="191.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#bcc7e4">Voyager · 51 frequencies</text>
+<line x1="780.6" y1="187.0" x2="862.6" y2="187.0" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
+<circle cx="780.6" cy="187.0" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
+<circle cx="862.6" cy="187.0" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
+<text x="770.6" y="191.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="end" fill="#8391b6">28</text>
+<text x="872.6" y="191.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#8391b6">1,610</text>
+<text x="976.0" y="191.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="650" text-anchor="end" fill="#f1f4ff">57×</text>
+<text x="512.0" y="221.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#bcc7e4">Voyager · amplitude mod.</text>
+<line x1="794.2" y1="217.0" x2="871.7" y2="217.0" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
+<circle cx="794.2" cy="217.0" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
+<circle cx="871.7" cy="217.0" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
+<text x="784.2" y="221.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="end" fill="#8391b6">55</text>
+<text x="881.7" y="221.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#8391b6">2,520</text>
+<text x="976.0" y="221.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="650" text-anchor="end" fill="#f1f4ff">46×</text>
+<text x="512.0" y="251.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#bcc7e4">Voyager · frequency mod.</text>
+<line x1="815.7" y1="247.0" x2="885.5" y2="247.0" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
+<circle cx="815.7" cy="247.0" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
+<circle cx="885.5" cy="247.0" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
+<text x="805.7" y="251.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="end" fill="#8391b6">160</text>
+<text x="895.5" y="251.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#8391b6">4,980</text>
+<text x="976.0" y="251.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="650" text-anchor="end" fill="#f1f4ff">31×</text>
+<text x="512.0" y="281.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#bcc7e4">Voyager · tuning sweep</text>
+<line x1="834.2" y1="277.0" x2="889.2" y2="277.0" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
+<circle cx="834.2" cy="277.0" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
+<circle cx="889.2" cy="277.0" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
+<text x="824.2" y="281.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="end" fill="#8391b6">397</text>
+<text x="899.2" y="281.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#8391b6">5,970</text>
+<text x="976.0" y="281.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="650" text-anchor="end" fill="#f1f4ff">15×</text>
+<text x="512.0" y="311.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#bcc7e4">aLIGO · 101 frequencies</text>
+<line x1="793.0" y1="307.0" x2="859.6" y2="307.0" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
+<circle cx="793.0" cy="307.0" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
+<circle cx="859.6" cy="307.0" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
+<text x="783.0" y="311.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="end" fill="#8391b6">52</text>
+<text x="869.6" y="311.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#8391b6">1,386</text>
+<text x="976.0" y="311.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="650" text-anchor="end" fill="#f1f4ff">27×</text>
+<text x="512.0" y="341.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#bcc7e4">aLIGO · amplitude mod.</text>
+<line x1="818.6" y1="337.0" x2="880.5" y2="337.0" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
+<circle cx="818.6" cy="337.0" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
+<circle cx="880.5" cy="337.0" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
+<text x="808.6" y="341.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="end" fill="#8391b6">184</text>
+<text x="890.5" y="341.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#8391b6">3,891</text>
+<text x="976.0" y="341.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="650" text-anchor="end" fill="#f1f4ff">21×</text>
+<text x="512.0" y="371.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#bcc7e4">aLIGO · frequency mod.</text>
+<line x1="840.1" y1="367.0" x2="892.8" y2="367.0" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
+<circle cx="840.1" cy="367.0" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
+<circle cx="892.8" cy="367.0" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
+<text x="830.1" y="371.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="end" fill="#8391b6">532</text>
+<text x="902.8" y="371.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#8391b6">7,114</text>
+<text x="976.0" y="371.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="650" text-anchor="end" fill="#f1f4ff">13×</text>
+<text x="512.0" y="401.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#bcc7e4">UIFO 2×2 · 42</text>
+<line x1="744.6" y1="397.0" x2="834.2" y2="397.0" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
+<circle cx="744.6" cy="397.0" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
+<circle cx="834.2" cy="397.0" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
+<text x="734.6" y="401.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="end" fill="#8391b6">4.8</text>
+<text x="844.2" y="401.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#8391b6">397</text>
+<text x="976.0" y="401.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="650" text-anchor="end" fill="#f1f4ff">83×</text>
+<text x="512.0" y="431.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#bcc7e4">UIFO 3×3 · 1491006541</text>
+<line x1="710.6" y1="427.0" x2="827.2" y2="427.0" stroke="#f4566a" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
+<circle cx="710.6" cy="427.0" r="5.5" fill="#8391b6" stroke="#0a1024" stroke-width="2"/>
+<circle cx="827.2" cy="427.0" r="5.5" fill="#f4566a" stroke="#0a1024" stroke-width="2"/>
+<text x="700.6" y="431.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="end" fill="#8391b6">0.9</text>
+<text x="837.2" y="431.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#8391b6">282</text>
+<text x="976.0" y="431.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="650" text-anchor="end" fill="#f1f4ff">313×</text>
+<text x="24.0" y="491.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#8391b6">Apple M4 Max (14 cores), CPU · Python 3.12 · JAX 0.9.0.1 · one fresh process per cell</text>
+<text x="24.0" y="510.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#8391b6">* without the construction of the dfbench problem · tables and method: docs/benchmarks.md</text>
 </svg>
