@@ -82,9 +82,9 @@ def cell(rows, tool, batch):
     )
     eager, jit, batched = good["eager"], good["jit"], kinds["batch"]
     out.update(
-        import_s=phase(eager, "import", "wall_s"),
+        import_s=phase(eager or jit, "import", "wall_s"),
         import_with_jax_s=phase(jit, "import", "wall_s"),
-        build_s=phase(eager, "build", "wall_s"),
+        build_s=phase(eager or jit, "build", "wall_s"),
     )
     # first result and warm evaluation: the faster of the tool's two paths
     paths = {"eager": eager, "jit": jit}
@@ -417,6 +417,8 @@ def page(data, title, intro):
                     return memory(v)
                 if r["unit"] == "relative":
                     return error(v)
+                if r["unit"] == "":
+                    return f"{v:.0f}"
                 return rate(v)
             label = r["label"] + (f" ({r['unit']})" if r["unit"] == "designs/s" else "")
             rows.append([label, *(show(r[tool]) for tool in TOOLS)])
