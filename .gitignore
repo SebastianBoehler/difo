@@ -7,3 +7,4 @@ dist/
 results_*.json
 results_*.jsonl
 .mpl/
+.collab/
