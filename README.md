@@ -353,31 +353,35 @@ at `8b9f52d`.
 |---|---|---:|---:|---:|---:|
 | voyager | eager | 4.46 s / 261 ms | 6.06 s / 373 ms | 0.05 s / 4.46 ms | 0.16 s / 4.54 ms |
 | voyager | jit | 2.90 s / 51.8 ms | 2.54 s / 4.58 ms | 2.14 s / 4.61 ms | 0.22 s / 9.55 ms |
-| voyager | vmap | 3.69 s / 20/s | 3.11 s / 268/s | 2.65 s / 256/s | 0.34 s / 71/s |
+| voyager | vmap | 3.69 s / 19.8/s | 3.11 s / 268/s | 2.65 s / 256/s | 0.34 s / 70.6/s |
 | voyager:frequency_modulation | eager | 4.52 s / 250 ms | 6.11 s / 380 ms | 0.05 s / 4.15 ms | 0.16 s / 4.38 ms |
 | voyager:frequency_modulation | jit | 2.71 s / 44.2 ms | 2.50 s / 4.49 ms | 2.27 s / 4.41 ms | 0.22 s / 8.89 ms |
-| voyager:frequency_modulation | vmap | 3.44 s / 24/s | 3.07 s / 280/s | 2.72 s / 280/s | 0.34 s / 77/s |
+| voyager:frequency_modulation | vmap | 3.44 s / 23.6/s | 3.07 s / 280/s | 2.72 s / 280/s | 0.34 s / 76.7/s |
 | aligo | eager | 4.65 s / 201 ms | 6.27 s / 339 ms | 0.04 s / 2.92 ms | 0.16 s / 3.01 ms |
 | aligo | jit | 3.00 s / 13.2 ms | 2.37 s / 3.57 ms | 1.97 s / 3.6 ms | 0.22 s / 6.56 ms |
 | aligo | vmap | 3.53 s / 55/s | 3.32 s / 328/s | 2.44 s / 341/s | 0.30 s / 108/s |
 | aligo:amplitude_modulation | eager | 4.75 s / 202 ms | 6.03 s / 302 ms | 0.04 s / 2.78 ms | 0.15 s / 2.88 ms |
 | aligo:amplitude_modulation | jit | 2.73 s / 12.9 ms | 2.13 s / 3.45 ms | 1.71 s / 3.41 ms | 0.23 s / 6.31 ms |
-| aligo:amplitude_modulation | vmap | 3.48 s / 69/s | 2.69 s / 368/s | 2.09 s / 363/s | 0.31 s / 115/s |
+| aligo:amplitude_modulation | vmap | 3.48 s / 68.7/s | 2.69 s / 368/s | 2.09 s / 363/s | 0.31 s / 115/s |
 | aligo@30 | eager | 4.76 s / 186 ms | 6.30 s / 331 ms | 0.04 s / 1.87 ms | 0.15 s / 1.92 ms |
 | aligo@30 | jit | 2.72 s / 3.96 ms | 2.52 s / 1.22 ms | 2.06 s / 1.21 ms | 0.21 s / 3.99 ms |
-| aligo@30 | vmap | 3.41 s / 210/s | 2.94 s / 989/s | 2.43 s / 1055/s | 0.28 s / 171/s |
+| aligo@30 | vmap | 3.41 s / 210/s | 2.94 s / 989/s | 2.43 s / 1.05e+03/s | 0.28 s / 171/s |
 | voyager-tuning | eager | 4.89 s / 271 ms | 6.61 s / 515 ms | 6.58 s / 439 ms | 1.18 s / 143 ms |
 | voyager-tuning | jit | 3.26 s / 58.1 ms | 3.82 s / 13.6 ms | 3.30 s / 13.1 ms | 0.48 s / 51.4 ms |
-| voyager-tuning | vmap | 4.76 s / 15/s | 4.51 s / 65/s | 5.12 s / 46/s | 1.53 s / 20/s |
+| voyager-tuning | vmap | 4.76 s / 15.3/s | 4.51 s / 64.9/s | 5.12 s / 45.9/s | 1.53 s / 20.1/s |
 | uifo:3:1491006541 | eager | 5.33 s / 1.96e+03 ms | 7.94 s / 755 ms | 0.10 s / 37.4 ms | 0.24 s / 29.1 ms |
 | uifo:3:1491006541 | jit | 4.85 s / 1.95e+03 ms | 4.85 s / 21.8 ms | 4.19 s / 21.3 ms | 0.41 s / 63.9 ms |
-| uifo:3:1491006541 | vmap | 57.73 s / 0.191/s | 5.65 s / 45/s | 6.06 s / 47/s | 1.04 s / 11/s |
+| uifo:3:1491006541 | vmap | 57.73 s / 0.191/s | 5.65 s / 45.1/s | 6.06 s / 47.3/s | 1.04 s / 11/s |
 | uifo:3:42 | eager | 6.64 s / 3.42e+03 ms | 9.08 s / 818 ms | 0.12 s / 45.1 ms | 0.46 s / 39.3 ms |
 | uifo:3:42 | jit | 5.17 s / 2.12e+03 ms | 5.91 s / 43.9 ms | 4.11 s / 20 ms | 0.48 s / 66.7 ms |
+| uifo:3:42 | vmap | 101.98 s / 0.0932/s | 5.27 s / 44/s | 5.00 s / 43/s | 1.20 s / 9.35/s |
 
 `uifo:SIZE:SEED` is the quantum-noise setup of a dfbench UIFO topology; dfbench's problem
 construction is not included in those cells. `voyager-tuning` is a carrier sweep, which the
-host route does not cover.
+NumPy host engine does not cover. The table was measured without the optional C++ kernel
+(`scripts/build_native.py`). With it the host engine also covers carrier sweeps, and an
+eager call on Voyager or aLIGO takes 1.3–1.9 ms. The `uifo:3:42` cells ran while other jobs
+used the machine.
 
 The eager rows are the host route. The jit and vmap rows of the default profile gain the
 NumPy build (0.35–0.45 s per build) and nothing else: their time is JAX tracing and XLA
