@@ -77,7 +77,7 @@ for _item in filter(None, os.environ.get("DIFFEROMETOR_FAST_OPTS", "").split(","
     OPTIONS[_key] = _value if _key in ("kind", "level_mode") else int(_value)
 '''
 
-INIT_PATCH = """
+INIT_PATCH = '''
 # differometor-fast: compile-time XLA flags, before the CPU backend initialises.
 from differometor.fast import config as _fast_config
 
@@ -92,9 +92,9 @@ if _fast_config.ENABLED and _fast_config.OPTIONS["level_mode"] == "host":
     import jax as _jax
 
     _jax.config.update("jax_cpu_enable_async_dispatch", False)
-"""
+'''
 
-LAZY_PLOT = """
+LAZY_PLOT = '''
 
 def __getattr__(name):  # differometor-fast: plotly is imported on first use only
     if name == "visualize_setup":
@@ -102,7 +102,7 @@ def __getattr__(name):  # differometor-fast: plotly is imported on first use onl
 
         return visualize_setup
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-"""
+'''
 
 STANDARDIZE_OLD = """    output_length = len(output)
     if output_length < 4:
@@ -117,10 +117,10 @@ STANDARDIZE_NEW = """    output_length = len(output)
     return jnp.stack(jnp.broadcast_arrays(*[jnp.asarray(o, dtype=jnp.complex128) for o in output]))
 """
 
-ARCSIN_PATCH = """    # differometor-fast: cos(arcsin(s)) = sqrt((1 - s)(1 + s)) on the principal branches.
+ARCSIN_PATCH = '''    # differometor-fast: cos(arcsin(s)) = sqrt((1 - s)(1 + s)) on the principal branches.
     sine = refractive_index_left / refractive_index_right * jnp.sin(jnp.radians(alpha))
     return jnp.sqrt((1 - sine) * (1 + sine))
-"""
+'''
 
 SIMULATE_PATCH = '''
 
@@ -280,9 +280,7 @@ def main():
     old = "import jax.numpy as jnp\n"
     if build_text.count(old) != 1:
         parser.error("unexpected build.py")
-    build.write_text(
-        build_text.replace(old, "import numpy as jnp  # differometor-fast: the build is concrete NumPy work\n")
-    )
+    build.write_text(build_text.replace(old, "import numpy as jnp  # differometor-fast: the build is concrete NumPy work\n"))
 
     replacements = [
         ("def simulate(\n", "def reference_simulate(\n"),
