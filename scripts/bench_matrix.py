@@ -146,8 +146,33 @@ def single(variant, spec, workload, batch, reps):
     return row
 
 
+def _cell(row, workload):
+    if not row or "error" in row:
+        return "failed" if row else "–"
+    start = row["import_s"] + row["build_s"] + row["first_s"]
+    if workload == "eager":
+        return f"{start:.2f} s / {row['warm_ms']:.3g} ms"
+    if workload == "jit":
+        return f"{start:.2f} s / {row['warm_vg_ms']:.3g} ms"
+    return f"{start:.2f} s / {row['designs_per_s']:.3g}/s"
+
+
+def table(rows):
+    """Markdown: one line per (setup, workload), one column per variant. Each cell is
+    import + build + first call, then the warm median (eager call, value_and_grad) or the
+    batched throughput in designs per second."""
+    variants = list(dict.fromkeys(r["variant"] for r in rows))
+    cells = {(r["setup"], r["workload"], r["variant"]): r for r in rows}
+    lines = ["| setup | workload | " + " | ".join(variants) + " |", "|---|---|" + "---:|" * len(variants)]
+    for setup, workload in dict.fromkeys((r["setup"], r["workload"]) for r in rows):
+        found = [_cell(cells.get((setup, workload, v)), workload) for v in variants]
+        lines.append(f"| {setup} | {workload} | " + " | ".join(found) + " |")
+    return "\n".join(lines)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--table", metavar="JSON", help="print the Markdown table of a finished run and exit")
     ap.add_argument("--variants", nargs="+", default=["upstream", "branch"])
     ap.add_argument("--setups", nargs="+", default=["voyager", "aligo"])
     ap.add_argument("--workloads", nargs="+", default=["eager", "jit", "vmap"])
@@ -157,6 +182,10 @@ def main():
     ap.add_argument("--out", default="matrix.json")
     ap.add_argument("--single", nargs=3, help=argparse.SUPPRESS)
     a = ap.parse_args()
+    if a.table:
+        with open(a.table) as fh:
+            print(table(json.load(fh)))
+        return
     if a.single:
         print("ROW " + json.dumps(single(*a.single, a.batch, a.reps)), flush=True)
         return

@@ -19,6 +19,7 @@ dfbench or differometor code is patched.
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import json
 import pathlib
@@ -124,20 +125,45 @@ def __getattr__(name):
     raise AttributeError(name)
 
 
-def make_uifo_problem(frequency_grid=DEFAULT_GRID, *, reference_cache=None, **kwargs):
+@contextlib.contextmanager
+def _fast_build():
+    """Within the block dfbench's ``UIFOProblem`` builds with this package's ``run_build_step``
+    (NumPy) and simulates its Voyager reference with ``run_setups`` (host route)."""
+    import dfbench.problems.uifo.uifo_problem as up
+
+    from . import dropin
+
+    saved = up.run_build_step, up.run_setups
+    up.run_build_step, up.run_setups = dropin.run_build_step, dropin.run_setups
+    try:
+        yield
+    finally:
+        up.run_build_step, up.run_setups = saved
+
+
+def make_uifo_problem(frequency_grid=DEFAULT_GRID, *, reference_cache=None, fast_build=False, **kwargs):
     """A dfbench ``UIFOProblem`` on ``frequency_grid``; the plain ``UIFOProblem`` for the
     dfbench default grid (so the default path is unchanged).
 
     reference_cache: reuse dfbench's Voyager reference simulation, which depends only on
     the grid (``_cache.reusing_reference``): ``True`` (in process and in the default cache
     directory), a directory, or ``"memory"`` (in process only).  Default: off, unless
-    ``enable_startup_caches()`` was called.  Bitwise identical either way."""
+    ``enable_startup_caches()`` was called.  Bitwise identical either way.
+
+    fast_build: construct the problem with this package's NumPy build and host route instead
+    of differometor's eager JAX build and reference simulation (about 8 s of a 9 s
+    construction on a laptop). The build arrays are equal; the Voyager target sensitivities,
+    and with them the objective, agree with dfbench's to about 1e-12 relative instead of
+    bit for bit, so it is opt-in. The reference cache is not used with it."""
     from contextlib import nullcontext
 
     from ._cache import default_reference_cache, reusing_reference
 
     rc = default_reference_cache() if reference_cache is None else reference_cache
-    ctx = reusing_reference(None if rc == "memory" else rc) if rc else nullcontext()
+    if fast_build:
+        ctx = _fast_build()
+    else:
+        ctx = reusing_reference(None if rc == "memory" else rc) if rc else nullcontext()
     with ctx:
         if frequency_grid == DEFAULT_GRID:
             from dfbench.problems.uifo.uifo_problem import UIFOProblem
