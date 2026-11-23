@@ -11,7 +11,7 @@ from differometor import setups
 from test_cold_profile import _fresh
 
 import differometor_fast as dff
-from differometor_fast import _host, _lazy, _profile, dropin
+from differometor_fast import _host, _lazy, _native, _profile, dropin
 
 _CASES = [
     ("voyager", "space_modulation"),
@@ -98,13 +98,17 @@ def test_traced_calls_and_other_options_keep_the_jax_engine(monkeypatch):
     finally:
         dff.set_simulate_options(**old)
     assert dropin._host_route(x, arrays)
-    # A carrier sweep has several carrier rows: the engine solves it.
+    # A carrier sweep has several carrier rows: the JAX engine solves it, unless the native
+    # kernel (which covers carrier sweeps) is built.
     sweep, xs = _build(
-        "voyager", "space_modulation", changing=(("bs", "tuning"),), values=np.linspace(0.0, 1.0, 3)[None]
+        "voyager", "space_modulation", changing=(("bs", "tuning"),), values=np.linspace(0.2, 1.0, 3)[None]
     )
-    assert not dropin._host_route(xs, sweep)
-    assert dff.simulate(xs, **sweep)[0].shape[1] == 3
-    assert calls == []
+    native = _native.available()
+    assert dropin._host_route(xs, sweep) == native
+    got = dff.simulate(xs, **sweep)
+    assert got[0].shape[1] == 3 and calls == [1] * native
+    for a, b in zip(got, _engine(sweep, xs)):
+        assert a.shape == b.shape and rel(np.asarray(a).view(float), np.asarray(b).view(float)) < 1e-9
 
 
 def test_engine_constants_match_the_dropin_defaults():
