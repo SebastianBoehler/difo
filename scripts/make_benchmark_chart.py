@@ -37,7 +37,7 @@ PANELS = [
         "subtitle": "process start to the first simulate() output · seconds · lower is better",
         "unit": "s",
         "better": "lower",
-        "domain": (0.012, 14.0),
+        "domain": (0.009, 16.0),
         "ticks": [(0.1, "0.1 s"), (1.0, "1 s"), (10.0, "10 s")],
         # setup, differometor 0.0.5, this package
         "rows": [
@@ -55,7 +55,7 @@ PANELS = [
         "subtitle": "jit(vmap(value_and_grad)), batch 4 · designs per second · higher is better",
         "unit": "/s",
         "better": "higher",
-        "domain": (0.35, 22000.0),
+        "domain": (0.22, 30000.0),
         "ticks": [(1, "1"), (10, "10"), (100, "100"), (1000, "1k"), (10000, "10k")],
         "rows": [
             ("Voyager · 51 frequencies", 28.3, 1609.8),
@@ -72,8 +72,8 @@ PANELS = [
 ]
 
 W = 1000
-ROW = 29
-PANEL_W, LABEL_W, RATIO_W = 464, 158, 58
+ROW = 30
+PANEL_W, LABEL_W, RATIO_W = 464, 170, 54
 
 
 def number(value: float, unit: str) -> str:
@@ -115,7 +115,7 @@ def render(theme: str) -> str:
         scale = lambda v: px0 + (math.log10(v) - lo) / (hi - lo) * (px1 - px0)  # noqa: E731
 
         add(text(x0, 112, panel["title"], size=14.5, fill=c["ink"], weight=650))
-        add(text(x0, 131, panel["subtitle"], size=11.5, fill=c["muted"]))
+        add(text(x0, 131, panel["subtitle"], size=12, fill=c["muted"]))
         add(
             text(
                 x0 + PANEL_W,
@@ -131,13 +131,13 @@ def render(theme: str) -> str:
         for value, label in panel["ticks"]:
             x = scale(value)
             add(f'<line x1="{x:.1f}" y1="{top - 4}" x2="{x:.1f}" y2="{axis_y}" stroke="{c["grid"]}" stroke-width="1"/>')
-            add(text(x, axis_y + 17, label, size=11, fill=c["muted"], anchor="middle"))
+            add(text(x, axis_y + 18, label, size=12, fill=c["muted"], anchor="middle"))
         add(f'<line x1="{px0}" y1="{axis_y}" x2="{px1}" y2="{axis_y}" stroke="{c["border"]}" stroke-width="1"/>')
 
         for i, (setup, theirs, mine) in enumerate(panel["rows"]):
             y = top + i * ROW + ROW / 2
             xa, xb = scale(theirs), scale(mine)
-            add(text(x0, y + 4, setup, size=12, fill=c["ink2"]))
+            add(text(x0, y + 4.5, setup, size=13, fill=c["ink2"]))
             add(
                 f'<line x1="{xa:.1f}" y1="{y:.1f}" x2="{xb:.1f}" y2="{y:.1f}" stroke="{ours}" stroke-opacity="0.32" '
                 'stroke-width="3" stroke-linecap="round"/>'
@@ -146,13 +146,13 @@ def render(theme: str) -> str:
                 add(f'<circle cx="{cx:.1f}" cy="{y:.1f}" r="5.5" fill="{colour}" stroke="{c["bg"]}" stroke-width="2"/>')
             left, right = (xb, xa) if xb < xa else (xa, xb)
             left_value, right_value = (mine, theirs) if xb < xa else (theirs, mine)
-            add(text(left - 10, y + 4, number(left_value, panel["unit"]), size=10.5, fill=c["muted"], anchor="end"))
-            add(text(right + 10, y + 4, number(right_value, panel["unit"]), size=10.5, fill=c["muted"]))
+            add(text(left - 10, y + 4, number(left_value, panel["unit"]), size=11.5, fill=c["muted"], anchor="end"))
+            add(text(right + 10, y + 4, number(right_value, panel["unit"]), size=11.5, fill=c["muted"]))
             ratio = theirs / mine if panel["better"] == "lower" else mine / theirs
-            add(text(x0 + PANEL_W, y + 4.5, f"{ratio:,.0f}×", size=13, fill=c["ink"], anchor="end", weight=650))
+            add(text(x0 + PANEL_W, y + 4.5, f"{ratio:,.0f}×", size=14, fill=c["ink"], anchor="end", weight=650))
 
-    add(text(24, H - 38, HARDWARE, size=11, fill=c["muted"]))
-    add(text(24, H - 20, FOOTNOTE, size=11, fill=c["muted"]))
+    add(text(24, H - 39, HARDWARE, size=11.5, fill=c["muted"]))
+    add(text(24, H - 20, FOOTNOTE, size=11.5, fill=c["muted"]))
     add("</svg>")
     return "\n".join(out) + "\n"
 

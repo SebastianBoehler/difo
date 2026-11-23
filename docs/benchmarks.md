@@ -115,6 +115,9 @@ in dfbench's z space, measured with `scripts/bench.py`.
 
 XLA temporary memory at batch 1: **3.36 GB → 0.09 GB**.
 
+A later H100 run with the current core measured 127 / 315 / 405 designs per second at batch
+1 / 8 / 32 (15–26× differometor 0.0.5): [h100-2026-10-25.md](h100-2026-10-25.md).
+
 **CPU (Apple M4 Max, 14 cores)**, seconds per call. The middle column is the root engine
 *without* refinement; the default engine adds about 27 % on CPU (batch 8 value_and_grad:
 0.326 s → 0.413 s).
@@ -132,7 +135,7 @@ takes 0.037 s and 0.17 GB, about 37× faster. On CPU the temporary memory at bat
 from 17.4 GB to 0.62 GB.
 
 
-### First call and eager calls
+## First call and eager calls
 
 `scripts/bench_matrix.py`: a fresh process per cell, public API only, 100 frequencies unless
 noted, Apple M4 Max (14 cores), jax 0.9.0.1. Each cell is *process start to first result*
@@ -184,7 +187,7 @@ instead of 8.2 s (NumPy build, host route for dfbench's Voyager reference). The 
 are equal and the objective agrees to 1e-13 relative, not bit for bit, so it is opt-in.
 
 
-### Footprint and startup
+## Footprint and startup
 
 Before the first evaluation, a CPU process used to spend ~43 s per topology. XLA compilation
 was 8.5 s of that; the rest was building the dfbench problem (9.7 s), the share-core guard
