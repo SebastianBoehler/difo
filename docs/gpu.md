@@ -8,7 +8,7 @@ df.configure(device="gpu")      # or DIFFEROMETOR_FAST_DEVICE=gpu
 
 | value | effect |
 |---|---|
-| `"auto"` (default) | JAX's own default device. Concrete `simulate` calls run on the host in NumPy ([host.md](host.md)). |
+| `"auto"` (default) | JAX's own default device. The native kernel runs on supported CPU setups ([host.md](host.md)). |
 | `"gpu"` | JAX's default device becomes the first GPU. Every `simulate` call stays in JAX: no host route, and no host callbacks from the cold profiles. |
 | `"cpu"` | JAX's default device becomes the CPU. |
 
@@ -19,7 +19,7 @@ which the XLA flags of the cold profiles can no longer be applied.
 
 ## What runs on the GPU
 
-The default engine is the GPU path. It solves the signal and noise systems with the
+The JAX engine runs on the GPU. It solves the signal and noise systems with the
 static-pattern sparse LU in its `elementwise` level form (`level_mode("gpu")`), moves complex
 data through float64 views so that scatters stay parallel, and contains no host callback, so a
 `jit(vmap(value_and_grad(...)))` batch is one device program. `scripts/bench_h100.py` measured

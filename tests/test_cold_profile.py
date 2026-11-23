@@ -330,7 +330,7 @@ def test_host_entries_only_in_cold_host_profile():
     )
 
 
-def test_cold_hessian_vector_product_matches_default():
+def test_cold_hessian_vector_product_matches_jax():
     # The cold programs use the gather-only static takes and segment sums (_static_index);
     # forward-over-reverse differentiates their transposes.
     _fresh(
@@ -359,7 +359,7 @@ def test_cold_hessian_vector_product_matches_default():
         assert _profile.gather_transposes()
         assert 'static_take' in str(jax.make_jaxpr(jax.grad(loss))(x))
         got = jax.device_get(jax.jit(lambda p: hvp(p))(x))
-        dff.configure(profile='default')  # a new function: jit caches traces per function
+        dff.configure(profile='jax')  # a new function: jit caches traces per function
         assert not _profile.gather_transposes()
         assert 'static_take' not in str(jax.make_jaxpr(jax.grad(lambda p: loss(p)))(x))
         expected = jax.device_get(jax.jit(lambda p: hvp(p))(x))

@@ -14,8 +14,8 @@ _CASES = [
 
 
 @pytest.mark.parametrize("name,mode", _CASES)
-def test_fused_matches_default(name, mode):
-    # Outputs, and gradients of the noise and of the carrier powers, against the default
+def test_fused_matches_jax(name, mode):
+    # Outputs, and gradients of the noise and of the carrier powers, against the JAX
     # engine. Gradients through near-zero signal amplitudes (Voyager's frequency modulation
     # readout) differ from the default engine by up to 1e-3 in cold-host as well: both cold
     # profiles use the static-pivot sparse LU there.
@@ -46,7 +46,7 @@ def test_fused_matches_default(name, mode):
         jaxpr = jax.make_jaxpr(jax.grad(noise_loss))(x)
         assert len(jaxpr.jaxpr.eqns) < 150, len(jaxpr.jaxpr.eqns)  # cold-host: ~900
         outs, gn, gc = run()
-        dff.configure(profile='default')
+        dff.configure(profile='jax')
         assert not _profile.fused_enabled()
         routs, rgn, rgc = run()
         rel = lambda a, b: float(jnp.linalg.norm(a - b) / jnp.linalg.norm(b))
@@ -97,7 +97,7 @@ def _native_available():
 
 
 @pytest.mark.skipif(not _native_available(), reason="optional native kernel is not built")
-def test_native_carrier_sweep_nested_vmap_matches_default():
+def test_native_carrier_sweep_nested_vmap_matches_jax():
     _fresh(
         """
         import jax, jax.numpy as jnp, numpy as np
@@ -127,7 +127,7 @@ def test_native_carrier_sweep_nested_vmap_matches_default():
             for got, want in zip(actual, want_outputs):
                 np.testing.assert_array_equal(got[i, j], want)
             np.testing.assert_allclose(actual_grad[i, j], want_grad, rtol=1e-13, atol=1e-15)
-        dff.configure(profile='default')
+        dff.configure(profile='jax')
         (expected_loss, expected), expected_grad = batch()
         np.testing.assert_allclose(actual_loss, expected_loss, rtol=1e-9)
         for got, want in zip(actual, expected):

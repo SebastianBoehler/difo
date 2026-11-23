@@ -3,7 +3,7 @@
 Three things make the first result cheap for every user of the package, without changing
 how `jit`, `grad` and `vmap` work.
 
-## A concrete `simulate` call runs in NumPy
+## Concrete CPU calls can run on the host
 
 `differometor.simulate` is a JAX function. Called without `jit`, JAX executes it one
 primitive at a time and compiles a small program for each new operation and shape. For the
@@ -11,8 +11,8 @@ drop-in engine that meant seconds for the first call and hundreds of millisecond
 later one.
 
 `differometor_fast.simulate` (and `run`, `run_simulation_step`, `run_setups`, which call it)
-now checks its inputs. When none of them is a JAX tracer the call is solved on the host by
-the NumPy engine of the `cold-fused` profile (`_fused.Context`): a dense refined carrier
+checks its inputs. The default profile solves eligible concrete CPU calls with the
+native kernel. The host engine (`_fused.Context`) runs a dense refined carrier
 solve, the static-pattern sparse LU for the signal rows, and the quantum-noise solves.
 Nothing is traced and nothing is compiled. The first call builds the plans of the setup; later
 calls with the same build arrays reuse them.
@@ -25,28 +25,27 @@ S, pairs = setups.voyager()
 carrier, signal, noise, *ports = df.run(S, [("f", "frequency")], frequencies)   # no compile
 ```
 
-Under `jit`, `grad` or `vmap` the parameter vector is a tracer and the call takes the JAX
-engine exactly as before.
+Under `jit`, `grad`, or `vmap`, JAX invokes the fused CPU kernel through callbacks.
 
 The host route applies when
 
 * every input is concrete,
 * the engine options are the defaults (`set_simulate_options` was not used to select
   `kind="dense"` or other refinement counts),
-* the setup is one that `_fused.applicable` covers (one carrier row; a carrier sweep goes to the
-  JAX engine), and
-* no GPU was selected with `configure(device="gpu")`.
+* the kernel supports the setup, and
+* the selected device is a CPU.
 
-Anything else runs the JAX engine eagerly, as before. `configure(eager="jax")` or
-`DIFFEROMETOR_FAST_EAGER=jax` switches the host route off.
+With no native kernel, the default profile uses the JAX engine. Choose
+`configure(eager="host")` to allow the NumPy host engine for supported concrete
+calls, or `configure(eager="jax")` to route concrete calls through JAX.
 
 The host route only accelerates. If the host engine cannot plan a setup (a component
 function outside what its backends evaluate) or cannot solve a system (an exactly singular
 matrix raises on the host, where JAX returns inf or nan), the call warns and runs the JAX
 engine. A planning failure is remembered for that setup.
 
-With the optional C++ kernel built (`python scripts/build_native.py`), `_fused.Context` uses
-it: the host route then also covers carrier sweeps and is 2–3 times faster per call.
+The C++ kernel also covers carrier sweeps. It runs 2–3 times faster per call than the
+NumPy kernel on the measured frequency sweeps.
 
 Outputs agree with the JAX engine to round-off: at most 4e-12 relative on Voyager and aLIGO
 in all three modulation modes, and at most 3e-12 on the three setups of two dfbench UIFO

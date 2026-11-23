@@ -20,8 +20,9 @@ Public API:
   built setup without JAX (no tracing, no compilation).
 
 Importing the package does not import JAX: it loads on the first use of a JAX path (``jit``,
-``grad``, the dfbench integration, a cold profile). A ``simulate`` call with concrete inputs is
-solved on the host in NumPy. Requires 64-bit JAX; the package enables ``jax_enable_x64``
+``grad``, the dfbench integration, a cold profile). Supported CPU calls use the native
+kernel by default. Select ``configure(profile="jax")`` to use the JAX engine. Requires
+64-bit JAX; the package enables ``jax_enable_x64``
 (differometor does too), through ``JAX_ENABLE_X64`` when JAX is not imported yet.
 """
 
