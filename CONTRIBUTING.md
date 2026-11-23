@@ -59,8 +59,9 @@ A change to the solver has to keep the numbers:
 | `scripts/` | benchmarks, parity and Finesse suites, figure generators |
 | `docs/` | method, accuracy, benchmarks, GPU notes |
 
-The figures in `docs/assets/` are generated: `python scripts/make_banner.py`,
-`scripts/make_architecture.py` and `scripts/make_benchmark_chart.py`. Edit the script, not the SVG.
+The figures in `docs/assets/` are generated: `uv run scripts/make_banner.py --png`,
+`python scripts/make_architecture.py` and `python scripts/make_benchmark_chart.py`. Edit the
+script, not the SVG.
 
 ## Pull requests
 

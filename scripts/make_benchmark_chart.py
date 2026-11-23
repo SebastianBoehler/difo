@@ -1,6 +1,10 @@
-"""Generate the benchmark chart (docs/assets/benchmark.svg and benchmark-dark.svg).
+"""Generate the benchmark charts in docs/assets, each in a light and a dark variant:
 
-    python scripts/make_benchmark_chart.py               # the two SVGs
+* benchmark.svg: five headline speed-ups, drawn 830 px wide so that its text is at least 14 px
+  where GitHub shows it;
+* benchmark-detailed.svg: time to first result and batched throughput for every measured setup.
+
+    python scripts/make_benchmark_chart.py               # the four SVGs
     python scripts/make_benchmark_chart.py --png DIR     # plus PNG previews (needs Chrome/Chromium)
 
 Every number below was measured; nothing is extrapolated. Sources (docs/benchmarks.md has the
@@ -11,8 +15,10 @@ full tables and the method):
   build + solve. Both columns come from the same run. For the UIFO rows the construction of the
   dfbench problem, which is dfbench's own code in both columns, is not counted.
 * Batched throughput: ``jit(vmap(value_and_grad))`` at batch 4 through the public API, one fresh
-  process per cell, alternating between two batches of designs. The two columns come from two runs
-  of the same matrix on the same machine (the Voyager row was measured in both: 28.3 and 27.3).
+  process per cell, alternating between two batches of designs. Both columns come from the same
+  run of the matrix.
+* Headlines: the first-result rows above, and aLIGO with 101 frequencies from the batched run:
+  warm ``jit(value_and_grad)`` and ``jit(vmap(value_and_grad))`` at batch 32.
 
 All on one Apple M4 Max (14 cores), CPU, Python 3.12, JAX 0.9.0.1, against differometor 0.0.5.
 To update the chart, replace the rows and the provenance line of a panel.
@@ -58,18 +64,29 @@ PANELS = [
         "domain": (0.22, 30000.0),
         "ticks": [(1, "1"), (10, "10"), (100, "100"), (1000, "1k"), (10000, "10k")],
         "rows": [
-            ("Voyager · 51 frequencies", 28.3, 1609.8),
-            ("Voyager · amplitude mod.", 55.3, 2520.5),
-            ("Voyager · frequency mod.", 159.7, 4979.5),
-            ("Voyager · tuning sweep", 397.3, 5969.8),
-            ("aLIGO · 101 frequencies", 52.2, 1385.8),
-            ("aLIGO · amplitude mod.", 183.8, 3891.2),
-            ("aLIGO · frequency mod.", 531.8, 7114.3),
-            ("UIFO 2×2 · 42", 4.8, 396.8),
-            ("UIFO 3×3 · 1491006541", 0.9, 281.8),
+            ("Voyager · 51 frequencies", 27.3, 1609.8),
+            ("Voyager · amplitude mod.", 44.4, 2520.5),
+            ("Voyager · frequency mod.", 145.4, 4979.5),
+            ("Voyager · tuning sweep", 397.4, 5969.8),
+            ("aLIGO · 101 frequencies", 26.4, 1385.8),
+            ("aLIGO · amplitude mod.", 176.4, 3891.2),
+            ("aLIGO · frequency mod.", 511.5, 7114.3),
+            ("UIFO 2×2 · 42", 5.0, 396.8),
+            ("UIFO 3×3 · 1491006541", 0.8, 281.8),
         ],
     },
 ]
+
+# What the overview chart shows: label, differometor 0.0.5, this package, unit, which is better.
+HEADLINES = [
+    ("First result · Voyager", 4.459, 0.0480, "s", "lower"),
+    ("First result · aLIGO", 4.652, 0.0447, "s", "lower"),
+    ("First result · UIFO 3×3", 5.328, 0.0995, "s", "lower"),
+    ("Value and gradient · aLIGO", 19.64, 2.573, "ms", "lower"),
+    ("Batched gradients · aLIGO", 36.9, 2400.8, "designs/s", "higher"),
+]
+OVERVIEW_W = 830
+OVERVIEW_NOTE = "Apple M4 Max, CPU · Python 3.12 · JAX 0.9.0.1 · every table: docs/benchmarks.md"
 
 W = 1000
 ROW = 30
@@ -80,6 +97,43 @@ def number(value: float, unit: str) -> str:
     if unit == "s":
         return f"{value:.2f} s" if value < 1 else f"{value:.1f} s"
     return f"{value:,.0f}" if value >= 10 else f"{value:.1f}"
+
+
+def render_overview(theme: str) -> str:
+    """One measure, one axis: how many times faster than the baseline, a bar per headline."""
+    c = THEMES[theme]
+    ours = c["accent"] if theme == "light" else "#f4566a"
+    w, row, top = OVERVIEW_W, 58, 84
+    h = top + row * len(HEADLINES) + 48
+    x0, x1 = 300, 724
+    ratios = [(a / b if better == "lower" else b / a) for _, a, b, _, better in HEADLINES]
+    full = max(ratios) * 1.04
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" '
+        f'aria-label="How many times faster {NAME} is than {BASELINE} on five workloads; the numbers are in docs/benchmarks.md.">',
+        rect(0, 0, w, h, fill=c["bg"], r=14),
+        rect(0.5, 0.5, w - 1, h - 1, fill="none", stroke=c["border"], r=14),
+        text(24, 44, f"Speed-up over {BASELINE}", size=20, fill=c["ink"], weight=650),
+        f'<line x1="{x0}" y1="{top - 8}" x2="{x0}" y2="{top + row * len(HEADLINES) - 12}" stroke="{c["border"]}"/>',
+    ]
+    for i, ((label, theirs, mine, unit, _), ratio) in enumerate(zip(HEADLINES, ratios)):
+        y = top + i * row
+        if unit == "designs/s":
+            caption = f"{theirs:,.0f} → {mine:,.0f} designs/s"
+        else:
+            digits = lambda v: f"{v:.2f}" if v < 1 else f"{v:.1f}" if v < 100 else f"{v:,.0f}"  # noqa: E731
+            caption = f"{digits(theirs)} {unit} → {digits(mine)} {unit}"
+        out.append(text(24, y + 13, label, size=16, fill=c["ink"], weight=600))
+        out.append(text(24, y + 34, caption, size=14, fill=c["muted"]))
+        end = x0 + ratio / full * (x1 - x0)
+        out.append(
+            f'<path d="M {x0} {y + 10} H {end - 4:.1f} a 4 4 0 0 1 4 4 v 8 a 4 4 0 0 1 -4 4 H {x0} Z" fill="{ours}"/>'
+        )
+        shown = f"{ratio:.1f}×" if ratio < 10 else f"{ratio:,.0f}×"
+        out.append(text(end + 12, y + 26, shown, size=22, fill=c["ink"], weight=700))
+    out.append(text(24, h - 22, OVERVIEW_NOTE, size=14, fill=c["muted"]))
+    out.append("</svg>")
+    return "\n".join(out) + "\n"
 
 
 def render(theme: str) -> str:
@@ -162,7 +216,8 @@ def main() -> None:
     parser.add_argument("--png", type=Path, default=None, metavar="DIR", help="also render PNG previews into DIR")
     args = parser.parse_args()
     rows = max(len(p["rows"]) for p in PANELS)
-    write_pair("benchmark", render, png_dir=args.png, size=(W, 172 + rows * ROW + 4 + 84))
+    write_pair("benchmark", render_overview, png_dir=args.png, size=(OVERVIEW_W, 84 + 58 * len(HEADLINES) + 48))
+    write_pair("benchmark-detailed", render, png_dir=args.png, size=(W, 172 + rows * ROW + 4 + 84))
 
 
 if __name__ == "__main__":

@@ -5,7 +5,27 @@ How a simulation is solved. The model (components, couplings, quantum noise) is 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg">
-  <img src="assets/architecture.svg" alt="A setup is built with NumPy into system arrays; simulate picks the native C++ kernel, the JAX engine or the NumPy host engine; gradients return through one reverse pass" width="100%">
+  <img src="assets/architecture.svg" alt="Setup, build, solve with the native C++ kernel, JAX or a GPU, results; gradients flow back" width="100%">
+</picture>
+
+1. **Setup.** A `Setup` is a graph of optical components (lasers, mirrors, beamsplitters,
+   squeezers, detectors, suspended masses) connected by spaces.
+2. **Build.** `run_build_step` turns the graph into the sparse carrier, signal and noise
+   systems. It runs in NumPy and takes about 10 ms for aLIGO or Voyager.
+3. **Solve.** `simulate` picks an engine per call. On a CPU the native kernel solves a plain
+   call directly, and under `jit`, `grad` or `vmap` it runs as one callback per pass. The JAX
+   engine takes over on a GPU, for forward-mode and higher derivatives, and for anything the
+   kernel does not cover. Every engine runs the same steps: a dense, refined carrier solve,
+   the optical matrix entries, a static-pattern sparse LU that is factored once per frequency
+   and reused for the signal, noise and adjoint solves.
+4. **Gradients.** The reverse pass is the adjoint of those steps, registered as a custom VJP,
+   so a gradient costs about one more solve with the factors already at hand.
+
+The engines and what selects them:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-detailed-dark.svg">
+  <img src="assets/architecture-detailed.svg" alt="A setup is built with NumPy into system arrays; simulate picks the native C++ kernel, the JAX engine or the NumPy host engine; outputs are carrier, signal and noise; gradients return through one reverse pass" width="100%">
 </picture>
 
 ## The JAX engine

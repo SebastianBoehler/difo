@@ -1,6 +1,10 @@
-"""Generate the architecture diagram (docs/assets/architecture.svg and architecture-dark.svg).
+"""Generate the architecture diagrams in docs/assets, each in a light and a dark variant:
 
-    python scripts/make_architecture.py                  # the two SVGs
+* architecture.svg: the overview, four boxes in a row, drawn 830 px wide so that its text is
+  at least 14 px where GitHub shows it;
+* architecture-detailed.svg: the engines, what selects them and the steps they share.
+
+    python scripts/make_architecture.py                  # the four SVGs
     python scripts/make_architecture.py --png DIR        # plus PNG previews (needs Chrome/Chromium)
 
 The text of every box is in the tables below; edit it there when the pipeline changes.
@@ -51,6 +55,69 @@ PIPELINE = [
     "static-pattern sparse LU, factored once  →  signal and noise",
 ]
 OUTPUTS = [("carrier", "field at every port"), ("signal", "transfer functions"), ("noise", "quantum noise")]
+
+
+# ---- overview ----
+OVERVIEW_W, OVERVIEW_H = 830, 212
+STAGES = [("Setup", "optical layout"), ("Build", "system matrices"), ("Solve", None), ("Results", "signal and noise")]
+ENGINE_CHIPS = ["native C++", "JAX", "GPU"]
+
+
+def render_overview(theme: str) -> str:
+    c = THEMES[theme]
+    w, h = OVERVIEW_W, OVERVIEW_H
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" '
+        'aria-label="Setup, build, solve with the native C++ kernel, JAX or a GPU, results; gradients flow back.">',
+        f"""<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="{c["muted"]}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <marker id="arrow-accent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="{c["accent"]}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+</defs>""",
+        rect(0, 0, w, h, fill=c["bg"], r=14),
+        rect(0.5, 0.5, w - 1, h - 1, fill="none", stroke=c["border"], r=14),
+    ]
+    widths, gap, top, height = [150, 150, 270, 150], 26, 30, 104
+    x = (w - sum(widths) - gap * (len(widths) - 1)) / 2
+    centres = []
+    for (title, caption), width in zip(STAGES, widths):
+        out.append(rect(x, top, width, height, fill=c["card"], stroke=c["border"], r=12))
+        out.append(text(x + 20, top + 40, title, size=20, weight=650, fill=c["ink"]))
+        if caption:
+            out.append(text(x + 20, top + 70, caption, size=15, fill=c["ink2"]))
+        else:
+            cx = x + 20
+            for chip in ENGINE_CHIPS:
+                chip_w = 8.2 * len(chip) + 22
+                out.append(rect(cx, top + 54, chip_w, 30, fill=c["bg"], stroke=c["border"], r=15))
+                out.append(
+                    text(cx + chip_w / 2, top + 74, chip, size=14.5, fill=c["ink2"], anchor="middle", weight=500)
+                )
+                cx += chip_w + 8
+        if centres:
+            out.append(
+                f'<path d="M {x - gap + 4:.1f} {top + height / 2} H {x - 5:.1f}" fill="none" stroke="{c["muted"]}" '
+                'stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)"/>'
+            )
+        centres.append(x + width / 2)
+        x += width + gap
+    # one dashed return path: the gradient of a loss on the results, back to the setup's parameters
+    low = top + height + 44
+    out.append(
+        f'<path d="M {centres[-1]:.1f} {top + height + 5} V {low} H {centres[0]:.1f} V {top + height + 7}" fill="none" '
+        f'stroke="{c["accent"]}" stroke-width="1.5" stroke-dasharray="5 5" stroke-linejoin="round" '
+        'stroke-linecap="round" marker-end="url(#arrow-accent)"/>'
+    )
+    out.append(rect(w / 2 - 58, low - 14, 116, 28, fill=c["bg"], r=4))
+    out.append(text(w / 2, low + 5.5, "gradients", size=15.5, fill=c["ink"], anchor="middle", weight=500))
+    out.append("</svg>")
+    return "\n".join(out) + "\n"
+
+
+# ---- detailed ----
 
 
 def render(theme: str) -> str:
@@ -240,7 +307,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--png", type=Path, default=None, metavar="DIR", help="also render PNG previews into DIR")
     args = parser.parse_args()
-    write_pair("architecture", render, png_dir=args.png, size=(W, H))
+    write_pair("architecture", render_overview, png_dir=args.png, size=(OVERVIEW_W, OVERVIEW_H))
+    write_pair("architecture-detailed", render, png_dir=args.png, size=(W, H))
 
 
 if __name__ == "__main__":
