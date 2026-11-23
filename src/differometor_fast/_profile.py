@@ -23,6 +23,7 @@ _eager = "host"
 _build = "numpy"
 _device = "auto"
 _gpu = None
+_physics = "upstream"
 
 
 def _cpu_compiler_flags() -> bool:
@@ -67,7 +68,12 @@ def _merge_flags() -> None:
 
 
 def configure(
-    *, profile: str | None = None, eager: str | None = None, build: str | None = None, device: str | None = None
+    *,
+    profile: str | None = None,
+    eager: str | None = None,
+    build: str | None = None,
+    device: str | None = None,
+    physics: str | None = None,
 ) -> None:
     """Process-wide options; ``None`` keeps a setting.
 
@@ -94,12 +100,19 @@ def configure(
     device: ``"auto"`` (default), ``"cpu"`` or ``"gpu"``. ``"gpu"`` keeps every ``simulate``
         call in JAX (no host route, no host callbacks) and places the inputs on the first GPU;
         without a GPU backend it warns once and behaves like ``"auto"``. See docs/gpu.md.
+
+    physics: ``"upstream"`` (default) builds differometor's model, so results equal
+        differometor's. ``"finesse"`` makes ``run_build_step`` (and ``run``, ``run_setups``,
+        ``make_uifo_problem``) build the model that agrees with Finesse 3: the lower signal
+        sideband at -f and vacuum noise at every open port. Setups built before the call keep
+        their physics. See docs/accuracy.md.
     """
-    global _eager, _build, _device
+    global _eager, _build, _device, _physics
     for name, value, choices in (
         ("eager", eager, ("host", "jax")),
         ("build", build, ("numpy", "jax")),
         ("device", device, ("auto", "cpu", "gpu")),
+        ("physics", physics, ("upstream", "finesse")),
     ):
         if value is not None and value not in choices:
             raise ValueError(f"{name} must be one of {choices}, got {value!r}")
@@ -109,6 +122,8 @@ def configure(
         _eager = eager
     if build is not None:
         _build = build
+    if physics is not None:
+        _physics = physics
     if device is not None and device != _device:
         _configure_device(device)
 
@@ -216,6 +231,11 @@ def fused_enabled() -> bool:
 
 def numpy_build() -> bool:
     return _build == "numpy"
+
+
+def physics() -> str:
+    """The physics option in effect: ``upstream`` or ``finesse``."""
+    return _physics
 
 
 def static_gathers() -> bool:

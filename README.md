@@ -282,6 +282,26 @@ violations and powers. Losses agreed to 1.5e-10 and gradients to 7.8e-9; both ga
 differometor's own error. An unmodified optimizer package also ran on the fast Objective for
 300 s. Its logged batches, replayed through differometor, showed 0 feasibility mismatches.
 
+## Physics: checked against Finesse 3
+
+differometor's components are modelled on [Finesse](https://finesse.ifosim.org). Compared
+entry by entry with Finesse 3.0.2 (`differometor_fast.finesse_reference`, 34 setups in
+`scripts/finesse_suite.py`), differometor's matrices agree to 1e-10 or better with four
+exceptions, all in differometor's builder:
+
+| departure from Finesse | effect |
+|---|---|
+| lower signal sideband evaluated at +f | laser-amplitude coupling: aLIGO 3e-4 at 5 kHz, Voyager through the homodyne readout 8 % |
+| displacement-to-field coupling uses the sideband's reflection | ≤ 3e-7 once the first is fixed |
+| back surface of a tilted beamsplitter between two refractive indices | 3-5 % in powers and noise (no stock setup has one) |
+| no vacuum at open ports of directional beamsplitters and `nothing` | Voyager without its squeezer: quantum noise 25× too small |
+
+`configure(physics="finesse")` (or `run_build_step(..., physics="finesse")`,
+`make_uifo_problem(..., physics="finesse")`) builds the corrected model: matrix entries equal
+Finesse's to 7e-13 and outputs to 1e-9 … 1e-15 on every case. It is opt-in — the default
+builds exactly what differometor builds — and costs 2-10 % per call.
+[Method, the full table and the catalog](docs/accuracy.md).
+
 ## Accuracy: a finding about differometor itself
 
 **Plain differometor is not the yardstick at hard points.** At saturated or near-resonant

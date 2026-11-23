@@ -78,6 +78,38 @@ Best regards,
 
 ---
 
+## Addendum: four differences from Finesse 3 (draft)
+
+While checking the fast backend against Finesse 3.0.2 we compared differometor's system
+matrices with Finesse's entry by entry (34 setups; method and numbers in `docs/accuracy.md`).
+They agree to 1e-10 or better except in four places, each with a small fix in differometor:
+
+1. **Lower sideband at +f** (`build.py`, signal instructions of mirrors and beamsplitters;
+   `corrected_optomechanical_phase_*`). `surface` and the displacement couplings are evaluated
+   at `+f` for both sidebands and the lower block is conjugated; Finesse evaluates the lower
+   sideband at `-f`, as `space_lower` already does for spaces. Effect: the tuning phase
+   `2·tuning·f/f0` enters with the wrong sign. Laser-amplitude coupling to the aLIGO dark port
+   is off by 3e-4 at 5 kHz, Voyager's through the homodyne readout by 8 %. Fix: a
+   `surface_lower` (and `..._lower` displacement couplings) that negate the frequency.
+2. **Reflection inside the displacement coupling** (`corrected_optomechanical_phase_left/right`).
+   The reflection coefficient is taken at the signal frequency; Finesse multiplies the carrier's
+   reflection by `exp(±i·tuning·f/f0)` only. Fix: pass frequency 0 to `reflectivity_left/right`
+   there.
+3. **`reflectivity_right`** calls `incidence_angle_right(alpha, refractive_index_right,
+   refractive_index_left)`; Snell's law needs `(alpha, refractive_index_left,
+   refractive_index_right)`, as `transmissivity` uses. Only visible for a tilted, tuned
+   beamsplitter between two different indices (22 % on the matrix entry).
+4. **Vacuum at open ports** (`build.py`, `all_ports`): only mirror and beamsplitter ports are
+   registered, so an unconnected port of a `directional_beamsplitter` or a `nothing` gets no
+   vacuum. Voyager with the squeezer removed has 25× too little quantum noise. Fix: add the
+   ports of those two components to `all_ports`.
+
+`differometor_fast.physics` applies all four as edits of the built arrays
+(`run_build_step(..., physics="finesse")`); with them every matrix entry agrees with Finesse's
+to 7e-13.
+
+---
+
 *Checklist before sending:* confirm the numbers against the current `README.md`; attach or
 link the repository only once it is published; decide whether to mention the
 competition context.
