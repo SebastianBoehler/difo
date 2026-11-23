@@ -171,6 +171,12 @@ def test_native_multiple_detectors_and_real_parameter_cotangents():
         # A different design between forward and backward must not reuse stale factors.
         native.forward(p * 1.000001)
         np.testing.assert_array_equal(native.backward(p, *ct), got)
+
+        arrays['noise_selection_vectors'] = selector[:0]
+        arrays['qhd_placing_indices'] = np.empty((0, 3), dtype=int)
+        arrays['qhd_parameter_indices'] = np.empty(0, dtype=int)
+        for ctx in (_native.Context(arrays), _fused.Context(arrays)):
+            assert ctx.forward(p)[2].shape == (0, 3)
         """,
         profile="cold-fused",
         timeout=300,
