@@ -311,6 +311,8 @@ def run(args):
                 for kind in KINDS[tool]:
                     if kind not in args.kinds or (kind == "batch" and points not in args.batch_points):
                         continue
+                    if f"{tool}:{kind}:{points}" in args.skip:
+                        continue
                     key = (tool, case, points, threads, kind)
                     wanted = args.batch_reps if kind == "batch" else args.reps
                     if key in slow:  # a long session: fewer processes, each still with its warm repeats
@@ -401,6 +403,13 @@ def main():
     parser.add_argument("--slow-reps", type=int, default=2, help="... runs in this many fresh processes only")
     parser.add_argument("--warm-reps", type=int, default=5, help="least number of warm calls in a process")
     parser.add_argument("--budget", type=float, default=2.0, help="seconds of further warm calls (up to 25)")
+    parser.add_argument(
+        "--skip",
+        nargs="*",
+        default=["differometor:eager:1000"],
+        help="tool:kind:points sessions to leave out (default: differometor's un-jitted call on the long grid; "
+        "its jitted call is the faster path in every case measured at 100 points)",
+    )
     parser.add_argument("--batch", type=int, default=128)
     parser.add_argument("--timeout", type=float, default=1800.0)
     parser.add_argument("--rss-cap", type=float, default=24.0, help="GB of resident memory a session may use")
