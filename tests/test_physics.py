@@ -174,3 +174,27 @@ def test_swept_carrier_parameter_keeps_working():
     assert built["finesse"][0].shape == built["upstream"][0].shape
     np.testing.assert_allclose(built["finesse"][0], built["upstream"][0], rtol=1e-12)  # the carrier does not change
     np.testing.assert_allclose(built["finesse"][2], built["upstream"][2], rtol=1e-6)
+
+
+@pytest.mark.slow
+def test_uifo_problem_with_finesse_physics():
+    """``make_uifo_problem(physics="finesse")``: the three builds carry the corrections, the
+    fast core runs on them, and the configured physics is left alone."""
+    pytest.importorskip("dfbench")
+    from differometor_fast import reference as R
+
+    seed = 1491006541
+    plain = dff.make_uifo_problem(size=3, topology_seed=seed, fast_build=True)
+    problem = dff.make_uifo_problem(size=3, topology_seed=seed, physics="finesse")
+    assert dff._profile.physics() == "upstream"
+    for name in ("_q_arrays", "_ampl_arrays", "_freq_arrays"):
+        assert np.shape(getattr(problem, name)["parameters"])[1] > np.shape(getattr(plain, name)["parameters"])[1]
+    x = jnp.asarray(np.mean(np.asarray(problem.bounds), axis=0))
+    (reference, _), reference_gradient = R.value_and_grad_x(problem, R.differometor_eval_core(problem))(x)
+    dff.patch_uifo_problem(problem, allow_unverified=True)
+    (loss, _), gradient = R.value_and_grad_x(problem, problem._eval_core)(x)
+    assert abs(loss - reference) < 1e-9 * abs(reference)
+    assert np.linalg.norm(gradient - reference_gradient) < 1e-6 * np.linalg.norm(reference_gradient)
+    # a UIFO has no open port; the sideband frequency moves the objective far below its value
+    (upstream_loss, _), _ = R.value_and_grad_x(plain, R.differometor_eval_core(plain))(x)
+    assert 0 < abs(loss - upstream_loss) < 1e-6 * abs(upstream_loss)
