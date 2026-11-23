@@ -22,8 +22,9 @@ batch    128 designs: ``jit(vmap(...))`` forward and value_and_grad; Finesse: a 
          pool (all-threads setting only).
 
 Every phase records wall time, CPU time of the process and its peak RSS.  Cold numbers are the
-median over ``--reps`` fresh processes; warm numbers are the median of at least five calls in
-each process, then the median over the processes.  See docs/comparison.md for the method.
+median over ``--reps`` fresh processes (``--slow-reps`` for a session longer than ``--slow``
+seconds); warm numbers are the median of at least five calls in each process, then the median
+over the processes.  See docs/comparison.md for the method.
 """
 
 from __future__ import annotations
@@ -283,7 +284,7 @@ def run(args):
     root = os.path.abspath(args.root)
     os.makedirs(os.path.join(root, "raw"), exist_ok=True)
     label = labels(args)
-    done = {}
+    done, slow = {}, set()
     for tool in args.tools:
         info = worker(args, tool, "probe")  # also warms the import caches of the environment
         info.update(label=label[tool], machine=machine(), date=datetime.datetime.now().isoformat(timespec="seconds"))
@@ -296,6 +297,8 @@ def run(args):
             if row["label"] == label[tool]:
                 key = (tool, row["case"], row["points"], row["threads"], row["kind"])
                 done[key] = done.get(key, 0) + 1
+                if row.get("wall_s", 0) > args.slow:
+                    slow.add(key)
     cells = [
         (case, points, threads)
         for points in args.points
@@ -308,8 +311,10 @@ def run(args):
                 for kind in KINDS[tool]:
                     if kind not in args.kinds or (kind == "batch" and points not in args.batch_points):
                         continue
-                    wanted = args.batch_reps if kind == "batch" else args.reps
                     key = (tool, case, points, threads, kind)
+                    wanted = args.batch_reps if kind == "batch" else args.reps
+                    if key in slow:  # a long session: fewer processes, each still with its warm repeats
+                        wanted = min(wanted, args.slow_reps)
                     if done.get(key, 0) >= wanted or rep >= wanted:
                         continue
                     options = ["--case", case, "--points", points, "--kind", kind, "--batch", args.batch]
@@ -332,6 +337,8 @@ def run(args):
                     with open(raw_path(root, tool), "a") as handle:
                         handle.write(json.dumps(row) + "\n")
                     done[key] = done.get(key, 0) + 1
+                    if row["wall_s"] > args.slow:
+                        slow.add(key)
                     brief = row.get("error") or ", ".join(
                         f"{name} {phase['wall_s']:.3g}s" for name, phase in row["phases"].items()
                     )
@@ -355,13 +362,14 @@ def accuracy(args):
         entry = out.setdefault(case, {})
         common = ["--case", case, "--points", args.accuracy_points]
         if not os.path.exists(os.path.join(folder, f"truth-{case}.npz")):
-            row = worker(args, "tools", "truth", *common, "--out", os.path.join(folder, f"truth-{case}.npz"))
+            target = os.path.join(folder, f"truth-{case}.npz")
+            row = worker(args, "tools", "truth", *common, "--out", target, locked=not args.no_lock)
             entry["truth"] = row
         for tool in args.tools:
             options = [*common, "--out", os.path.join(folder, f"{tool}-{case}.npz")]
             if tool == "finesse":
                 options += ["--recipes", os.path.join(root, "recipes")]
-            row = worker(args, tool, "outputs", *options)
+            row = worker(args, tool, "outputs", *options, locked=not args.no_lock)
             if "error" in row:
                 entry[tool] = dict(error=row["error"])
         judged = worker(args, "tools", "judge", "--case", case, "--folder", folder, "--tools", *args.tools)
@@ -388,7 +396,9 @@ def main():
     parser.add_argument("--kinds", nargs="+", default=["eager", "jit", "batch"])
     parser.add_argument("--threads", nargs="+", default=["1", "all"], choices=("1", "all"))
     parser.add_argument("--reps", type=int, default=5, help="fresh processes per eager and jit cell")
-    parser.add_argument("--batch-reps", type=int, default=3, help="fresh processes per batch cell")
+    parser.add_argument("--batch-reps", type=int, default=2, help="fresh processes per batch cell")
+    parser.add_argument("--slow", type=float, default=120.0, help="a session longer than this many seconds ...")
+    parser.add_argument("--slow-reps", type=int, default=2, help="... runs in this many fresh processes only")
     parser.add_argument("--warm-reps", type=int, default=5, help="least number of warm calls in a process")
     parser.add_argument("--budget", type=float, default=2.0, help="seconds of further warm calls (up to 25)")
     parser.add_argument("--batch", type=int, default=128)
