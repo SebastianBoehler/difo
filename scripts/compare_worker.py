@@ -48,7 +48,8 @@ def submodule(root, name):
 
 
 class Marks:
-    """Wall time, CPU time (all threads of the process) and peak RSS at the end of each phase."""
+    """Wall time, CPU time (all threads of the process) and peak RSS at the end of each phase.
+    A phase may carry its ``result``, so the driver keeps it when a later phase fails."""
 
     def __init__(self):
         self.wall, self.cpu, self.phases = T0, 0.0, {}
@@ -175,7 +176,7 @@ def session(args):
         X = C.designs(x0, props, args.max_reps, seed=1)
         row["warm"] = repeat(call, X, *timing)
         row["warm_loss"] = log_mean(call(X[0])[3])
-        marks("warm")
+        marks("warm", result=row["warm"])
     else:
         import jax
         import jax.numpy as jnp
@@ -191,13 +192,13 @@ def session(args):
             X = [jnp.asarray(x) for x in C.designs(x0, props, args.max_reps, seed=1)]
             row["warm"] = repeat(lambda x: ready(forward(x)), X, *timing)
             row["warm_loss"] = log_mean(forward(X[0])[3])
-            marks("warm")
+            marks("warm", result=row["warm"])
             value_and_grad = jax.jit(jax.value_and_grad(loss))
             value, gradient = ready(value_and_grad(jnp.asarray(x0)))
             marks("grad_first")
             row.update(grad_loss=float(value), grad_norm=float(jnp.linalg.norm(gradient)))
             row["grad"] = repeat(lambda x: ready(value_and_grad(x)), X, *timing)
-            marks("grad")
+            marks("grad", result=row["grad"])
         else:
             batches = [
                 jnp.asarray(C.designs(x0, props, args.batch, seed=10 + k)) for k in range(min(args.max_reps, 8))
@@ -207,12 +208,12 @@ def session(args):
             marks("batch_first")
             row["batch_loss"] = log_mean(out[0])
             row["batch"] = repeat(lambda x: ready(forward(x)), batches[1:], *timing)
-            marks("batch")
+            marks("batch", result=row["batch"])
             value_and_grad = jax.jit(jax.vmap(jax.value_and_grad(loss)))
             ready(value_and_grad(batches[0]))
             marks("batch_grad_first")
             row["batch_grad"] = repeat(lambda x: ready(value_and_grad(x)), batches[1:], *timing)
-            marks("batch_grad")
+            marks("batch_grad", result=row["batch_grad"])
         row["device"] = str(jax.devices()[0])
     row["jax_imported"] = "jax" in sys.modules
     if args.tool == "difo":
@@ -479,7 +480,7 @@ def finesse_session(args):
         X = C.designs(x0, props, args.max_reps, seed=1)
         row["warm"] = repeat(call, X, *timing)
         row["warm_loss"] = finesse_loss(call(X[0]))
-        marks("warm")
+        marks("warm", result=row["warm"])
         if args.gradient:
             # forward differences: N + 1 runs, each a real change of one optimized value
             steps = C.designs(x0, props, 1, u=np.ones((1, x0.size)))[0]
@@ -505,7 +506,7 @@ def finesse_session(args):
         marks("batch_first")
         row["batch_loss"] = out[0]
         row["batch_loop"] = repeat(lambda X: finesse_loop(X, state), batches[1:], *timing)
-        marks("batch_loop")
+        marks("batch_loop", result=row["batch_loop"])
         tied = from_recipe(R, tied=True)  # its own model: set_RTL in the loop replaces a tied T
         tied = dict(model=tied, R=R, knobs=Knobs(tied, R), points=args.points)
         try:
