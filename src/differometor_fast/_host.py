@@ -185,7 +185,7 @@ class Front:
     """Parameter insertion and linking for one set of build arrays, with their transposes."""
 
     def __init__(self, a):
-        from differometor.build import LINKING_FUNCTIONS
+        from .build import LINKING_FUNCTIONS
 
         with _entries.host_analysis():  # plans without a JAX trace
             self.context = _fused.Context(a)

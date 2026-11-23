@@ -16,12 +16,12 @@ import types
 from dataclasses import dataclass
 
 import numpy as np
-from differometor.components import FUNCTIONS
 
 from . import _indexing as C
 from ._components import COLD_FUNCTIONS
 from ._lazy import jnp, vmap
 from ._profile import cold_level_mode, host_entries_enabled, use_cold_components
+from .components import FUNCTIONS
 
 
 @dataclass(frozen=True)
@@ -205,7 +205,7 @@ def _shadow(name, memo, overrides):
     return namespace
 
 
-_UPSTREAM = FUNCTIONS[0].__module__ if FUNCTIONS else "differometor.components"
+_UPSTREAM = FUNCTIONS[0].__module__
 
 
 @functools.lru_cache(maxsize=None)

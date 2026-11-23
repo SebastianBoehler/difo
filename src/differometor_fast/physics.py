@@ -1,36 +1,40 @@
-"""Opt-in physics corrections: build a setup so that it agrees with Finesse 3.
+"""The model: where the builder corrects differometor 0.0.5 to agree with Finesse 3.
 
-differometor's builder departs from Finesse, the code its components are modelled on, in
-three places.  ``physics="finesse"`` (``configure(physics="finesse")`` or the ``physics`` argument of
-``run_build_step``) corrects them in the built arrays, so every engine -- differometor's own
-``simulate``, the JAX engine, the host route, the native kernel -- solves the corrected model
-without a change.  The default, ``physics="upstream"``, builds exactly what differometor builds.
+The setups, the component functions and the builder come from differometor 0.0.5, whose
+components are modelled on Finesse 3. differometor departs from Finesse in three places; this
+package builds Finesse's model. ``docs/accuracy.md`` has the measurements.
 
 1. **Sideband frequencies.**  differometor evaluates a surface (mirror, beamsplitter) and the
    displacement-to-field coupling of a suspended optic at ``+f`` for both sidebands and
    conjugates the lower one; Finesse evaluates the lower sideband at ``-f``.  The two differ in
    the tuning phase, ``2 * tuning * f / f0`` per reflection: 1e-10 on a matrix entry, but it is
-   the leading term of everything that cancels between the sidebands.  Measured against
-   Finesse: laser amplitude noise at the aLIGO dark port 3e-4 at 5 kHz, laser frequency noise
-   5e-6, laser amplitude noise in Voyager's balanced homodyne readout 8e-2; strain transfer
-   functions and quantum noise of the stock setups move by less than 1e-9.  The
-   displacement-to-field coupling also takes the reflection at the sideband frequency where
-   Finesse takes the carrier's (the frequency shift happens at the mirror); that is another
-   ``2 n cos(angle) * tuning * f / f0`` on those entries.
+   the leading term of everything that cancels between the sidebands (laser amplitude noise at
+   the aLIGO dark port 3e-4 at 5 kHz, laser frequency noise 5e-6, laser amplitude noise in
+   Voyager's balanced homodyne readout 8e-2).  The displacement-to-field coupling also takes
+   the reflection at the sideband frequency where Finesse takes the carrier's (the frequency
+   shift happens at the mirror); that is another ``2 n cos(angle) * tuning * f / f0`` on those
+   entries.
 2. **The back surface of a beamsplitter between two refractive indices.**  differometor's
-   ``reflectivity_right`` applies Snell's law with the two indices exchanged, so the
-   reflection phase on the right/bottom side, ``2 * tuning * n_right * cos(beta)``, uses the
-   wrong angle whenever the two sides differ, the beamsplitter is tilted and tuned.  Fields
-   and noise are off by 5-15 % in the probe setup; none of the stock setups (all indices 1)
-   is affected.
+   ``reflectivity_right`` applies Snell's law with the two indices exchanged, so the reflection
+   phase on the right/bottom side uses the wrong angle whenever the two sides differ and the
+   beamsplitter is tilted and tuned (fields and noise off by 5-15 % in a probe setup).  This
+   one is corrected in ``components.reflectivity_right`` itself.
 3. **Vacuum at every open port.**  differometor injects vacuum fluctuations at the unconnected
    ports of mirrors and beamsplitters only; a ``directional_beamsplitter`` or a ``nothing``
    with an unconnected port gets none, so the vacuum that enters there is missing from the
    quantum noise of every readout it reaches.
 
-The corrections are array edits: a few extra parameters holding multiples of ``f`` (swept with
-``f``), one extra function row per surface and per optomechanical coupling for the lower
-sideband, and one noise source per open port.  ``docs/accuracy.md`` has the measurements.
+``corrected`` applies 1. and 3. to the arrays of the builder: a few extra parameters holding
+multiples of ``f`` (swept with ``f``, and linked to it when ``f`` is optimized), one extra
+function row per surface and per optomechanical coupling for the lower sideband, and one noise
+source per open port.  The arrays keep their names and layout, so every engine solves them
+unchanged.
+
+The carrier's reflection in a displacement-to-field coupling is expressed through the
+frequency the coupling is evaluated at, ``f / (1 + 2 n cos(angle))``, with the refractive index
+and the incidence angle the setup is built with.  If an optimizer or a sweep moves those two
+away from the built values, that entry is off by ``2 * tuning * f / f0`` times the change of
+``n cos(angle)`` (below 6e-11 for a change of order one).
 """
 
 from __future__ import annotations
@@ -39,23 +43,28 @@ import copy
 
 import numpy as np
 
-MODES = ("upstream", "finesse")
 _OPEN_PORT_COMPONENTS = ("directional_beamsplitter", "nothing")
+_LINKS = {}  # factor -> the linking function v -> factor * v
+
+
+class ModelWarning(UserWarning):
+    """The corrections of this module could not be applied to a build."""
 
 
 def _layout(setup):
-    """Names and indices of the builder for ``setup`` (a NumPy build of a copy)."""
+    """Parameter names and port indices of the builder for ``setup`` (a NumPy build of a copy)."""
     from . import dropin
 
     builder = dropin.numpy_builder()
     with dropin.numpy_components():
-        instructions, matrices, metadata = builder.build(copy.deepcopy(setup))
-    return builder, instructions[4], dict(metadata[4]), int(np.shape(matrices[1])[0])
+        instructions, _, metadata = builder.build(copy.deepcopy(setup))
+    return instructions[4], dict(metadata[4])
 
 
 def open_ports(setup) -> list:
-    """``(node, port)`` of the unconnected ports that differometor leaves without vacuum."""
-    from differometor.build import PORT_DICTS
+    """``(node, port)`` of the unconnected ports of the components that differometor's builder
+    leaves without vacuum (``directional_beamsplitter`` and ``nothing``)."""
+    from .build import PORT_DICTS
 
     used = set()
     for source, target, data in setup.edges(data=True):
@@ -73,35 +82,55 @@ def open_ports(setup) -> list:
     ]
 
 
-def finesse_arrays(setup, arrays: dict) -> dict:
-    """The ``simulate`` arrays of ``setup`` with Finesse's physics (see the module docstring).
+def _built_values(a):
+    """The parameter row of the build with its links evaluated (a linked parameter is stored
+    as a placeholder)."""
+    from .build import LINKING_FUNCTIONS
 
-    ``arrays`` is the result of ``run_build_step`` for the same setup, pairs and values; a new
-    dict is returned and ``arrays`` is left alone."""
-    from differometor import components as C
+    values = a["parameters"][0].copy()
+    links = zip(a["linked_indices"].tolist(), a["linking_function_indices"].tolist(), a["indices_to_link"].tolist())
+    for source, kind, target in links:
+        if (source, target) != (0, 0):
+            function = LINKING_FUNCTIONS[min(max(kind, 0), len(LINKING_FUNCTIONS) - 1)]
+            values[target] = complex(np.asarray(function(a["parameters"][0, source])))
+    return values
 
+
+def _link_index(factor) -> int:
+    """Index in the builder's ``LINKING_FUNCTIONS`` of ``v -> factor * v``.  One function per
+    factor and process."""
+    from .build import LINKING_FUNCTIONS
+
+    function = _LINKS.get(factor)
+    if function is None:
+        function = _LINKS[factor] = lambda v: v * factor
+        function.__name__ = f"times_{factor!r}"
+    for index in range(len(LINKING_FUNCTIONS) - 1, -1, -1):
+        if LINKING_FUNCTIONS[index] is function:
+            return index
+    LINKING_FUNCTIONS.append(function)
+    return len(LINKING_FUNCTIONS) - 1
+
+
+def corrected(setup, arrays: dict, layout=None) -> dict:
+    """The ``simulate`` arrays of ``setup`` with the corrections of this module.
+
+    ``arrays`` is what differometor's builder makes for the setup, pairs and values; a new
+    dict is returned and ``arrays`` is left alone.  layout: ``(parameter names,
+    port_to_index)`` of the build that made ``arrays``; without it the setup is built once
+    more to get them."""
     from . import _lazy
+    from . import components as C
 
-    builder, names, port_to_index, n = _layout(setup)
+    names, port_to_index = _layout(setup) if layout is None else layout
     a = {key: (None if value is None else _to_numpy(value)) for key, value in arrays.items()}
+    n = int(a["carrier_matrix"].shape[0])
     functions = C.FUNCTIONS
-    varying = set(a["indices_to_link"].tolist()) | set(a["carrier_changing_parameter_indices"].tolist())
-    varying |= set(a["signal_changing_parameter_indices"].tolist())
-    varying |= set(a["optimized_parameter_indices"].tolist())
-    varying -= {0}  # the builder's placeholder index
-
-    def constant(*indices):
-        return not any(int(i) in varying for i in indices)
-
-    # ---- 0. the back surface of a beamsplitter between two refractive indices ---------------
-    _back_surfaces(a, names, port_to_index, C, constant)
 
     # ---- 1. sideband frequencies ---------------------------------------------------------
     frequency_nodes = [name for name, data in setup.nodes(data=True) if data["component"] == "frequency"]
     if frequency_nodes:
         f_index = names.index(f"{frequency_nodes[-1]}_frequency")  # the builder keeps the last one
-        if f_index in a["optimized_parameter_indices"].tolist() and f_index != 0:
-            raise NotImplementedError("physics='finesse' does not support an optimized signal frequency")
         surface = functions.index(C.surface)
         left = functions.index(C.corrected_optomechanical_phase_left)
         right = functions.index(C.corrected_optomechanical_phase_right)
@@ -113,21 +142,18 @@ def finesse_arrays(setup, arrays: dict) -> dict:
         lower_optical = lower_row & (mat_cols >= n) & (mat_cols < 2 * n)
         lower_mechanical = lower_row & (mat_cols >= 2 * n)
         base = a["parameters"]
+        built = _built_values(a)
 
         def reflection_scale(row, kind):
-            """``1 + 2 n cos(angle)`` of the reflection in an optomechanical coupling, or None
-            when its refractive indices or angle are not constants of the build."""
+            """``1 + 2 n cos(angle)`` of the reflection in an optomechanical coupling at the
+            built refractive indices and angle; None for a totally reflected beam."""
             slot = inputs[row]
             if kind == left:
-                if not constant(slot[4], slot[5]):
-                    return None
-                index, alpha = base[0, slot[4]].real, np.radians(base[0, slot[5]].real)
-                return 1 + 2 * index * np.cos(alpha)
-            if not constant(slot[4], slot[5], slot[6]):
-                return None
-            index_left, index_right = base[0, slot[4]].real, base[0, slot[5]].real
-            alpha = np.radians(base[0, slot[6]].real)
-            return 1 + 2 * index_right * np.cos(np.arcsin(index_right / index_left * np.sin(alpha)))
+                return 1 + 2 * built[slot[4]].real * np.cos(np.radians(built[slot[5]].real))
+            index_left, index_right = built[slot[4]].real, built[slot[5]].real
+            with np.errstate(all="ignore"):
+                sine = index_left / index_right * np.sin(np.radians(built[slot[6]].real))
+            return 1 + 2 * index_right * np.sqrt((1 - sine) * (1 + sine)) if abs(sine) < 1 else None
 
         factors = {}  # multiple of f -> index of the parameter that holds it
 
@@ -162,19 +188,23 @@ def finesse_arrays(setup, arrays: dict) -> dict:
         if factors:
             order = sorted(factors, key=factors.get)
             multiples = np.array(order)
+            added = np.array([factors[m] for m in order])
             a["parameters"] = np.concatenate([base, base[:, f_index : f_index + 1] * multiples[None, :]], axis=1)
             a["signal_function_input_indices"] = np.concatenate(
                 [inputs, np.array(new_inputs, inputs.dtype).reshape(-1, inputs.shape[1])]
             )
             a["signal_function_indices"] = np.concatenate([kinds, np.array(new_kinds, kinds.dtype)])
             a["signal_output_indices"] = np.stack([out_rows, out_cols])
+            # A swept f sweeps its multiples; an optimized f links them (links are evaluated on
+            # the row before a sweep replaces values, as in differometor).
             swept = a["signal_changing_parameter_indices"]
             where = np.nonzero(swept == f_index)[0]
-            if len(where):
-                added = np.array([factors[m] for m in order], swept.dtype)
-                a["signal_changing_parameter_indices"] = np.concatenate([swept, added])
-                values = a["signal_changing_values"]
+            values = a["signal_changing_values"]
+            # (not the builder's placeholder sweep: parameter 0 at its own value)
+            if len(where) and np.any(values[where[-1]] != base[0, f_index]):
+                a["signal_changing_parameter_indices"] = np.concatenate([swept, added.astype(swept.dtype)])
                 a["signal_changing_values"] = np.concatenate([values, values[where[-1]][None, :] * multiples[:, None]])
+            _link_multiples(a, f_index, multiples, added)
 
     # ---- 3. vacuum at the open ports differometor skips -----------------------------------
     ports = [port_to_index[f"{name}.{port}.in"] for name, port in open_ports(setup)]
@@ -200,84 +230,21 @@ def finesse_arrays(setup, arrays: dict) -> dict:
     return {key: (None if value is None else _lazy.as_arrays(value)) for key, value in a.items()}
 
 
-def _back_surfaces(a, names, port_to_index, C, constant):
-    """Reflection at the back (right/bottom) of a beamsplitter whose two sides have different
-    refractive indices: differometor's ``reflectivity_right`` applies Snell's law with the two
-    indices exchanged.  The correct phase, ``2 tuning n_right cos(beta)`` with ``n_left
-    sin(alpha) = n_right sin(beta)``, is what the same function returns for equal indices
-    ``n_right`` at the angle ``beta``; ``beta`` becomes a parameter of the build."""
-    import warnings
-
-    surface = C.FUNCTIONS.index(C.surface)
-    right = C.FUNCTIONS.index(C.corrected_optomechanical_phase_right)
-    inputs = a["signal_function_input_indices"]
-    if inputs.shape[1] < 7:
+def _link_multiples(a, f_index, multiples, added):
+    """Make the parameters ``added`` follow ``multiples * f`` when ``f`` is optimized: one
+    linking row ``v -> multiple * v`` on ``f`` per multiple.  (``simulate`` inserts the
+    optimized values, then evaluates the links; the builder cannot link ``f`` itself.)"""
+    if a["optimized_parameters"] is not None or f_index not in a["optimized_parameter_indices"].tolist():
         return
-    found = {}  # alpha index -> (n_left index, n_right index, beta in degrees, row of the surface)
-    for row in np.nonzero(a["signal_function_indices"] == surface)[0]:
-        loss, _, _, _, n_left, n_right, alpha = (int(i) for i in inputs[row])
-        values = a["parameters"][0]
-        sine = values[n_left].real / values[n_right].real * np.sin(np.radians(values[alpha].real))
-        if values[n_left] == values[n_right] or sine == 0 or alpha in found:
-            continue
-        name = names[alpha].rsplit("_", 1)[0]
-        if not constant(n_left, n_right, alpha) or abs(sine) >= 1:
-            warnings.warn(
-                f"physics='finesse': the back surface of {name!r} is not corrected (its angle or refractive "
-                "indices vary, or the beam is totally reflected)",
-                stacklevel=4,
-            )
-            continue
-        found[alpha] = (n_left, n_right, float(np.degrees(np.arcsin(sine))), int(row), name)
-    if not found:
-        return
-    first = a["parameters"].shape[1]
-    betas = {alpha: first + k for k, alpha in enumerate(found)}
-    a["parameters"] = np.concatenate(
-        [a["parameters"], np.array([[found[alpha][2] for alpha in found]], a["parameters"].dtype)], axis=1
+    linked, kinds, targets = (a[key] for key in ("linked_indices", "linking_function_indices", "indices_to_link"))
+    if linked.tolist() == [0] and targets.tolist() == [0]:
+        # the builder's placeholder (parameter 0 onto itself) is not needed next to real links
+        linked, kinds, targets = linked[:0], kinds[:0], targets[:0]
+    a["linked_indices"] = np.concatenate([linked, np.full(len(multiples), f_index, linked.dtype)])
+    a["linking_function_indices"] = np.concatenate(
+        [kinds, np.array([_link_index(float(m)) for m in multiples], kinds.dtype)]
     )
-
-    def substitute(row_inputs):
-        alpha = int(row_inputs[6])
-        out = row_inputs.copy()
-        out[4] = out[5] = found[alpha][1]
-        out[6] = betas[alpha]
-        return out
-
-    for prefix, key in (("signal", "signal_matrix_indices"), ("carrier", "carrier_matrix_indices")):
-        inputs = a[f"{prefix}_function_input_indices"].copy()
-        kinds = a[f"{prefix}_function_indices"]
-        if inputs.shape[1] < 7:
-            continue
-        out_rows, out_cols = (v.copy() for v in a[f"{prefix}_output_indices"])
-        new_inputs, new_kinds = [], []
-        for row, kind in enumerate(kinds.tolist()):
-            if int(inputs[row, 6]) not in found:
-                continue
-            if kind == surface:
-                placed = (out_rows == row) & (out_cols == 2)  # output 2 is the back reflection
-                if placed.any():
-                    out_rows[placed] = len(kinds) + len(new_kinds)
-                    new_inputs.append(substitute(inputs[row]))
-                    new_kinds.append(kind)
-            elif kind == right and prefix == "signal":
-                inputs[row] = substitute(inputs[row])
-        a[f"{prefix}_function_input_indices"] = np.concatenate(
-            [inputs, np.array(new_inputs, inputs.dtype).reshape(-1, inputs.shape[1])]
-        )
-        a[f"{prefix}_function_indices"] = np.concatenate([kinds, np.array(new_kinds, kinds.dtype)])
-        a[f"{prefix}_output_indices"] = np.stack([out_rows, out_cols])
-
-    # The carrier matrix holds the build-time value wherever no carrier function row writes.
-    values = a["parameters"][0]
-    carrier = a["carrier_matrix"].copy()
-    for alpha, (_, n_right, beta, row, name) in found.items():
-        loss, reflectivity, tuning = (values[int(i)].real for i in a["signal_function_input_indices"][row][:3])
-        phase = 2 * np.radians(tuning) * values[n_right].real * (1 + values[0].real / C.F0) * np.cos(np.radians(beta))
-        entry = -np.sqrt((1 - loss) * reflectivity) * np.exp(-1j * phase)
-        base = port_to_index[f"{name}.left.in"]
-        carrier[base + 5, base + 6] = carrier[base + 7, base + 4] = entry
-    a["carrier_matrix"] = carrier
+    a["indices_to_link"] = np.concatenate([targets, added.astype(targets.dtype)])
 
 
 def _to_numpy(value):
@@ -287,15 +254,16 @@ def _to_numpy(value):
 
 
 def differences(setup) -> dict:
-    """What ``physics="finesse"`` changes for ``setup``: the open ports that gain vacuum and
-    the number of surfaces and optomechanical couplings whose lower sideband moves to -f."""
-    from differometor import components as C
+    """What the corrections add to differometor's arrays for ``setup``: the open ports that
+    gain vacuum and the number of surfaces and optomechanical couplings whose lower sideband
+    moves to -f."""
+    from . import _testing, dropin
+    from . import components as C
 
-    from . import dropin
-
-    arrays, *_ = dropin.run_build_step(copy.deepcopy(setup), physics="upstream")
-    corrected = finesse_arrays(setup, arrays)
-    added = np.asarray(corrected["signal_function_indices"])[len(np.asarray(arrays["signal_function_indices"])) :]
+    with _testing.legacy_model():
+        arrays, *_ = dropin.run_build_step(copy.deepcopy(setup))
+    after = corrected(setup, arrays)
+    added = np.asarray(after["signal_function_indices"])[len(np.asarray(arrays["signal_function_indices"])) :]
     surface = C.FUNCTIONS.index(C.surface)
     return dict(
         open_ports=open_ports(setup),

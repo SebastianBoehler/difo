@@ -1,8 +1,9 @@
 """``import differometor_fast as df`` in place of ``import differometor as df``.
 
-The drop-in functions are compared with differometor's pipeline with 3 float64 refinement steps
-on every dense solve (the refined reference) on differometor's own Voyager and aLIGO setups, in
-all three modulation modes, for frequency sweeps of several lengths and for carrier sweeps."""
+The entry points are compared with the dense solver with 3 float64 refinement steps on every
+solve (the refined reference) on the Voyager and aLIGO setups, in all three modulation modes,
+for frequency sweeps of several lengths and for carrier sweeps; ``run`` and the patch are
+compared with the differometor package itself."""
 
 import sys
 import warnings
@@ -16,9 +17,10 @@ from conftest import rel
 from differometor import setups
 
 import differometor_fast as df
+from differometor_fast import _dense as REFERENCE
 from differometor_fast import dropin
 
-REFERENCE = sys.modules["differometor.simulate"]
+DIFFEROMETOR = sys.modules["differometor.simulate"]
 MODES = ["space_modulation", "amplitude_modulation", "frequency_modulation"]
 TOL = 1e-11
 
@@ -66,9 +68,12 @@ def _frequencies(n, lo=20, hi=5000):
 def test_simulate_has_differometors_signature():
     import inspect
 
-    assert list(inspect.signature(df.simulate).parameters) == list(
-        inspect.signature(dropin.REFERENCE_SIMULATE).parameters
-    )
+    for reference in (dropin.REFERENCE_SIMULATE, DIFFEROMETOR.simulate):
+        assert list(inspect.signature(df.simulate).parameters) == list(inspect.signature(reference).parameters)
+    for name in ("run_build_step", "run_simulation_step", "run", "run_setups"):
+        ours, theirs = inspect.signature(getattr(df, name)), inspect.signature(getattr(DIFFEROMETOR, name))
+        assert list(ours.parameters) == list(theirs.parameters), name
+        assert [p.default for p in ours.parameters.values()] == [p.default for p in theirs.parameters.values()]
 
 
 def test_namespace_covers_differometor():
@@ -137,7 +142,7 @@ def test_gradient_matches_refined_reference(name):
     assert rel(g, g_ref) <= 1e-11
 
 
-def test_run_matches_differometor_run():
+def test_run_matches_differometor_run(legacy_model):
     setup, _ = setups.aligo()
     f = jnp.logspace(1, 3.7, 20)
     ours = df.run(setup, [("f", "frequency")], f)
@@ -163,13 +168,15 @@ def test_patch_routes_differometor_through_fast_engine_and_restores():
     with df.patch_differometor():
         assert df.differometor_patched() and differometor.simulate is df.simulate
         patched = differometor.run(setup, [("f", "frequency")], f)
-    assert not df.differometor_patched() and differometor.simulate is dropin.REFERENCE_SIMULATE
-    assert REFERENCE.run_simulation_step is dropin.REFERENCE_RUN_SIMULATION_STEP
+        assert differometor.run_build_step is df.run_build_step is DIFFEROMETOR.run_build_step
+    assert not df.differometor_patched() and differometor.simulate is DIFFEROMETOR.simulate
+    assert differometor.simulate.__module__ == DIFFEROMETOR.run_build_step.__module__ == "differometor.simulate"
+    assert DIFFEROMETOR.run_simulation_step.__module__ == "differometor.simulate"
     for a, b in zip(patched[:3], fast[:3]):
         assert np.array_equal(a, b)
 
 
-def test_traced_index_arrays_fall_back_to_differometor():
+def test_traced_index_arrays_fall_back_to_the_dense_solver():
     setup, pairs = setups.aligo()
     arrays, *_ = differometor.run_build_step(setup, [("f", "frequency")], _frequencies(5), pairs)
     arrays["optimized_parameters"] = df.initial_parameters(arrays)
@@ -178,7 +185,7 @@ def test_traced_index_arrays_fall_back_to_differometor():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         concrete = df.run_simulation_step(arrays, jit_simulation=True)
-    for a, b in zip(traced, concrete):  # the fallback is plain differometor (~1e-11 off, see above)
+    for a, b in zip(traced, concrete):  # the fallback is one unrefined solve (~1e-11 off, see above)
         assert rel(_views(a), _views(b)) <= 1e-9
 
 

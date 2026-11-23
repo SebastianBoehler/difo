@@ -35,10 +35,10 @@ def _setups(problem):
 def pivot_health(problem, carrier_refine=3):
     """jit-able z -> {setup: (min |u_kk| / max|S|, growth max|L\\U| / max|S|)} over all sweep rows."""
     import jax.numpy as jnp
-    from differometor.utils import sigmoid_bounding
 
     from . import _engine as E
     from . import _sparselu as SL
+    from .utils import sigmoid_bounding
 
     def f(z):
         x = sigmoid_bounding(z, problem.bounds)
@@ -56,12 +56,12 @@ def backward_probe(problem, carrier_refine=3):
     """jit-able z -> {setup: (max backward error of the root LU, max rel. difference to a dense LU)}."""
     import jax
     import jax.numpy as jnp
-    from differometor.utils import sigmoid_bounding
     from jax import vmap
 
     from . import _engine as E
     from . import _schur as SC
     from . import _sparselu as SL
+    from .utils import sigmoid_bounding
 
     def f(z):
         x = sigmoid_bounding(z, problem.bounds)
