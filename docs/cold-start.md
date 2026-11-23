@@ -439,3 +439,6 @@ the latest design's factors for reuse by its backward pass.
 When the shared library is absent, `cold-fused` uses the NumPy callbacks on their
 supported shapes. The device solver handles other shapes. The fused callbacks support
 first-order reverse-mode differentiation through `jit` and `vmap`.
+
+With `cold-fused` and the default root solver options, `patch_uifo_problem` uses the
+same native kernel for the three modulation setups in the objective.
