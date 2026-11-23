@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 830 422" width="830" height="422" role="img" aria-label="How many times faster difo is than differometor 0.0.5 on five workloads; the numbers are in docs/benchmarks.md.">
+<rect x="0.0" y="0.0" width="830.0" height="422.0" rx="14" fill="#f6f8fb"/>
+<rect x="0.5" y="0.5" width="829.0" height="421.0" rx="14" fill="none" stroke="#d3d9e6" stroke-width="1"/>
+<text x="24.0" y="44.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" font-weight="650" text-anchor="start" fill="#121829">Speed-up over differometor 0.0.5</text>
+<line x1="300" y1="76" x2="300" y2="362" stroke="#d3d9e6"/>
+<text x="24.0" y="97.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" text-anchor="start" fill="#121829">First result · Voyager</text>
+<text x="24.0" y="118.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" text-anchor="start" fill="#6b7796">4.5 s → 0.05 s</text>
+<path d="M 300 94 H 659.9 a 4 4 0 0 1 4 4 v 8 a 4 4 0 0 1 -4 4 H 300 Z" fill="#d92d4b"/>
+<text x="675.9" y="110.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#121829">93×</text>
+<text x="24.0" y="155.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" text-anchor="start" fill="#121829">First result · aLIGO</text>
+<text x="24.0" y="176.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" text-anchor="start" fill="#6b7796">4.7 s → 0.04 s</text>
+<path d="M 300 152 H 703.7 a 4 4 0 0 1 4 4 v 8 a 4 4 0 0 1 -4 4 H 300 Z" fill="#d92d4b"/>
+<text x="719.7" y="168.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#121829">104×</text>
+<text x="24.0" y="213.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" text-anchor="start" fill="#121829">First result · UIFO 3×3</text>
+<text x="24.0" y="234.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" text-anchor="start" fill="#6b7796">5.3 s → 0.10 s</text>
+<path d="M 300 210 H 505.8 a 4 4 0 0 1 4 4 v 8 a 4 4 0 0 1 -4 4 H 300 Z" fill="#d92d4b"/>
+<text x="521.8" y="226.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#121829">54×</text>
+<text x="24.0" y="271.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" text-anchor="start" fill="#121829">Value and gradient · aLIGO</text>
+<text x="24.0" y="292.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" text-anchor="start" fill="#6b7796">19.6 ms → 2.6 ms</text>
+<path d="M 300 268 H 325.9 a 4 4 0 0 1 4 4 v 8 a 4 4 0 0 1 -4 4 H 300 Z" fill="#d92d4b"/>
+<text x="341.9" y="284.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#121829">7.6×</text>
+<text x="24.0" y="329.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" text-anchor="start" fill="#121829">Batched gradients · aLIGO</text>
+<text x="24.0" y="350.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" text-anchor="start" fill="#6b7796">37 → 2,401 designs/s</text>
+<path d="M 300 326 H 550.9 a 4 4 0 0 1 4 4 v 8 a 4 4 0 0 1 -4 4 H 300 Z" fill="#d92d4b"/>
+<text x="566.9" y="342.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#121829">65×</text>
+<text x="24.0" y="400.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" text-anchor="start" fill="#6b7796">Apple M4 Max, CPU · Python 3.12 · JAX 0.9.0.1 · every table: docs/benchmarks.md</text>
+</svg>

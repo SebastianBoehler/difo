@@ -6,34 +6,105 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  JAX_PLATFORMS: cpu
+
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v6
-      - run: uvx ruff check . && uvx ruff format --check .
+      - run: uvx ruff check .
+      - run: uvx ruff format --check .
 
   test:
-    runs-on: ubuntu-latest
+    name: test (${{ matrix.os }}, py${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # the dfbench integration pins jax 0.9.0.1 and differometor 0.0.5
-          - {python: "3.11", extras: "dev", pins: ""}
-          # the drop-in on the newest jax and differometor
-          - {python: "3.13", extras: "test", pins: "jax differometor"}
-    env:
-      JAX_PLATFORMS: cpu
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
       - uses: astral-sh/setup-uv@v6
-      - run: uv pip install --system -e ".[${{ matrix.extras }}]"
-      - if: matrix.pins != ''
-        run: uv pip install --system --upgrade ${{ matrix.pins }}
+      - run: uv pip install --system -e ".[test]"
+      # an editable install skips the wheel build hook, so build the C++ kernel in place
+      - run: python scripts/build_native.py
+      - name: The native kernel loads
+        run: python -c "from difo import _native; assert _native.available()"
+      - run: python -m pytest -m "not slow"
+
+  # No compiler step: the package must work on the JAX engine and the NumPy host engine alone.
+  test-without-kernel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+      - run: uv pip install --system -e ".[test]"
+      - name: The native kernel is absent
+        run: python -c "from difo import _native; assert not _native.available()"
+      - run: python -m pytest -m "not slow"
+
+  # The dfbench integration pins jax 0.9.0.1 and differometor 0.0.5.
+  test-dfbench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@v6
+      - run: uv pip install --system -e ".[dev]"
+      - run: python scripts/build_native.py
       - run: python -m pytest -m "not slow"
       - run: python -m pytest tests/test_dropin.py
+
+  # What `pip install difo` gives a user: the wheel build hook compiles the kernel.
+  wheel:
+    name: wheel (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+      - run: uv build --wheel
+      - run: uv pip install --system dist/*.whl
+      - name: Simulate aLIGO from the installed wheel
+        working-directory: ${{ runner.temp }}
+        run: |
+          python - <<'PY'
+          import sys
+
+          import numpy as np
+
+          import difo
+          from difo import _native, setups
+
+          assert "jax" not in sys.modules, "importing difo must not import JAX"
+          assert _native.available(), "the wheel was built without the native kernel"
+          setup, _ = setups.aligo()
+          carrier, signal, noise, *_ = difo.run(setup, [("f", "frequency")], np.logspace(1, 3, 20))
+          assert np.all(np.isfinite(np.asarray(noise)))
+          print("difo", difo.__version__, "ok")
+          PY
