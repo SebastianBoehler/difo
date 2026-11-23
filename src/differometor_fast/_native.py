@@ -75,8 +75,9 @@ def _library():
     lib.dff_destroy.restype = None
     lib.dff_error.argtypes = []
     lib.dff_error.restype = C.c_char_p
-    lib.dff_forward.argtypes = [_Ptr, _Int, C.c_bool, *([_Ptr] * 4)]
-    lib.dff_forward.restype = C.c_int
+    for forward in (lib.dff_forward, lib.dff_forward_cached):
+        forward.argtypes = [_Ptr, _Int, C.c_bool, *([_Ptr] * 4)]
+        forward.restype = C.c_int
     lib.dff_backward.argtypes = [_Ptr, _Int, C.c_bool, *([_Ptr] * 5)]
     lib.dff_backward.restype = C.c_int
     return lib
@@ -157,13 +158,14 @@ class Context:
             raise ValueError("Optical parameter batch exceeds the native kernel's index range")
         return p, np.ascontiguousarray(p, dtype=np.complex128), batch
 
-    def forward(self, p0):
+    def forward(self, p0, *, retain=False):
         p, params, batch = self._parameters(p0)
         outputs = tuple(
             np.empty(p.shape[:-1] + shape, dtype=dtype)
             for shape, dtype in zip(self.shapes, (np.complex128, np.complex128, np.float64))
         )
-        if self.lib.dff_forward(
+        forward = self.lib.dff_forward_cached if retain else self.lib.dff_forward
+        if forward(
             self.handle, batch, np.iscomplexobj(p), params.ctypes.data, *(a.ctypes.data for a in outputs)
         ):
             raise RuntimeError(self.lib.dff_error().decode())
