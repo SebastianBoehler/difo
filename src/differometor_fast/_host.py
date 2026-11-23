@@ -74,6 +74,8 @@ class _Dual:
         if isinstance(exponent, _Dual):
             value = self.v**exponent.v
             return _Dual(value, value * (exponent.d * np.log(self.v) + exponent.v * self.d / self.v))
+        if np.ndim(exponent) == 0 and exponent == 0:
+            return _Dual(self.v**exponent, 0.0 * self.d)  # d/dv v**0 = 0, also at v = 0
         return _Dual(self.v**exponent, exponent * self.v ** (exponent - 1) * self.d)
 
     def __rpow__(self, base):
@@ -219,7 +221,8 @@ class Front:
         x = np.asarray(x)
         x_bar = np.zeros(x.shape, np.complex128)
         np.add.at(x_bar, self.ovi, row_bar[self.opi])
-        return x_bar if np.iscomplexobj(x) else np.ascontiguousarray(x_bar.real)
+        # The cotangent has the type of ``x`` (the real part for a real ``x``), as in JAX.
+        return (x_bar if np.iscomplexobj(x) else x_bar.real).astype(x.dtype)
 
 
 def applicable(arrays) -> bool:
