@@ -15,7 +15,7 @@ than differometor does (see [Accuracy](#accuracy-a-finding-about-differometor-it
 ## Install
 
 ```bash
-pip install differometor-fast              # differometor >=0.0.5,<0.0.7 and jax >=0.9.0.1
+pip install differometor-fast
 pip install "differometor-fast[dfbench]"   # + dfbench==0.3.3 for the Objective integration
 ```
 
