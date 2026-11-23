@@ -61,6 +61,8 @@ void dff_destroy(void* context);
 const char* dff_error();
 int dff_forward(void* context, int batch, bool complex_params, const dff::Cx* p,
                 dff::Cx* carrier, dff::Cx* signal, double* noise);
+int dff_forward_cached(void* context, int batch, bool complex_params, const dff::Cx* p,
+                       dff::Cx* carrier, dff::Cx* signal, double* noise);
 int dff_backward(void* context, int batch, bool complex_params, const dff::Cx* p,
                  const dff::Cx* carrier, const dff::Cx* signal, const double* noise,
                  dff::Cx* gradient);

@@ -121,12 +121,62 @@ def test_native_carrier_sweep_nested_vmap_matches_default():
             return jax.jit(jax.vmap(jax.vmap(jax.value_and_grad(run, has_aux=True))))(xs)
 
         (actual_loss, actual), actual_grad = batch()
+        single = jax.jit(jax.value_and_grad(run, has_aux=True))
+        for i, j in np.ndindex(xs.shape[:-1]):
+            (_, want_outputs), want_grad = single(xs[i, j])
+            for got, want in zip(actual, want_outputs):
+                np.testing.assert_array_equal(got[i, j], want)
+            np.testing.assert_allclose(actual_grad[i, j], want_grad, rtol=1e-13, atol=1e-15)
         dff.configure(profile='default')
         (expected_loss, expected), expected_grad = batch()
         np.testing.assert_allclose(actual_loss, expected_loss, rtol=1e-9)
         for got, want in zip(actual, expected):
             assert float(jnp.linalg.norm(got - want) / jnp.linalg.norm(want)) < 1e-9
         assert float(jnp.linalg.norm(actual_grad - expected_grad) / jnp.linalg.norm(expected_grad)) < 1e-9
+        """,
+        profile="cold-fused",
+        timeout=300,
+    )
+
+
+@pytest.mark.skipif(not _native_available(), reason="optional native kernel is not built")
+def test_native_batch_cache_handles_interleaved_forwards_and_pullbacks():
+    _fresh(
+        """
+        import os
+        os.environ['DIFFEROMETOR_FAST_NATIVE_THREADS'] = '2'
+        import numpy as np
+        from differometor import setups
+        import differometor_fast as dff
+        from differometor_fast import _native
+
+        setup, pairs = setups.aligo('space_modulation')
+        arrays, *_ = dff.run_build_step(setup, [('f', 'frequency')], np.array([[30., 90., 300.]]), pairs)
+        p = np.asarray(arrays['parameters'])[0].real
+        xs = p * (1 + 1e-6 * np.arange(5)[:, None])
+        reference, ctx = (_native.Context(arrays) for _ in range(2))
+        other_arrays, *_ = dff.run_build_step(setup, [('f', 'frequency')], np.array([[40., 100., 400.]]), pairs)
+        other = _native.Context(other_arrays)
+        outputs, grads = [], []
+        for x in xs:
+            carrier, signal, noise = reference.forward(x)
+            outputs.append((carrier, signal, noise))
+            grads.append(reference.backward(x, np.zeros_like(carrier), np.zeros_like(signal), 1 / noise))
+        expected = tuple(np.stack(parts) for parts in zip(*outputs))
+        grads = np.stack(grads)
+
+        seen = ctx.forward(xs, retain=True)
+        for got, want in zip(seen, expected):
+            np.testing.assert_array_equal(got, want)
+        cts = (np.zeros_like(seen[0]), np.zeros_like(seen[1]), 1 / seen[2])
+        np.testing.assert_array_equal(ctx.backward(xs, *cts), grads)
+        ctx.forward(xs[::-1], retain=True)
+        np.testing.assert_array_equal(ctx.backward(xs, *cts), grads)
+        other.forward(xs, retain=True)
+        np.testing.assert_array_equal(ctx.backward(xs, *cts), grads)
+        for got, want in zip(ctx.forward(xs), expected):
+            np.testing.assert_array_equal(got, want)
+        assert ctx.forward(xs[:0])[2].shape == (0, 1, 3)
         """,
         profile="cold-fused",
         timeout=300,
