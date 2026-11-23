@@ -1,0 +1,49 @@
+#include "model.h"
+
+#include <exception>
+#include <string>
+
+namespace {
+thread_local std::string error;
+template<typename T, typename F>
+T checked(T failure, F fn) noexcept {
+    try {
+        return fn();
+    } catch (const std::exception& exc) {
+        error = exc.what();
+    } catch (...) {
+        error = "Unknown native kernel error";
+    }
+    return failure;
+}
+}
+
+using dff::Cx;
+using dff::Model;
+using dff::ModelSpec;
+
+extern "C" void* dff_create(const ModelSpec* spec) {
+    return checked<void*>(nullptr, [&] { return new Model(*spec); });
+}
+
+extern "C" void dff_destroy(void* context) {
+    delete static_cast<Model*>(context);
+}
+
+extern "C" const char* dff_error() { return error.c_str(); }
+
+extern "C" int dff_forward(void* context, int batch, bool cx, const Cx* p,
+                           Cx* carrier, Cx* signal, double* noise) {
+    return checked(1, [&] {
+        static_cast<Model*>(context)->forward(batch, cx, p, carrier, signal, noise);
+        return 0;
+    });
+}
+
+extern "C" int dff_backward(void* context, int batch, bool cx, const Cx* p,
+                            const Cx* carrier, const Cx* signal, const double* noise, Cx* gradient) {
+    return checked(1, [&] {
+        static_cast<Model*>(context)->backward(batch, cx, p, carrier, signal, noise, gradient);
+        return 0;
+    });
+}

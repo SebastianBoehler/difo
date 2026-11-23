@@ -413,3 +413,29 @@ interleaved fresh processes, medians. Upstream is the unmodified challenge check
 
 All runs passed the official sensitivity and finite-difference checks. About 0.13–0.19 s of
 every first run is `import jax` itself, which the harness times.
+
+## Optional native fused CPU kernel
+
+Build the kernel from a source checkout with a C++17 compiler, then select
+`cold-fused` before JAX initializes.
+
+```bash
+python scripts/build_native.py
+DIFFEROMETOR_FAST_PROFILE=cold-fused PYTHONPATH=src python my_simulation.py
+```
+
+The script builds for the current machine. It uses `c++` by default and accepts
+`CXX` to select another compiler. Build separately on Linux x86_64, Linux aarch64
+and macOS arm64. The shared library sits alongside the package in `src/` and an
+editable install picks it up there. There are no extra Python or BLAS dependencies.
+
+The kernel builds one sparse elimination plan for each optical topology. It evaluates
+the component formulas, factors and refines the carrier and signal solves, and computes
+the noise and its reverse pass without leaving native code. A native context supports a
+frequency sweep or a carrier sweep and any number of detector rows. JAX `vmap` sends
+the entire batch to one callback per forward or backward pass. The context retains
+the latest design's factors for reuse by its backward pass.
+
+When the shared library is absent, `cold-fused` uses the NumPy callbacks on their
+supported shapes. The device solver handles other shapes. The fused callbacks support
+first-order reverse-mode differentiation through `jit` and `vmap`.
