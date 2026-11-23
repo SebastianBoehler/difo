@@ -154,7 +154,9 @@ def test_native_batch_cache_handles_interleaved_forwards_and_pullbacks():
         arrays, *_ = dff.run_build_step(setup, [('f', 'frequency')], np.array([[30., 90., 300.]]), pairs)
         p = np.asarray(arrays['parameters'])[0].real
         xs = p * (1 + 1e-6 * np.arange(5)[:, None])
-        reference, ctx, other = (_native.Context(arrays) for _ in range(3))
+        reference, ctx = (_native.Context(arrays) for _ in range(2))
+        other_arrays, *_ = dff.run_build_step(setup, [('f', 'frequency')], np.array([[40., 100., 400.]]), pairs)
+        other = _native.Context(other_arrays)
         outputs, grads = [], []
         for x in xs:
             carrier, signal, noise = reference.forward(x)

@@ -37,6 +37,7 @@ class Model {
     struct CachedBatch {
         const Model* owner = nullptr;
         int batch = 0;
+        std::vector<Lane> lanes;
         std::vector<std::vector<State>> slices;
     };
 
@@ -57,7 +58,6 @@ class Model {
     SparseLU signal_lu;
     std::vector<unsigned char> signal_conj;
     Lane single;
-    std::vector<Lane> lanes;
     std::mutex mutex;
 
     void run(State& state, Workspace& scratch, const Cx* p, bool cx) const;

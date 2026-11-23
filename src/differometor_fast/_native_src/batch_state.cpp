@@ -40,11 +40,17 @@ Model::~Model() {
 }
 
 Model::CachedBatch Model::take_cached_batch(int batch, int workers) const {
-    const std::lock_guard<std::mutex> lock(cache_mutex);
-    if (recent_batch.owner == this && recent_batch.batch == batch &&
-        recent_batch.slices.size() == static_cast<std::size_t>(workers))
-        return std::exchange(recent_batch, {});
-    return {};
+    CachedBatch cache;
+    {
+        const std::lock_guard<std::mutex> lock(cache_mutex);
+        if (recent_batch.owner == this) cache = std::exchange(recent_batch, {});
+    }
+    if (cache.batch != batch || cache.slices.size() != static_cast<std::size_t>(workers))
+        cache.slices.clear();
+    cache.owner = this;
+    cache.batch = batch;
+    cache.lanes.resize(workers > 1 ? workers : 0);
+    return cache;
 }
 
 void Model::store_cached_batch(CachedBatch cache) {
