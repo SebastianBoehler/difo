@@ -40,6 +40,14 @@ The host route applies when
 Anything else runs the JAX engine eagerly, as before. `configure(eager="jax")` or
 `DIFFEROMETOR_FAST_EAGER=jax` switches the host route off.
 
+The host route only accelerates. If the host engine cannot plan a setup (a component
+function outside what its backends evaluate) or cannot solve a system (an exactly singular
+matrix raises on the host, where JAX returns inf or nan), the call warns and runs the JAX
+engine. A planning failure is remembered for that setup.
+
+With the optional C++ kernel built (`python scripts/build_native.py`), `_fused.Context` uses
+it: the host route then also covers carrier sweeps and is 2–3 times faster per call.
+
 Outputs agree with the JAX engine to round-off: at most 4e-12 relative on Voyager and aLIGO
 in all three modulation modes, and at most 3e-12 on the three setups of two dfbench UIFO
 topologies (1491006541 and the weakly conditioned 2140138500) at a random and a
