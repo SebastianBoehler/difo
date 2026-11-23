@@ -127,8 +127,10 @@ def test_engine_constants_match_the_dropin_defaults():
         (lambda v: np.exp(-v) * np.cos(2 * v) / np.sqrt(v), lambda v: jnp.exp(-v) * jnp.cos(2 * v) / jnp.sqrt(v), True),
         (lambda v: jnp.exp(-v) * jnp.cos(v), None, False),
         (lambda v: 3.0, lambda v: 3.0 + 0 * v, True),
+        (lambda v: v**0, None, True),
+        (lambda v: v**1 + v**2, None, True),
     ],
-    ids=["np.sqrt", "jnp.sqrt", "arithmetic", "numpy-ufuncs", "jax-only", "constant"],
+    ids=["np.sqrt", "jnp.sqrt", "arithmetic", "numpy-ufuncs", "jax-only", "constant", "power-zero", "powers"],
 )
 def test_linking_functions_and_their_transposes(function, reference, on_host):
     link = _host._Link(function, np.arange(3))
@@ -139,6 +141,29 @@ def test_linking_functions_and_their_transposes(function, reference, on_host):
     np.testing.assert_allclose(out, want, rtol=1e-14)
     cotangent = np.array([1.0 + 2j, -0.5j, 0.25], np.complex128)
     np.testing.assert_allclose(link.transpose(state, cotangent), pullback(jnp.asarray(cotangent))[0], rtol=1e-13)
+
+
+@pytest.mark.parametrize(
+    "function", [lambda v: v**0, lambda v: v**1 + v**2, lambda v: 2 * v], ids=["p0", "p1p2", "linear"]
+)
+def test_linking_function_derivative_at_zero(function):
+    link = _host._Link(function, np.arange(2))
+    values = np.array([0.0, 0.0], np.complex128)
+    out, state = link.evaluate(values)
+    want, pullback = jax.vjp(jax.vmap(function), jnp.asarray(values))
+    cotangent = np.array([1.0 + 2j, -0.5j], np.complex128)
+    got = link.transpose(state, cotangent)
+    assert np.all(np.isfinite(got)) and isinstance(state, np.ndarray)
+    np.testing.assert_allclose(out, want, atol=0)
+    np.testing.assert_allclose(got, pullback(jnp.asarray(cotangent))[0], atol=0)
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.complex64, np.float64, np.complex128])
+def test_pullback_has_the_dtype_of_the_parameters(dtype):
+    arrays, x = _build("aligo", "space_modulation", count=5)
+    outputs, pullback = dff.host.simulate_with_pullback(x.astype(dtype), arrays)
+    gradient = pullback((np.zeros_like(outputs[0]), np.zeros_like(outputs[1]), 1 / outputs[2]))
+    assert gradient.dtype == dtype and gradient.shape == x.shape and np.all(np.isfinite(gradient))
 
 
 def test_linked_parameters_use_the_numpy_rule():
