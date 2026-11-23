@@ -109,11 +109,11 @@ with Python 3.12 and JAX 0.9.0.1, one fresh process per cell:
 | | aLIGO | 4.65 s | 0.04 s | 104× |
 | | UIFO 3×3 | 5.33 s | 0.10 s | 54× |
 | `jit(value_and_grad)`, one design | Voyager | 34.5 ms | 2.3 ms | 15× |
-| `jit(vmap(value_and_grad))`, batch 4 | Voyager | 28 designs/s | 1,610 designs/s | 57× |
-| | aLIGO | 52 designs/s | 1,386 designs/s | 27× |
-| | UIFO 3×3 | 0.9 designs/s | 282 designs/s | 313× |
-| NVIDIA H100: UIFO 3×3 design objective, batch 8 | | 15.8 designs/s | 315 designs/s | 20× |
-| NVIDIA H100: the same, batch 32 | | out of memory (80 GB) | 405 designs/s | |
+| `jit(vmap(value_and_grad))`, batch 4, designs per second | Voyager | 28 | 1,610 | 57× |
+| | aLIGO | 52 | 1,386 | 27× |
+| | UIFO 3×3 | 0.9 | 282 | 313× |
+| NVIDIA H100: UIFO 3×3 design objective, batch 8, designs per second | | 15.8 | 315 | 20× |
+| the same at batch 32 | | out of memory | 405 | |
 
 Setups, frequency counts, the remaining rows and the method are in
 [docs/benchmarks.md](docs/benchmarks.md). Run the matrix on your machine with
