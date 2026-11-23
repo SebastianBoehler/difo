@@ -189,7 +189,10 @@ def test_uifo_problem_with_finesse_physics():
     assert dff._profile.physics() == "upstream"
     for name in ("_q_arrays", "_ampl_arrays", "_freq_arrays"):
         assert np.shape(getattr(problem, name)["parameters"])[1] > np.shape(getattr(plain, name)["parameters"])[1]
-    x = jnp.asarray(np.mean(np.asarray(problem.bounds), axis=0))
+    # a generic design: at the centre of the bounds every tuning is 0 and upstream's own
+    # gradient is the inaccurate one
+    low, high = np.asarray(problem.bounds)
+    x = jnp.asarray(low + (high - low) * np.random.default_rng(0).uniform(size=problem.n_params))
     (reference, _), reference_gradient = R.value_and_grad_x(problem, R.differometor_eval_core(problem))(x)
     dff.patch_uifo_problem(problem, allow_unverified=True)
     (loss, _), gradient = R.value_and_grad_x(problem, problem._eval_core)(x)
