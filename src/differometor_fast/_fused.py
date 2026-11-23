@@ -218,7 +218,7 @@ class Context:
             return self._last[1]
         st = {}
         pc = p0[None].copy()
-        pc[0, self.cci] = self.ccv
+        pc[0, self.cci] = self.ccv if np.iscomplexobj(pc) else self.ccv.real
         ac = self.cm.copy()
         ac[self.car.rows, self.car.cols] = self.car.eval(pc)[0]
         A, b = ac[:, :-1], ac[:, -1]
@@ -344,7 +344,8 @@ class Context:
         if self.qpl.size:
             nsv0 = self.nsv[self.qpl[:, 0], self.qpl[:, 2]]
             phase_bar = sel_bar[self.qpl[:, 0], self.qpl[:, 2]] * nsv0
-            np.add.at(p_bar, self.qpi, phase_bar * 1j * np.pi / 180 * st["phase"])
+            phase_bar = phase_bar * 1j * np.pi / 180 * st["phase"]
+            np.add.at(p_bar, self.qpi, phase_bar if np.iscomplexobj(p_bar) else phase_bar.real)
         return p_bar if np.iscomplexobj(p0) else np.ascontiguousarray(p_bar.real)
 
 
