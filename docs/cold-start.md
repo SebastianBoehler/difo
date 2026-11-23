@@ -414,19 +414,19 @@ interleaved fresh processes, medians. Upstream is the unmodified challenge check
 All runs passed the official sensitivity and finite-difference checks. About 0.13–0.19 s of
 every first run is `import jax` itself, which the harness times.
 
-## Optional native fused CPU kernel
+## Native fused CPU kernel
 
-Build the kernel from a source checkout with a C++17 compiler, then select
-`cold-fused` before JAX initializes.
+Source installs and wheel builds compile the kernel when a C++17 compiler is available.
+For an editable install, build it in your checkout:
 
 ```bash
 python scripts/build_native.py
-DIFFEROMETOR_FAST_PROFILE=cold-fused PYTHONPATH=src python my_simulation.py
+PYTHONPATH=src python my_simulation.py
 ```
 
 The script builds for the current machine. It uses `c++` by default and accepts
 `CXX` to select another compiler. Build separately on Linux x86_64, Linux aarch64
-and macOS arm64. The shared library sits alongside the package in `src/` and an
+and macOS arm64 or x86_64. The shared library sits alongside the package in `src/` and an
 editable install picks it up there. There are no extra Python or BLAS dependencies.
 
 The kernel builds one sparse elimination plan for each optical topology. It evaluates
@@ -447,9 +447,10 @@ reuse the context's latest single-design factors.
 Batch scratch buffers belong to the most recent context and are reclaimed when a
 different context runs a parallel batch.
 
-When the shared library is absent, `cold-fused` uses the NumPy callbacks on their
-supported shapes. The device solver handles other shapes. The fused callbacks support
-first-order reverse-mode differentiation through `jit` and `vmap`.
+The default profile uses the kernel for supported CPU shapes. It uses the JAX engine
+when the kernel cannot load, on an accelerator, or for other shapes. Select
+`profile="jax"` to use the JAX engine explicitly. The `cold-fused` profile can use the
+NumPy callbacks when the shared library is absent and supports first-order reverse mode.
 
 With `cold-fused` and the default root solver options, `patch_uifo_problem` uses the
 same native kernel for the three modulation setups in the objective.

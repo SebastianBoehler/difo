@@ -23,6 +23,11 @@ _CASES = [
 ]
 
 
+@pytest.fixture(autouse=True)
+def _enable_host_route(monkeypatch):
+    monkeypatch.setattr(_profile, "_eager", "host")
+
+
 def _build(name, mode, count=23, changing=(("f", "frequency"),), values=None):
     setup, pairs = getattr(setups, name)(mode)
     values = np.logspace(1, 3.7, count)[None] if values is None else values
@@ -34,7 +39,7 @@ def _build(name, mode, count=23, changing=(("f", "frequency"),), values=None):
 
 def _engine(arrays, x):
     """The JAX engine under jit (never the host route)."""
-    return jax.jit(lambda p: dff.simulate(p, **arrays))(jnp.asarray(x))
+    return jax.jit(lambda p: dff.fast_simulate(optimized_parameters=p, **arrays))(jnp.asarray(x))
 
 
 def _cotangents(outputs, seed=1):
@@ -68,12 +73,14 @@ def test_host_pullback_matches_the_engine_vjp(name, mode):
     assert all(isinstance(o, np.ndarray) for o in outputs)
     cotangents = _cotangents(outputs)
     got = pullback(cotangents)
-    want = jax.vjp(lambda p: dff.simulate(p, **arrays), jnp.asarray(x))[1](tuple(jnp.asarray(c) for c in cotangents))[0]
+    want = jax.vjp(lambda p: dff.fast_simulate(optimized_parameters=p, **arrays), jnp.asarray(x))[1](
+        tuple(jnp.asarray(c) for c in cotangents)
+    )[0]
     assert got.shape == x.shape and got.dtype == np.float64
     assert rel(got, want) < 1e-8
     # A complex parameter vector gets the complex cotangent (JAX's convention).
     _, complex_pullback = dff.host.simulate_with_pullback(x.astype(complex), arrays)
-    complex_want = jax.vjp(lambda p: dff.simulate(p, **arrays), jnp.asarray(x, complex))[1](
+    complex_want = jax.vjp(lambda p: dff.fast_simulate(optimized_parameters=p, **arrays), jnp.asarray(x, complex))[1](
         tuple(jnp.asarray(c) for c in cotangents)
     )[0]
     assert rel(complex_pullback(cotangents).view(float), np.asarray(complex_want).view(float)) < 1e-8
@@ -236,6 +243,7 @@ def test_package_import_and_host_path_never_import_jax():
         import sys
         import differometor_fast as dff
         assert 'jax' not in sys.modules and 'plotly' not in sys.modules
+        dff.configure(eager='host')
         import numpy as np
         from differometor import setups
 
@@ -260,7 +268,7 @@ def test_package_import_and_host_path_never_import_jax():
         import jax, jax.numpy as jnp
         import differometor
         assert jax.config.jax_enable_x64 and jnp.ones(1).dtype == jnp.float64
-        jitted = jax.jit(lambda p: dff.simulate(p, **arrays))(jnp.asarray(x))
+        jitted = jax.jit(lambda p: dff.fast_simulate(optimized_parameters=p, **arrays))(jnp.asarray(x))
         assert differometor.build.jnp is jnp and differometor.components.jnp is jnp
         for a, b in zip(jitted, outputs):
             assert float(jnp.linalg.norm(a - b) / jnp.linalg.norm(b)) < 1e-9
