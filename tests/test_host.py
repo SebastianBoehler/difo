@@ -371,3 +371,21 @@ def test_fast_build_matches_dfbench_construction():
     from differometor.simulate import run_build_step, run_setups
 
     assert up.run_build_step is run_build_step and up.run_setups is run_setups  # restored
+
+
+def test_host_failure_falls_back_to_the_jax_engine(monkeypatch):
+    arrays, x = _build("aligo", "space_modulation", count=5)
+    want = _engine(arrays, x)
+
+    def broken(a):
+        raise AttributeError("module has no attribute 'tan'")
+
+    monkeypatch.setattr(_host._fused, "Context", broken)
+    with pytest.warns(UserWarning, match="host route failed"):
+        got = dff.simulate(x, **arrays)
+    for a, b in zip(got, want):
+        assert rel(np.asarray(a).view(float), np.asarray(b).view(float)) < 1e-9
+    # The failure is remembered: later calls go straight to the JAX engine.
+    assert not _host.applicable(arrays) and not dropin._host_route(x, arrays)
+    with pytest.raises(_host.Unsupported):
+        _host.front(arrays)

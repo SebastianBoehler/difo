@@ -235,7 +235,15 @@ def simulate(
     if _host_route(x, arrays):
         from . import _host
 
-        return _lazy.as_arrays(_host.simulate(x, arrays))
+        try:
+            return _lazy.as_arrays(_host.simulate(x, arrays))
+        except Exception as exc:  # noqa: BLE001
+            # The host route only accelerates: a setup it cannot plan, or a system it cannot
+            # solve (an exactly singular matrix raises on the host), goes to the JAX engine.
+            warnings.warn(
+                f"differometor_fast: the host route failed ({type(exc).__name__}: {exc}); using the JAX engine",
+                stacklevel=2,
+            )
     if isinstance(x, np.ndarray):
         x = jax.numpy.asarray(x)
     if _profile.fused_enabled():

@@ -25,6 +25,10 @@ CACHE_SIZE = 16  # built setups whose plans are kept (least recently used first 
 _FRONTS = OrderedDict()
 
 
+class Unsupported(Exception):
+    """The host engine cannot plan these build arrays (the JAX engine can still solve them)."""
+
+
 class _Dual:
     """Value and derivative of a holomorphic scalar function, elementwise on arrays."""
 
@@ -225,21 +229,42 @@ class Front:
         return (x_bar if np.iscomplexobj(x) else x_bar.real).astype(x.dtype)
 
 
+def _key(arrays):
+    # By name: ``run_build_step`` returns the arrays in sorted or in signature order.
+    return tuple(id(arrays[name]) for name in sorted(arrays))
+
+
 def applicable(arrays) -> bool:
     """Whether the host engine solves these build arrays (see ``_fused.applicable``)."""
+    hit = _FRONTS.get(_key(arrays))
+    if hit is not None:
+        return hit[0] is not None
     return _fused.applicable(arrays)
 
 
 def front(arrays) -> Front:
-    """The plans of these build arrays, cached by the identity of the array objects."""
-    key = tuple(id(v) for v in arrays.values())
+    """The plans of these build arrays, cached by the identity of the array objects.
+
+    Raises ``Unsupported`` when the plans cannot be made, for example for a component
+    function that the host backends cannot evaluate; the failure is cached as well."""
+    key = _key(arrays)
     hit = _FRONTS.get(key)
     if hit is None:
-        hit = _FRONTS[key] = (Front(arrays), tuple(arrays.values()))  # keep the ids alive
+        try:
+            made = Front(arrays)
+        except Exception as exc:  # noqa: BLE001
+            made = None
+            failure = Unsupported(f"{type(exc).__name__}: {exc}")
+            failure.__cause__ = exc
+        hit = _FRONTS[key] = (made, tuple(arrays.values()))  # keep the ids alive
         while len(_FRONTS) > CACHE_SIZE:
             _FRONTS.popitem(last=False)
+        if made is None:
+            raise failure
     else:
         _FRONTS.move_to_end(key)
+    if hit[0] is None:
+        raise Unsupported("the host engine could not plan these build arrays")
     return hit[0]
 
 
