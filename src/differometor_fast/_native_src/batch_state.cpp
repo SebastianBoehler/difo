@@ -11,7 +11,7 @@ std::size_t bytes(const Vectors&... vectors) {
 }
 
 std::size_t factor_bytes(const DenseLU& f) {
-    return bytes(f.values, f.order, f.offsets, f.off_diagonal, f.diagonal);
+    return bytes(f.order, f.offsets, f.off_diagonal, f.diagonal);
 }
 }
 
