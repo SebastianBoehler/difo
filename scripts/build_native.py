@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the optional cold-fused C++ kernel for this host."""
+"""Build the optional C++ kernel for this host."""
 
 import os
 import platform
@@ -10,18 +10,19 @@ import tempfile
 from pathlib import Path
 
 
-def main():
-    package = Path(__file__).resolve().parents[1] / "src" / "differometor_fast"
-    system = sys.platform
-    if system == "darwin":
-        extension, link = "dylib", ["-dynamiclib"]
-    elif system == "linux":
+def build(package, directory, *, deployment_target=None):
+    system, machine = sys.platform, platform.machine().lower()
+    if system == "darwin" and machine in {"arm64", "x86_64"}:
+        extension, link = "dylib", ["-dynamiclib", "-arch", machine]
+        if deployment_target:
+            link.append(f"-mmacosx-version-min={deployment_target}")
+    elif system == "linux" and machine in {"aarch64", "x86_64"}:
         extension, link = "so", ["-shared"]
     else:
-        raise SystemExit(f"The native kernel build does not support {system}")
-    target = package / f"_native_kernel-{system}-{platform.machine().lower()}.{extension}"
+        return None
+    target = directory / f"_native_kernel-{system}-{machine}.{extension}"
     compiler = shlex.split(os.environ.get("CXX", "c++"))
-    with tempfile.TemporaryDirectory(dir=package) as tmp:
+    with tempfile.TemporaryDirectory(dir=directory) as tmp:
         output = Path(tmp) / target.name
         sources = sorted((package / "_native_src").glob("*.cpp"))
         subprocess.run(
@@ -40,8 +41,21 @@ def main():
                 str(output),
             ],
             check=True,
+            capture_output=True,
+            text=True,
         )
         output.replace(target)
+    return target
+
+
+def main():
+    package = Path(__file__).resolve().parents[1] / "src" / "differometor_fast"
+    try:
+        target = build(package, package)
+    except subprocess.CalledProcessError as exc:
+        raise SystemExit(exc.stderr) from exc
+    if target is None:
+        raise SystemExit(f"The native kernel build does not support {sys.platform}/{platform.machine()}")
     print(target)
 
 

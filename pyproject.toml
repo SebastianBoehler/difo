@@ -49,6 +49,9 @@ path = "src/differometor_fast/__init__.py"
 [tool.hatch.build.targets.wheel]
 packages = ["src/differometor_fast"]
 
+[tool.hatch.build.targets.wheel.hooks.custom]
+path = "scripts/hatch_build.py"
+
 [tool.hatch.build.targets.sdist]
 include = ["src", "tests", "scripts", "docs", "README.md", "CHANGELOG.md", "LICENSE", "NOTICE", "pyproject.toml"]
 

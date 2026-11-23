@@ -1,9 +1,10 @@
-"""Optional C++ kernel for the fused CPU profile."""
+"""Optional C++ kernel for the fused CPU engine."""
 
 from __future__ import annotations
 
 import ctypes as C
 import functools
+import logging
 import math
 import platform
 import sys
@@ -13,6 +14,8 @@ from pathlib import Path
 import numpy as np
 
 from ._native_plan import Plan
+
+logger = logging.getLogger(__name__)
 
 _Ptr = C.c_void_p
 _Int = C.c_int32
@@ -65,9 +68,17 @@ def _library():
         return None
     name = f"_native_kernel-{system}-{platform.machine().lower()}.{extension}"
     path = Path(__file__).with_name(name)
-    if not path.exists():
+    try:
+        if not path.is_file():
+            logger.debug("Native kernel unavailable: %s is missing", path.name)
+            return None
+        return _bind(path)
+    except (OSError, AttributeError) as exc:
+        logger.debug("Native kernel unavailable: %s", exc)
         return None
 
+
+def _bind(path):
     lib = C.CDLL(str(path))
     lib.dff_create.argtypes = [C.POINTER(_Spec)]
     lib.dff_create.restype = _Ptr
@@ -75,11 +86,7 @@ def _library():
     lib.dff_destroy.restype = None
     lib.dff_error.argtypes = []
     lib.dff_error.restype = C.c_char_p
-    try:
-        forward_cached = lib.dff_forward_cached
-    except AttributeError as exc:
-        raise RuntimeError(f"{path.name} needs rebuilding with scripts/build_native.py") from exc
-    for forward in (lib.dff_forward, forward_cached):
+    for forward in (lib.dff_forward, lib.dff_forward_cached):
         forward.argtypes = [_Ptr, _Int, C.c_bool, *([_Ptr] * 4)]
         forward.restype = C.c_int
     lib.dff_backward.argtypes = [_Ptr, _Int, C.c_bool, *([_Ptr] * 5)]
