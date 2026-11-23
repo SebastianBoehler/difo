@@ -1,18 +1,22 @@
-"""Finesse 3 as the physics reference for differometor setups.
+"""Finesse 3 as the physics reference of this package's setups.
 
-* ``to_finesse(setup)`` translates a ``differometor.Setup`` into a ``finesse.Model`` with the
+* ``to_finesse(setup)`` translates a ``Setup`` into a ``finesse.Model`` with the
   same conventions (a ``Translation``: the model and the map between the two index spaces).
 * ``reference(setup, frequencies)`` solves it with Finesse and returns the solution in
   differometor's layout: carrier and sideband fields per matrix index, detector powers,
   demodulated signals, quantum noise, and Finesse's system matrices reordered to
   differometor's unknowns.
-* ``evaluate(setup, frequencies, simulate=...)`` runs a differometor-style ``simulate`` and
-  returns the same layout; ``deviations(result, ref)`` is the largest deviation per quantity.
-* ``assemble(arrays)`` returns the systems differometor's ``simulate`` solves, and
+* ``evaluate(setup, frequencies, simulate=...)`` runs a ``simulate`` and returns the same
+  layout; ``deviations(result, ref)`` is the largest deviation per quantity.
+* ``assemble(arrays)`` returns the systems ``simulate`` solves, and
   ``operator_deviations(systems, ref)`` compares them entry by entry with Finesse's: a model
   difference shows there without any solve, hence without conditioning.
-* ``truth_simulate`` is upstream ``simulate`` with every solve refined on a double-double
+* ``truth_simulate`` is the dense solver with every solve refined on a double-double
   residual: it separates rounding in a solver from a difference in the model.
+
+``assemble``, ``truth_simulate`` and ``evaluate`` take ``package="differometor"`` to run the
+differometor package's own builder, component functions and solver instead (it must be
+installed), which is how ``scripts/finesse_suite.py`` compares differometor 0.0.5 with Finesse.
 
 Finesse is not a dependency of this package: ``pip install finesse`` (3.x) into the environment
 that runs this module.  Everything here imports it lazily.
@@ -128,11 +132,11 @@ def _name(name: str) -> str:
 
 
 def resolve(setup):
-    """Build a copy of ``setup`` with differometor: ``(setup_copy, value, layout)``.
+    """Build a copy of ``setup``: ``(setup_copy, value, layout)``.
 
     ``value(component, property)`` is the numeric property after parameter linking; ``layout``
     holds the builder's index bookkeeping."""
-    from differometor import build as B
+    from . import build as B
 
     setup = copy.deepcopy(setup)
     (_, _, noise_instructions, _, names), matrices, meta = B.build(setup)
@@ -533,9 +537,18 @@ def reference(setup, frequencies, matrices=False, exact=True, translation: Trans
 # --------------------------------------------------------------------------------------
 # differometor side
 # --------------------------------------------------------------------------------------
-def assemble(arrays, carrier_solve=refined_solve) -> dict:
-    """The systems upstream ``differometor.simulate.simulate`` solves for ``arrays``, assembled
-    with differometor's own functions and in its order of operations.
+def _package(package):
+    """``(build module, dense solver module)`` of this package or of the differometor package."""
+    import importlib
+
+    if package == "differometor":
+        return importlib.import_module("differometor.build"), importlib.import_module("differometor.simulate")
+    return importlib.import_module(f"{__package__}.build"), importlib.import_module(f"{__package__}._dense")
+
+
+def assemble(arrays, carrier_solve=refined_solve, package=None) -> dict:
+    """The systems ``simulate`` solves for ``arrays``, assembled with the component functions
+    and in the order of operations of the dense solver.
 
     Returns ``carrier_matrix`` (N, N), ``carrier_rhs`` (N,), ``carrier`` (N,), ``signal_matrix``
     (F, n, n), ``signal_rhs`` (F, n), ``noise_matrix`` (F, n, n) and ``selection`` (D, n), for
@@ -544,9 +557,10 @@ def assemble(arrays, carrier_solve=refined_solve) -> dict:
     ``carrier_solve`` (extended precision by default)."""
     import jax
     import jax.numpy as jnp
-    from differometor.build import LINKING_FUNCTIONS
-    from differometor.simulate import expand_parameters, update
     from jax import lax, vmap
+
+    builder, dense = _package(package)
+    LINKING_FUNCTIONS, expand_parameters, update = builder.LINKING_FUNCTIONS, dense.expand_parameters, dense.update
 
     # a build in a process that has not imported JAX returns NumPy arrays
     a = {k: (None if v is None else jax.tree.map(jnp.asarray, v)) for k, v in arrays.items()}
@@ -607,17 +621,14 @@ def assemble(arrays, carrier_solve=refined_solve) -> dict:
     )
 
 
-def truth_simulate(**arrays):
-    """Upstream ``differometor.simulate.simulate`` with every dense solve refined on a
-    double-double residual (``refined_solve``): the exact solution of differometor's float64
-    systems.  It separates rounding in a solver from a difference in the model."""
-    import sys
-
-    import differometor.simulate  # noqa: F401
+def truth_simulate(_package_name=None, **arrays):
+    """The dense solver with every solve refined on a double-double residual
+    (``refined_solve``): the exact solution of the float64 systems of ``arrays``.  It separates
+    rounding in a solver from a difference in the model."""
     import jax
     import jax.numpy as jnp
 
-    module = sys.modules["differometor.simulate"]
+    module = _package(_package_name)[1]
 
     def solve_np(matrix, rhs):
         matrix, rhs = np.asarray(matrix, complex), np.asarray(rhs, complex)
@@ -646,16 +657,20 @@ def truth_simulate(**arrays):
         module.solve = original
 
 
-def evaluate(setup, frequencies, simulate=None, build=None, arrays=None) -> dict:
-    """Run a differometor-style ``simulate`` on ``setup`` and return the result in the layout of
-    ``reference``.  ``simulate`` defaults to upstream ``differometor.simulate.simulate`` and
-    ``build`` to upstream ``run_build_step``; ``arrays=(arrays, detector_indices)`` skips the
-    build."""
-    from differometor.components import power_detector, signal_detector
-    from differometor.simulate import run_build_step
-    from differometor.simulate import simulate as upstream_simulate
+def evaluate(setup, frequencies, simulate=None, build=None, arrays=None, package=None) -> dict:
+    """Run ``simulate`` on ``setup`` and return the result in the layout of ``reference``.
+    ``simulate`` and ``build`` default to this package's ``simulate`` and ``run_build_step``
+    (with ``package="differometor"``: the differometor package's); ``arrays=(arrays,
+    detector_indices)`` skips the build."""
+    from .components import power_detector, signal_detector
 
-    simulate = simulate or upstream_simulate
+    if package == "differometor":
+        dense = _package(package)[1]
+        default_simulate, run_build_step = dense.simulate, dense.run_build_step
+    else:
+        from .dropin import run_build_step
+        from .dropin import simulate as default_simulate
+    simulate = simulate or default_simulate
     frequencies = np.atleast_1d(np.asarray(frequencies, float))
     if arrays is None:
         arrays, detector_indices, *_ = (build or run_build_step)(

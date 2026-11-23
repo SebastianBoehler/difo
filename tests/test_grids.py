@@ -40,7 +40,10 @@ def test_unknown_grid_raises():
 @pytest.fixture(scope="module")
 def low_band_problem():
     pytest.importorskip("dfbench")
-    return grids.make_uifo_problem("gravitune:4_8", size=3, topology_seed=42)
+    from differometor_fast import _testing
+
+    with _testing.legacy_model():  # compared with dfbench's own UIFOProblem below
+        return grids.make_uifo_problem("gravitune:4_8", size=3, topology_seed=42)
 
 
 @pytest.mark.slow  # builds UIFO problems

@@ -1,15 +1,15 @@
-"""differometor, this package and Finesse 3 on the same setups (``scripts/finesse_suite.py``).
+"""This package and Finesse 3 on the same setups (``scripts/finesse_suite.py``).
 
 Skipped without Finesse (``pip install finesse``; it is not a dependency).  Each case checks
 
-* the operator level: with ``physics="finesse"`` every entry of the carrier matrix, the signal
-  matrix and the quantum-noise source matrix equals Finesse's, and no entry exists on one side
-  only;
+* the operator level: every entry of the carrier matrix, the signal matrix and the
+  quantum-noise source matrix equals Finesse's, and no entry exists on one side only;
 * the outputs: powers, demodulated signals, quantum noise and sensitivity against Finesse's
   own matrices solved in extended precision.
 """
 
 import copy
+import importlib
 import sys
 from pathlib import Path
 
@@ -36,14 +36,18 @@ def _run(name, points=4):
     setup = builder()
     ref = FR.reference(setup, frequencies, matrices=True)
     out = dict(ref=ref)
-    for mode in ("upstream", "finesse"):
-        arrays, detectors, *_ = dff.run_build_step(
-            copy.deepcopy(setup), [("f", "frequency")], frequencies, physics=mode
-        )
+    for mode in ("differometor", "ours"):
+        if mode == "ours":
+            package = None
+            arrays, detectors, *_ = dff.run_build_step(copy.deepcopy(setup), [("f", "frequency")], frequencies)
+        else:  # the differometor package: its builder, its component functions, its solver
+            package = "differometor"
+            build = importlib.import_module("differometor.simulate").run_build_step
+            arrays, detectors, *_ = build(copy.deepcopy(setup), [("f", "frequency")], frequencies[None])
         out[mode] = dict(
-            operator=FR.operator_deviations(FR.assemble(arrays), ref),
+            operator=FR.operator_deviations(FR.assemble(arrays, package=package), ref),
             ours=FR.deviations(
-                FR.evaluate(setup, frequencies, simulate=dff.simulate, arrays=(arrays, detectors)), ref["exact"]
+                FR.evaluate(setup, frequencies, arrays=(arrays, detectors), package=package), ref["exact"]
             ),
         )
     return out
@@ -51,7 +55,7 @@ def _run(name, points=4):
 
 def _check(name):
     out = _run(name)
-    ref, corrected = out["ref"], out["finesse"]
+    ref, corrected = out["ref"], out["ours"]
     assert ref["outside"] == 0  # every Finesse coupling is between unknowns differometor has
     assert ref["noise_matrix_check"] < 1e-9  # w^H N w on Finesse's matrices is Finesse's qnoised
     for key in ("carrier_matrix", "signal_matrix", "noise_matrix"):
@@ -68,28 +72,29 @@ def _check(name):
 
 
 @pytest.mark.parametrize("name", FAST)
-def test_finesse_physics_is_finesse(name):
+def test_model_is_finesse(name):
     _check(name)
 
 
 @pytest.mark.slow
 @pytest.mark.parametrize("name", SLOW)
-def test_finesse_physics_is_finesse_large(name):
+def test_model_is_finesse_large(name):
     _check(name)
 
 
-def test_upstream_differences_are_the_documented_ones():
-    """Upstream against Finesse, entry by entry: the sideband frequency (1e-10 on an entry),
-    the open-port vacuum (entries missing), the beamsplitter's back surface (O(1))."""
-    plain = _run("michelson/strain")["upstream"]["operator"]
+def test_differences_from_differometor_are_the_documented_ones():
+    """The differometor package against Finesse, entry by entry: the sideband frequency (1e-10
+    on an entry), the open-port vacuum (entries missing), the beamsplitter's back surface
+    (O(1))."""
+    plain = _run("michelson/strain")["differometor"]["operator"]
     assert plain["carrier_matrix"][0] < 1e-13 and plain["noise_matrix"][:2] == (0.0, 0)
     assert 1e-12 < plain["signal_matrix"][0] < 1e-9 and plain["signal_matrix"][1] == 0
 
-    port = _run("probe-open-nothing/strain")["upstream"]
+    port = _run("probe-open-nothing/strain")["differometor"]
     assert port["operator"]["noise_matrix"][1] == 2 * 4  # one port, two sidebands, four frequencies
     assert 0.3 < port["ours"]["noise"] < 0.7
 
-    back = _run("probe-refractive/strain")["upstream"]
+    back = _run("probe-refractive/strain")["differometor"]
     assert back["operator"]["carrier_matrix"][0] > 0.1
     assert back["ours"]["detector_power"] > 1e-2
 
