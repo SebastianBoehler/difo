@@ -257,7 +257,7 @@ class Context:
             W.append(w)
             cov.append(cv)
             noise.append(np.sqrt(2 * np.sum(np.real(cv * np.conj(s[d])), axis=1) * _K))
-        noise = np.stack(noise)
+        noise = np.stack(noise) if noise else np.empty((0, self.R), np.float64)
         st.update(
             pc=pc,
             A=A,
