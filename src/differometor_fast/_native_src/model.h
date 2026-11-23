@@ -17,7 +17,7 @@ class Model {
     };
     struct Workspace {
         Tape tape;
-        Vec rhs, x, y, residual, work, grad_row, parameters, entries;
+        Vec rhs, x, y, residual, work, grad_row, parameters, entries, dense_matrix;
         Vec carrier_ct, signal_ct, matrix_ct, noise_ct, selector_ct;
         Vec signal_const_ct, noise_const_ct, carrier_bar;
     };

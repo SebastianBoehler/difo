@@ -69,13 +69,14 @@ void Model::run_carrier(const State& state, Workspace& scratch, Carrier& st,
     auto& ac = scratch.entries;
     ac = carrier_base;
     carrier_entries.evaluate(programs, st.p.data(), cx, ac, scratch.tape);
-    st.lu.values.assign(std::size_t(nc) * nc, {});
+    auto& matrix = scratch.dense_matrix;
+    matrix.assign(std::size_t(nc) * nc, {});
     st.values.resize(a.entries.size());
     for (std::size_t i = 0; i < a.entries.size(); ++i) {
         auto [r, c] = a.entries[i];
-        st.lu.values[r * nc + c] = st.values[i] = ac[r * (nc + 1) + c];
+        matrix[r * nc + c] = st.values[i] = ac[r * (nc + 1) + c];
     }
-    if (!st.lu.factor(nc)) throw std::runtime_error("Singular carrier matrix");
+    if (!st.lu.factor(nc, matrix)) throw std::runtime_error("Singular carrier matrix");
     auto& rhs = scratch.rhs;
     rhs.resize(nc);
     for (Int i = 0; i < nc; ++i) rhs[i] = ac[i * (nc + 1) + nc];
@@ -129,7 +130,7 @@ void Model::run_signal(const State& state, Workspace& scratch, Signal& st,
     for (std::size_t i = 0; i < v.size(); ++i) if (signal_conj[i]) v[i] = std::conj(v[i]);
     st.factor.original.resize(signal_matrix.size());
     for (std::size_t i = 0; i < signal_matrix.size(); ++i) st.factor.original[i] = v[signal_matrix[i]];
-    signal_lu.factor(s, st.factor);
+    signal_lu.factor(s, st.factor, scratch.dense_matrix);
     auto& b = scratch.rhs;
     b.assign(ns, {});
     for (std::size_t i = 0; i < signal_rhs.size(); i += 2) b[signal_rhs[i + 1]] = v[signal_rhs[i]];
