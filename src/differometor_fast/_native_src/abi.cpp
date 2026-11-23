@@ -40,6 +40,14 @@ extern "C" int dff_forward(void* context, int batch, bool cx, const Cx* p,
     });
 }
 
+extern "C" int dff_forward_cached(void* context, int batch, bool cx, const Cx* p,
+                                  Cx* carrier, Cx* signal, double* noise) {
+    return checked(1, [&] {
+        static_cast<Model*>(context)->forward(batch, cx, p, carrier, signal, noise, true);
+        return 0;
+    });
+}
+
 extern "C" int dff_backward(void* context, int batch, bool cx, const Cx* p,
                             const Cx* carrier, const Cx* signal, const double* noise, Cx* gradient) {
     return checked(1, [&] {
