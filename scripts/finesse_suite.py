@@ -138,8 +138,6 @@ def voyager_without_squeezer(mode="space_modulation"):
     from differometor.setups import Setup, voyager
 
     S, _ = voyager(mode)
-    data = S.to_data() if False else None  # (to_data drops nothing we need; rebuild by hand)
-    del data
     T = Setup()
     for name, node in S.nodes(data=True):
         if name == "sq":
@@ -289,6 +287,45 @@ def run_case(name, builder, frequencies, truth=True):
     return row
 
 
+RECORDED = (
+    "fabry_perot/strain",
+    "michelson/laser-amplitude",
+    "recycled_michelson/strain",
+    "recycled_michelson/laser-amplitude",
+    "probe-refractive/strain",
+    "probe-open-nothing/strain",
+    "probe-voyager-no-squeezer/strain",
+    "aligo/strain",
+    "aligo/laser-amplitude",
+    "voyager/strain",
+    "uifo2-3/strain",
+)
+
+
+def record(path, names=RECORDED, points=4):
+    """Write Finesse's values (its own matrices solved in extended precision) for a few cases
+    to ``path``: ``tests/test_physics.py`` checks ``physics="finesse"`` against them in an
+    environment without Finesse."""
+    from differometor_fast import finesse_reference as FR
+
+    known = cases()
+    out = {}
+    for name in names:
+        builder, spec = known[name]
+        frequencies = grid(spec)
+        frequencies = np.geomspace(frequencies[0], frequencies[-1], points)
+        exact = FR.reference(builder(), frequencies)["exact"]
+        out[name] = dict(
+            frequencies=[float(f) for f in frequencies],
+            detector_power=[float(v) for v in exact["detector_power"]],
+            detector_signal=[[float(abs(v)) for v in row] for row in exact["detector_signal"]],
+            noise=[[float(v) for v in row] for row in exact["noise"]],
+        )
+        print(name, flush=True)
+    with open(path, "w") as handle:
+        json.dump(dict(finesse="3.0.2", cases=out), handle, indent=1)
+
+
 def markdown(rows):
     lines = [
         "| setup | quantity | Finesse printed | upstream | ours (default) | ours (physics=finesse) |",
@@ -314,8 +351,12 @@ def main():
     )
     parser.add_argument("--out", default="")
     parser.add_argument("--markdown", default="")
+    parser.add_argument("--record", default="", help="write Finesse's values for the recorded cases to this JSON")
     args = parser.parse_args()
     warnings.filterwarnings("ignore")
+    if args.record:
+        record(args.record)
+        return
     selected = {k: v for k, v in cases().items() if not args.words or any(w in k for w in args.words)}
     if args.list:
         print("\n".join(selected))

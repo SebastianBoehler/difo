@@ -541,12 +541,11 @@ def assemble(arrays, carrier_solve=refined_solve) -> dict:
     (F, n, n), ``signal_rhs`` (F, n), ``noise_matrix`` (F, n, n) and ``selection`` (D, n), for
     the first carrier point.  The carrier that scales the signal couplings is solved with
     ``carrier_solve`` (extended precision by default)."""
+    import jax
     import jax.numpy as jnp
     from differometor.build import LINKING_FUNCTIONS
     from differometor.simulate import expand_parameters, update
     from jax import lax, vmap
-
-    import jax
 
     # a build in a process that has not imported JAX returns NumPy arrays
     a = {k: (None if v is None else jax.tree.map(jnp.asarray, v)) for k, v in arrays.items()}
