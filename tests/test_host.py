@@ -398,3 +398,34 @@ def test_host_failure_falls_back_to_the_jax_engine(monkeypatch):
     assert not _host.applicable(arrays) and not dropin._host_route(x, arrays)
     with pytest.raises(_host.Unsupported):
         _host.front(arrays)
+
+
+@pytest.mark.skipif(not _native.available(), reason="needs the native kernel")
+@pytest.mark.parametrize("name,mode", [("aligo", "amplitude_modulation"), ("voyager", "space_modulation")])
+def test_native_kernel_matches_the_numpy_engine_on_a_frequency_sweep(name, mode, monkeypatch):
+    """The kernel evaluates and differentiates the sweep-independent instructions of a swept
+    entry once per design; the NumPy engine evaluates every entry at every frequency. Real and
+    complex parameter rows, values and pullbacks."""
+    arrays, x = _build(name, mode, count=17)
+    # inside the physical range (no reflectivity above one), where a real row stays real
+    x = np.asarray(dff.initial_parameters(arrays)).real
+    x = x * (1 - 1e-3 * np.abs(np.random.default_rng(0).normal(size=x.shape)))
+    row = _host.front(arrays).row(x)[0]
+    assert _host._forward(_host.front(arrays).context, row, True)[1].dtype == np.float64
+    results = {}
+    for backend in ("native", "numpy"):
+        if backend == "numpy":
+            monkeypatch.setattr(_native, "available", lambda: False)
+            monkeypatch.setattr(_native, "supports", lambda *args, **kwargs: False)
+        _host.clear()
+        assert (_host.front(arrays).context._native is None) == (backend == "numpy")
+        for kind, point in (("real", x), ("complex", x.astype(complex))):
+            outputs, pullback = _host.simulate_with_pullback(point, arrays)
+            results[backend, kind] = (*outputs, pullback(_cotangents(outputs)))
+    _host.clear()
+    tolerance = 1e-8 if name == "voyager" else 1e-10  # Voyager's signal solve is the limit
+    for kind in ("real", "complex"):
+        for ours, theirs in zip(results["native", kind], results["numpy", kind]):
+            assert rel(np.asarray(ours).view(float), np.asarray(theirs).view(float)) < tolerance
+    for ours, theirs in zip(results["native", "real"], results["native", "complex"]):
+        assert rel(np.real(ours), np.real(theirs)) < tolerance

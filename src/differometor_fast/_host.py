@@ -287,7 +287,8 @@ def _forward(context, row, real):
     if real and not row.imag.any():
         real_row = np.ascontiguousarray(row.real)
         try:
-            outputs = context.forward(real_row)
+            with np.errstate(all="ignore"):
+                outputs = context.forward(real_row)
         except Exception:  # noqa: BLE001  (the complex row decides)
             outputs = None
         if outputs is not None and not any(np.isnan(value).any() for value in outputs):

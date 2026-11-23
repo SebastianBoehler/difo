@@ -179,4 +179,28 @@ zero while they stay where they were built.
 
 ### Cost
 
-COST_PLACEHOLDER
+The model has more to evaluate than differometor's: one more function evaluation per surface
+and per displacement coupling at every frequency, for the lower sideband (a size-3 UIFO goes
+from 684 to 844 function rows; the systems and their sparsity do not change). Measured on an
+M4 Max with 100 frequencies, the pair lists of the stock setups and a random UIFO of size 3, a
+new design in every call, interleaved, medians (`differometor's arrays → this package's
+arrays`, same engine):
+
+| | Voyager | aLIGO | UIFO size 3 |
+|---|---|---|---|
+| build | 1.1 → 1.3 ms | 1.3 → 1.9 ms | 8.1 → 9.5 ms |
+| concrete `simulate` call, host route, native kernel | 1.54 → 1.73 ms (+12 %) | 0.94 → 1.06 ms (+13 %) | 10.9 → 11.9 ms (+9 %) |
+| concrete `simulate` call, host route, NumPy | 4.56 → 4.61 ms (+1 %) | 3.00 → 3.07 ms (+2 %) | 31.0 → 31.7 ms (+2 %) |
+| `jit(value_and_grad)`, JAX engine | 4.53 → 4.62 ms (+2 %) | 3.49 → 3.63 ms (+4 %) | 22.8 → 23.3 ms (+2 %) |
+| native kernel, reverse pass alone | 1.65 → 2.12 ms | 0.90 → 1.20 ms | 11.0 → 13.7 ms |
+
+Two engine changes came with the model and more than pay for it in the native kernel: the
+kernel evaluates and differentiates the sweep-independent instructions of a swept entry once
+per design instead of once per frequency (`_native_src/entries.cpp`; outputs bit for bit the
+same), and the host route passes a parameter row without imaginary parts as float64, so the
+real component formulas run in real arithmetic. Before both, the kernel took 1.85 / 1.06 /
+12.5 ms forward and 2.32 / 1.31 / 14.9 ms reverse on differometor's arrays; with the model it
+now takes 1.74 / 0.95 / 11.5 ms and 2.12 / 1.20 / 13.6 ms.
+
+On a UIFO the objective itself moves by ~1e-10 (no open ports, and the laser-noise terms are
+small); the Voyager target sensitivities of a dfbench problem move by 1.8e-10.

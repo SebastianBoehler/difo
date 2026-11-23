@@ -43,9 +43,14 @@ First release planned for PyPI.
   engine by default (`fast_build=True`): 0.44 s instead of 8.2 s. Its Voyager target
   sensitivities are closer to the exact solution than dfbench's own (2.6e-12 against 3.6e-11).
   `fast_build=False` is dfbench's own construction, bit for bit.
-- A concrete `simulate` call passes a real parameter row to the host engines when the
-  parameters are real, which evaluates the component formulas in real arithmetic (10-15 %
-  per call).
+- Cost of the model: one more function evaluation per surface and per displacement coupling
+  at every frequency (+1 … 4 % in the JAX and NumPy engines). In the native kernel two changes
+  more than pay for it: the kernel evaluates and differentiates the sweep-independent
+  instructions of a swept entry once per design instead of once per frequency (outputs bit for
+  bit the same, gradients to 4e-15), and a concrete `simulate` call passes a real parameter
+  row to the host engines when the parameters are real. A concrete call on the kernel is 11 %
+  faster than before (Voyager 1.94 → 1.73 ms, aLIGO 1.19 → 1.06 ms, UIFO size 3 13.5 → 11.9 ms
+  at 100 frequencies), the kernel's reverse pass 7 … 10 %. [Cost](docs/accuracy.md#cost)
 
 ### Earlier in this release
 
