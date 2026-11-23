@@ -234,12 +234,12 @@ def _key(arrays):
     return tuple(id(arrays[name]) for name in sorted(arrays))
 
 
-def applicable(arrays) -> bool:
+def applicable(arrays, *, native_only=False) -> bool:
     """Whether the host engine solves these build arrays (see ``_fused.applicable``)."""
     hit = _FRONTS.get(_key(arrays))
     if hit is not None:
-        return hit[0] is not None
-    return _fused.applicable(arrays)
+        return hit[0] is not None and (not native_only or hit[0].context._native is not None)
+    return _fused.applicable(arrays, native_only=native_only)
 
 
 def front(arrays) -> Front:
