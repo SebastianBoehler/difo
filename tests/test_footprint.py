@@ -88,6 +88,7 @@ def test_compilation_cache_hits_and_bits(tmp_path):
 
 @pytest.mark.slow
 def test_reference_memo_bitwise(tmp_path):
+    """dfbench's own construction (``fast_build=False``) with its Voyager reference reused."""
     import dfbench.problems.uifo.uifo_problem as up
 
     import differometor_fast as dff
@@ -103,10 +104,10 @@ def test_reference_memo_bitwise(tmp_path):
 
     up.run_setups = counting
     try:
-        first = dff.make_uifo_problem(size=3, topology_seed=42, reference_cache=tmp_path)
+        first = dff.make_uifo_problem(size=3, topology_seed=42, reference_cache=tmp_path, fast_build=False)
         _cache._MEMO.clear()  # force the disk path
-        second = dff.make_uifo_problem(size=3, topology_seed=42, reference_cache=tmp_path)
-        third = dff.make_uifo_problem(size=3, topology_seed=42, reference_cache="memory")
+        second = dff.make_uifo_problem(size=3, topology_seed=42, reference_cache=tmp_path, fast_build=False)
+        third = dff.make_uifo_problem(size=3, topology_seed=42, reference_cache="memory", fast_build=False)
     finally:
         up.run_setups = original
     assert len(calls) == 1 and up.run_setups is original
@@ -193,7 +194,7 @@ _LOWER = textwrap.dedent("""
     import hashlib, sys
     import jax, jax.numpy as jnp
     import differometor_fast as dff
-    p = dff.make_uifo_problem(size=3, topology_seed=42, reference_cache=sys.argv[1])
+    p = dff.make_uifo_problem(size=3, topology_seed=42, reference_cache=sys.argv[1], fast_build=False)
     p._fast_share_core = True
     dff.patch_uifo_problem(p)
     f = jax.jit(jax.vmap(lambda x: p.objective_function_aux(x)[0]))

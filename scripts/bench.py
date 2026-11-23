@@ -27,9 +27,9 @@ def single(seed, config, batch, reps, grid):
     import jax
     import jax.numpy as jnp
     import numpy as np
-    from differometor.utils import sigmoid_bounding
 
     import differometor_fast as dff
+    from differometor_fast.utils import sigmoid_bounding
 
     prob = dff.make_uifo_problem(grid, size=3, topology_seed=seed)
     if config != "differometor":

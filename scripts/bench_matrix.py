@@ -2,14 +2,14 @@
 
 Every cell runs in a fresh subprocess, so imports, builds and compiles are all paid.
 
-    python scripts/bench_matrix.py --variants upstream branch --setups voyager aligo \
+    python scripts/bench_matrix.py --variants differometor branch --setups voyager aligo \
         --workloads eager jit vmap --out matrix.json
     python scripts/bench_matrix.py --variants branch=/path/to/src main=/other/src ...
 
-variant   ``upstream`` is ``import differometor as df``; any other name is
+variant   ``differometor`` is ``import differometor as df`` (the package must be installed); any other name is
           ``import differometor_fast as df``, optionally ``name[:profile][=src_dir]`` to pick
           a profile (``DIFFEROMETOR_FAST_PROFILE``) and a checkout (prepended to ``PYTHONPATH``).
-setup     ``voyager[:mode]``, ``aligo[:mode]`` (differometor.setups; mode defaults to
+setup     ``voyager[:mode]``, ``aligo[:mode]`` (the stock setups; mode defaults to
           space_modulation), ``voyager-tuning`` (a carrier sweep), or ``uifo:SIZE:SEED``
           (dfbench's random UIFO topology, built as a Setup; needs dfbench).
           ``@N`` sets the number of frequencies (default 100), e.g. ``aligo@30``.
@@ -35,7 +35,7 @@ import sys
 import time
 
 
-def _setup(spec):
+def _setup(spec, df):
     """(setup, optimization pairs, changing pairs, changing values) for a setup spec."""
     import numpy as np
 
@@ -49,7 +49,7 @@ def _setup(spec):
         problem = UIFOProblem(size=size, topology_seed=seed)
         setup, pairs = problem._setup[0], problem.optimization_pairs
         return setup, pairs, [("f", "frequency")], np.logspace(np.log10(20), np.log10(5000), count)[None]
-    from differometor import setups
+    setups = df.setups
 
     if kind == "voyager-tuning":
         setup, pairs = setups.voyager("space_modulation")
@@ -61,13 +61,14 @@ def _setup(spec):
 def single(variant, spec, workload, batch, reps):
     row = dict(variant=variant, setup=spec, workload=workload)
     t0 = time.perf_counter()
-    if variant.split(":")[0] == "upstream":
+    if variant.split(":")[0] == "differometor":
         import differometor as df
+        import differometor.setups  # noqa: F401
     else:
         import differometor_fast as df
     row["import_s"] = time.perf_counter() - t0
     t = time.perf_counter()
-    setup, pairs, changing, values = _setup(spec)
+    setup, pairs, changing, values = _setup(spec, df)
     row["setup_s"] = time.perf_counter() - t
     row["jax_before_build"] = "jax" in sys.modules
     if "jax" in sys.modules:  # differometor's own builder expects a JAX array
@@ -173,7 +174,7 @@ def table(rows):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--table", metavar="JSON", help="print the Markdown table of a finished run and exit")
-    ap.add_argument("--variants", nargs="+", default=["upstream", "branch"])
+    ap.add_argument("--variants", nargs="+", default=["differometor", "branch"])
     ap.add_argument("--setups", nargs="+", default=["voyager", "aligo"])
     ap.add_argument("--workloads", nargs="+", default=["eager", "jit", "vmap"])
     ap.add_argument("--batch", type=int, default=8)

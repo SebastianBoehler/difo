@@ -185,7 +185,8 @@ def run_row(variant, mode, batch, size, nfreq, seed, reps, trace_calls, design, 
     import jax
     import jax.numpy as jnp
     import numpy as np
-    from differometor.utils import sigmoid_bounding
+
+    from differometor_fast.utils import sigmoid_bounding
 
     if cache:  # reference memo + XLA cache: cheaper build; compile_s is then a cache hit only for repeated shapes
         import differometor_fast as dff

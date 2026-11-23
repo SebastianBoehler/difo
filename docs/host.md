@@ -19,9 +19,8 @@ calls with the same build arrays reuse them.
 
 ```python
 import differometor_fast as df
-from differometor import setups
 
-S, pairs = setups.voyager()
+S, pairs = df.setups.voyager()
 carrier, signal, noise, *ports = df.run(S, [("f", "frequency")], frequencies)   # no compile
 ```
 
@@ -70,18 +69,15 @@ What stays the same:
 * Results are JAX arrays whenever JAX is in the process. Only a process that has never
   imported JAX gets NumPy arrays from `run_build_step`, `simulate` and `run`.
 
-`import differometor` imports JAX in its package initializer. To build setups without it, the
-package registers `differometor` with a deferred initializer and loads
-`differometor.components`, `differometor.setups` and `differometor.build` with `jax.numpy`
-resolved to NumPy until JAX is there (`_upstream.py`). There is one copy of each module, under
-its own name. The first access to a differometor attribute (`differometor.run`,
-`from differometor import Setup`) runs the real initializer; from then on the three modules
-use the real `jax.numpy`. If differometor or JAX was imported first, nothing is deferred.
-`DIFFEROMETOR_FAST_LAZY=0` disables the deferral.
+The setups, the component functions, the builder and the utilities (`setups`, `components`,
+`build`, `utils`) are written against `jax.numpy`. They import it from `_arraylib.py`, which
+resolves it to NumPy until JAX is in the process and to the real `jax.numpy` from then on, so
+a setup can be described, built and solved without JAX. A linking function taken before JAX
+was imported (`jnp.sqrt` stored in a `Setup`) follows JAX once it is there.
 
 ## NumPy build by default
 
-`run_build_step` runs differometor's builder with NumPy in place of `jax.numpy` in every
+`run_build_step` runs the builder with NumPy in place of `jax.numpy` in every
 profile (it was the cold profile's behaviour). Eager JAX compiled about 60 one-operation
 programs per build: 0.4 s against 5–15 ms. The build arrays are equal up to one ulp in a few
 matrix entries that `simulate` recomputes anyway (see [cold-start.md](cold-start.md)).
@@ -95,9 +91,8 @@ never need JAX:
 ```python
 import numpy as np
 import differometor_fast as df
-from differometor import setups
 
-S, pairs = setups.aligo()
+S, pairs = df.setups.aligo()
 arrays, ports, *_ = df.run_build_step(S, [("f", "frequency")], np.logspace(1, 3.7, 100)[None], pairs)
 x = df.initial_parameters(arrays).real
 arrays.pop("optimized_parameters")

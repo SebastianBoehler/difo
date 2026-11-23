@@ -78,7 +78,7 @@ def dxdz(x, bounds):
 
 
 def logit_x(z, bounds):
-    from differometor.utils import sigmoid_bounding
+    from differometor_fast.utils import sigmoid_bounding
 
     return np.asarray(sigmoid_bounding(jnp.asarray(z), jnp.asarray(bounds)))
 
