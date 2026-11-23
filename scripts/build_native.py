@@ -4,6 +4,7 @@
 import os
 import platform
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,6 +29,11 @@ def build(package, directory, *, deployment_target=None):
         return None
     target = directory / f"_native_kernel-{system}-{machine}.{extension}"
     compiler = shlex.split(os.environ.get("CXX", "c++"))
+    if not compiler:
+        raise FileNotFoundError("No C++ compiler configured")
+    if system == "darwin" and shutil.which(compiler[0]) in {"/usr/bin/c++", "/usr/bin/clang++"}:
+        # Calling the system compiler stubs can prompt to install Xcode Command Line Tools.
+        subprocess.run(["xcode-select", "--print-path"], check=True, capture_output=True, text=True)
     with tempfile.TemporaryDirectory(dir=directory) as tmp:
         output = Path(tmp) / target.name
         sources = sorted((package / "_native_src").glob("*.cpp"))
@@ -60,6 +66,8 @@ def main():
         target = build(package, package)
     except subprocess.CalledProcessError as exc:
         raise SystemExit(exc.stderr) from exc
+    except OSError as exc:
+        raise SystemExit(str(exc)) from exc
     if target is None:
         raise SystemExit(f"The native kernel build does not support {sys.platform}/{platform.machine()}")
     print(target)
