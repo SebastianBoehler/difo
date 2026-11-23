@@ -8,3 +8,5 @@ results_*.json
 results_*.jsonl
 .mpl/
 .collab/
+/src/differometor_fast/_native_kernel-*.so
+/src/differometor_fast/_native_kernel-*.dylib

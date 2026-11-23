@@ -9,6 +9,7 @@ _CASES = [
     ("voyager", "frequency_modulation"),
     ("aligo", "space_modulation"),
     ("aligo", "amplitude_modulation"),
+    ("aligo", "frequency_modulation"),
 ]
 
 
@@ -83,6 +84,99 @@ def test_fused_vmap_and_carrier_sweep_fallback():
         del arrays['optimized_parameters']
         carrier, signal, noise = dff.simulate(x, **arrays)
         assert carrier.shape[1] == 3
+        """,
+        profile="cold-fused",
+        timeout=300,
+    )
+
+
+def _native_available():
+    from differometor_fast import _native
+
+    return _native.available()
+
+
+@pytest.mark.skipif(not _native_available(), reason="optional native kernel is not built")
+def test_native_carrier_sweep_nested_vmap_matches_default():
+    _fresh(
+        """
+        import jax, jax.numpy as jnp, numpy as np
+        from differometor import setups
+        import differometor_fast as dff
+        from differometor_fast import _fused
+
+        setup, pairs = setups.voyager('space_modulation')
+        arrays, *_ = dff.run_build_step(setup, [('bs', 'tuning')], jnp.linspace(0.2, 1., 3)[None], pairs)
+        x = dff.initial_parameters(arrays).real
+        del arrays['optimized_parameters']
+        assert _fused.applicable(arrays)
+        assert _fused._context(arrays).carrier_rows == 3
+        xs = x * (1 + jnp.arange(4).reshape(2, 2, 1) * 1e-6)
+
+        def run(p):
+            carrier, signal, noise = dff.simulate(p, **arrays)
+            return jnp.mean(jnp.log(noise)), (carrier, signal, noise)
+
+        def batch():
+            return jax.jit(jax.vmap(jax.vmap(jax.value_and_grad(run, has_aux=True))))(xs)
+
+        (actual_loss, actual), actual_grad = batch()
+        dff.configure(profile='default')
+        (expected_loss, expected), expected_grad = batch()
+        np.testing.assert_allclose(actual_loss, expected_loss, rtol=1e-9)
+        for got, want in zip(actual, expected):
+            assert float(jnp.linalg.norm(got - want) / jnp.linalg.norm(want)) < 1e-9
+        assert float(jnp.linalg.norm(actual_grad - expected_grad) / jnp.linalg.norm(expected_grad)) < 1e-9
+        """,
+        profile="cold-fused",
+        timeout=300,
+    )
+
+
+@pytest.mark.skipif(not _native_available(), reason="optional native kernel is not built")
+def test_native_multiple_detectors_and_real_parameter_cotangents():
+    _fresh(
+        """
+        import numpy as np
+        from differometor import setups
+        import differometor_fast as dff
+        from differometor_fast import _fused, _native
+
+        setup, pairs = setups.aligo('space_modulation')
+        arrays, *_ = dff.run_build_step(setup, [('f', 'frequency')], np.array([[30., 90., 300.]]), pairs)
+        p = np.asarray(arrays['parameters'])[0].real
+        selector = np.asarray(arrays['noise_selection_vectors'])
+        arrays['noise_selection_vectors'] = np.concatenate((selector, 2 * selector))
+        used = np.flatnonzero(selector[0, 0])[0]
+        parameter = int(arrays['optimized_parameter_indices'][0])
+        arrays['qhd_placing_indices'] = np.array([[1, 0, used]])
+        arrays['qhd_parameter_indices'] = np.array([parameter])
+
+        native = _fused.Context(arrays)
+        assert native._native is not None
+        _native.available = lambda: False
+        reference = _fused.Context(arrays)
+        actual = native.forward(p)
+        expected = reference.forward(p)
+        assert actual[2].shape == (2, 3)
+        for got, want in zip(actual, expected):
+            np.testing.assert_allclose(got, want, rtol=1e-9, atol=1e-24)
+
+        ct = (np.zeros_like(actual[0]), np.zeros_like(actual[1]), 1 / actual[2])
+        got = native.backward(p, *ct)
+        want = reference.backward(p, *ct)
+        assert got.dtype == p.dtype
+        assert np.linalg.norm(got - want) / np.linalg.norm(want) < 1e-8
+
+        # A different design between forward and backward must not reuse stale factors.
+        native.forward(p * 1.000001)
+        np.testing.assert_array_equal(native.backward(p, *ct), got)
+
+        arrays['noise_selection_vectors'] = selector[:0]
+        arrays['qhd_placing_indices'] = np.empty((0, 3), dtype=int)
+        arrays['qhd_parameter_indices'] = np.empty(0, dtype=int)
+        for ctx in (_native.Context(arrays), _fused.Context(arrays)):
+            assert ctx.forward(p)[2].shape == (0, 3)
         """,
         profile="cold-fused",
         timeout=300,
