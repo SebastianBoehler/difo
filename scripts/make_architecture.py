@@ -35,14 +35,14 @@ ENGINES = [
         [
             "sparse elimination and LU, compiled by XLA",
             'runs on a GPU with device="gpu"; takes forward-mode,',
-            "higher derivatives and setups the kernel does not cover",
+            "higher derivatives and whatever the kernel does not cover",
         ],
         False,
     ),
     (
         "NumPy host engine",
-        "no compiler",
-        ["the kernel's algorithm in NumPy, when it is not built"],
+        "opt-in",
+        ['the kernel\'s algorithm in NumPy, with eager="host"'],
         False,
     ),
 ]
