@@ -19,7 +19,7 @@ void Model::reverse_signal(const State& state, Workspace& w, const Signal& st, c
     for (Int d = 0; d < nd; ++d) {
         const double t = st.noise[d] > 0 ? ct_noise[d * sweep_rows + row] * noise_scale / st.noise[d] : 0;
         if (t == 0) continue;
-        const Cx* sel = st.selectors.data() + d * ns;
+        const Cx* sel = cst.selectors.data() + d * ns;
         const Cx* cv = st.covariance.data() + d * ns;
         const Cx* weights = st.weights.data() + d * ns;
         Cx* sel_grad = s_bar.data() + d * ns;
@@ -101,10 +101,11 @@ void Model::reverse(const State& state, Workspace& w, const Cx* ct_c, const Cx* 
         const auto& st = signals[r];
         reverse_signal(state, w, st, carriers[cidx], ct_sig, ct_noise, w.carrier_bar.data() + cidx * nc, r);
 
+        signal_parameters(w.parameters, carriers[cidx], r, cx);
         w.grad_row.assign(np, {});
         const EntrySubset subset = share_entries ? swept_entries : all_entries;
-        signal_entries.adjoint(programs, st.p.data(), cx, w.signal_ct, w.grad_row.data(), w.tape, subset);
-        noise_entries.adjoint(programs, st.p.data(), cx, w.noise_ct, w.grad_row.data(), w.tape, subset);
+        signal_entries.adjoint(programs, w.parameters.data(), cx, w.signal_ct, w.grad_row.data(), w.tape, subset);
+        noise_entries.adjoint(programs, w.parameters.data(), cx, w.noise_ct, w.grad_row.data(), w.tape, subset);
         if (share_entries) {
             for (std::size_t i = 0; i < w.signal_ct.size(); ++i) w.signal_const_ct[i] += w.signal_ct[i];
             for (std::size_t i = 0; i < w.noise_ct.size(); ++i) w.noise_const_ct[i] += w.noise_ct[i];
@@ -122,7 +123,8 @@ void Model::reverse(const State& state, Workspace& w, const Cx* ct_c, const Cx* 
 
     w.grad_row.assign(np, {});
     if (share_entries) {
-        const Cx* p = signals[0].p.data();
+        signal_parameters(w.parameters, carriers[0], 0, cx);
+        const Cx* p = w.parameters.data();
         signal_entries.adjoint(programs, p, cx, w.signal_const_ct, w.grad_row.data(), w.tape, constant_entries);
         noise_entries.adjoint(programs, p, cx, w.noise_const_ct, w.grad_row.data(), w.tape, constant_entries);
         for (Int i : signal_changing) w.grad_row[i] = {};

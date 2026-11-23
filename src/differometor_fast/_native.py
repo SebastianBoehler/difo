@@ -75,7 +75,11 @@ def _library():
     lib.dff_destroy.restype = None
     lib.dff_error.argtypes = []
     lib.dff_error.restype = C.c_char_p
-    for forward in (lib.dff_forward, lib.dff_forward_cached):
+    try:
+        forward_cached = lib.dff_forward_cached
+    except AttributeError as exc:
+        raise RuntimeError(f"{path.name} needs rebuilding with scripts/build_native.py") from exc
+    for forward in (lib.dff_forward, forward_cached):
         forward.argtypes = [_Ptr, _Int, C.c_bool, *([_Ptr] * 4)]
         forward.restype = C.c_int
     lib.dff_backward.argtypes = [_Ptr, _Int, C.c_bool, *([_Ptr] * 5)]
