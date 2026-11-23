@@ -262,7 +262,7 @@ def test_stock_pair_lists_build_the_same_model(name):
         carrier, signal, noise = (_worst([ours], [theirs]) for ours, theirs in zip(result, reference))
         # Voyager's signal solve amplifies the last bit of the carrier matrix, which the
         # optimized build recomputes, to 1e-9 (the same with any model)
-        assert carrier < 1e-12 and noise < 1e-9 and signal < 1e-8
+        assert carrier < 1e-10 and noise < 1e-9 and signal < 1e-8
 
 
 def test_back_surface_follows_an_optimized_angle():

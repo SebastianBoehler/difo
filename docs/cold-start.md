@@ -53,7 +53,7 @@ rounds a few matrix entries one ulp differently, and `simulate` recomputes those
 so the outputs are identical. The swap of the two modules' `jnp` is process-wide while it
 lasts, so other threads must not call Differometor's component functions during a cold
 build. If the NumPy build raises, the JAX build runs instead. Differometor imports Plotly in
-its package initializer. A lazy Plotly import (about 0.03 s) needs an upstream change and
+its package initializer. A lazy Plotly import (about 0.03 s) needs a change in Differometor and
 remains in the standalone challenge patch. [`scripts/challenge_patch.py`](../scripts/challenge_patch.py)
 
 The cold programs contain no LAPACK call. The sparse LU's factor callback also inverts the
@@ -155,7 +155,7 @@ All 22 processes passed the official checks. Maximum absolute log-sensitivity er
 cold outputs, the largest relative differences were `7.8e-13` (carrier, L2), `2.8e-10` (signal,
 L2), `1.7e-10` (noise, L2), `5.9e-10` (sensitivity, pointwise) and `1.8e-9` (gradient, L2).
 These are the same size as the differences between the cold and default profiles. Against
-upstream Differometor, the sensitivity differed by at most `9.16e-8` and the gradient by
+Differometor, the sensitivity differed by at most `9.16e-8` and the gradient by
 `7.54e-8` (L2), as before. Repeated processes produced bit-identical outputs. The default
 profile's three StableHLO programs are unchanged.
 
@@ -391,10 +391,10 @@ Voyager and aLIGO (`tests/test_fused.py`). On the public UIFO grid, sensitivity 
 
 Linux arm64 in Docker on an Apple M4 Max, the challenge's pinned packages (JAX 0.9.0,
 NumPy 2.5.5), one CPU (`--cpus 1`, `taskset`), `--xla_cpu_multi_thread_eigen=false`,
-interleaved fresh processes, medians. Upstream is the unmodified challenge checkout. Run with
+interleaved fresh processes, medians. Differometor is the unmodified challenge checkout. Run with
 `scripts/benchmark_challenge.py ... --setup aligo` for `benchmark_aligo.py`.
 
-| aLIGO (101 frequencies, 29 gradients), 3 processes | Upstream | `cold-host` | `cold-fused` |
+| aLIGO (101 frequencies, 29 gradients), 3 processes | Differometor | `cold-host` | `cold-fused` |
 |---|---:|---:|---:|
 | Imports (s) | 0.187 | 0.217 | 0.214 |
 | Trace, lower and compile (s) | 13.204 | 0.330 | 0.091 |
@@ -403,7 +403,7 @@ interleaved fresh processes, medians. Upstream is the unmodified challenge check
 | **First-run total (s)** | **13.855** | **0.590** | **0.341** |
 | Warm evaluation (ms) | 46.9 | 13.7 | 5.0 |
 
-| UIFO 3×3 grid (101 frequencies, 193 gradients) | Upstream (1) | `cold-host` (3) | `cold-fused` (3) |
+| UIFO 3×3 grid (101 frequencies, 193 gradients) | Differometor (1) | `cold-host` (3) | `cold-fused` (3) |
 |---|---:|---:|---:|
 | Trace, lower and compile (s) | 11.68 | 0.394 | 0.118 |
 | Forward (s) | 27.21 | 0.073 | 0.048 |

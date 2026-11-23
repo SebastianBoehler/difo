@@ -52,7 +52,7 @@ second for `jit(vmap(value_and_grad))` on any setup, including dfbench UIFO topo
 
 ```bash
 DIFFEROMETOR_FAST_DEVICE=gpu JAX_PLATFORMS= python scripts/bench_matrix.py \
-    --variants upstream branch --setups uifo:3:1491006541 uifo:3:42 voyager aligo \
+    --variants differometor branch --setups uifo:3:1491006541 uifo:3:42 voyager aligo \
     --workloads vmap --batch 32 --out matrix_gpu.json
 ```
 
