@@ -1,23 +1,28 @@
-"""Process startup settings, applied before any JAX device query."""
+"""Process startup settings, applied before any JAX device query.
+
+JAX is imported on demand: selecting a ``cold`` profile needs it, the default profile does not.
+"""
 
 from __future__ import annotations
 
-import inspect
 import os
 import warnings
 from importlib.util import find_spec
 
-import jax
-from jax._src import xla_bridge
-from jax._src.lib import version as jaxlib_version
+from ._lazy import jax
 
 _ASYNC_DISPATCH = "jax_cpu_enable_async_dispatch"
+_PROFILES = ("default", "cold", "cold-host", "cold-fused")
 _profile = "default"
 _requested = "default"
 _host_entries = False
 _fused = False
 _synchronous_cpu_configured = False
 _cold_level_mode = "loop"
+_eager = "host"
+_build = "numpy"
+_device = "auto"
+_gpu = None
 
 
 def _cpu_compiler_flags() -> bool:
@@ -37,6 +42,8 @@ def _available_cpus() -> int:
 
 
 def _merge_flags() -> None:
+    from jax._src.lib import version as jaxlib_version
+
     flags = {"--xla_backend_optimization_level": "0"}
     # JAXlib 0.9 and 0.10 support the faster-to-compile legacy CPU emitters.
     # Newer XLA builds can abort on this flag, so limit it to those series.
@@ -59,22 +66,56 @@ def _merge_flags() -> None:
         os.environ["XLA_FLAGS"] = " ".join(filter(None, (current, *missing)))
 
 
-def configure(*, profile: str) -> None:
-    """Select ``default``, ``cold`` or ``cold-host`` for future traces in this process.
+def configure(
+    *, profile: str | None = None, eager: str | None = None, build: str | None = None, device: str | None = None
+) -> None:
+    """Process-wide options; ``None`` keeps a setting.
 
-    ``cold-fused`` (experimental) runs the whole simulation and its reverse pass as two NumPy
-    host callbacks, so the traced programs hold a few equations.
+    profile: ``default``, ``cold``, ``cold-host`` or ``cold-fused`` for future traces.
 
-    ``cold-host`` is ``cold`` plus NumPy evaluation of the optical entries on the host with a
-    hand-written reverse pass (first-order reverse mode only; no ``jax.jvp``, no Hessian-vector
-    products).
+        ``cold-fused`` (experimental) runs the whole simulation and its reverse pass as two
+        NumPy host callbacks, so the traced programs hold a few equations.
 
-    Select cold before JAX initializes its backend for faster CPU compilation
-    and synchronous CPU dispatch. Previously traced functions retain their
-    compiled program. XLA startup settings last for the life of the backend.
+        ``cold-host`` is ``cold`` plus NumPy evaluation of the optical entries on the host with
+        a hand-written reverse pass (first-order reverse mode only; no ``jax.jvp``, no
+        Hessian-vector products).
+
+        Select cold before JAX initializes its backend for faster CPU compilation
+        and synchronous CPU dispatch. Previously traced functions retain their
+        compiled program. XLA startup settings last for the life of the backend.
+
+    eager: ``"host"`` (default) solves a ``simulate`` call whose inputs are all concrete in
+        NumPy on the host, without tracing or compiling; ``"jax"`` runs the JAX engine
+        eagerly, as before. Calls under ``jit``, ``grad`` or ``vmap`` are not affected.
+
+    build: ``"numpy"`` (default) runs differometor's builder with NumPy for ``jax.numpy``;
+        ``"jax"`` runs it with eager JAX, as differometor does.
+
+    device: ``"auto"`` (default), ``"cpu"`` or ``"gpu"``. ``"gpu"`` keeps every ``simulate``
+        call in JAX (no host route, no host callbacks) and places the inputs on the first GPU;
+        without a GPU backend it warns once and behaves like ``"auto"``. See docs/gpu.md.
     """
+    global _eager, _build, _device
+    for name, value, choices in (
+        ("eager", eager, ("host", "jax")),
+        ("build", build, ("numpy", "jax")),
+        ("device", device, ("auto", "cpu", "gpu")),
+    ):
+        if value is not None and value not in choices:
+            raise ValueError(f"{name} must be one of {choices}, got {value!r}")
+    if profile is not None:
+        _configure_profile(profile)
+    if eager is not None:
+        _eager = eager
+    if build is not None:
+        _build = build
+    if device is not None and device != _device:
+        _configure_device(device)
+
+
+def _configure_profile(profile: str) -> None:
     global _profile, _requested, _host_entries, _fused, _synchronous_cpu_configured, _cold_level_mode
-    if profile not in ("default", "cold", "cold-host", "cold-fused"):
+    if profile not in _PROFILES:
         raise ValueError(f"profile must be 'default', 'cold', 'cold-host' or 'cold-fused', got {profile!r}")
     if profile == _requested:
         return
@@ -85,6 +126,14 @@ def configure(*, profile: str) -> None:
     if base == _profile:
         return
     if base == "cold":
+        import inspect
+
+        from . import _lazy
+
+        _lazy.ready()
+
+        from jax._src import xla_bridge
+
         callback = getattr(jax, "pure_callback", None)
         batchable = callback is not None and "vmap_method" in inspect.signature(callback).parameters
         # The existing callback kernels broadcast over sweep rows and outer vmap
@@ -95,7 +144,7 @@ def configure(*, profile: str) -> None:
                 "JAX backend already initialized. Cold profile skipped its XLA flags. "
                 "Set DIFFEROMETOR_FAST_PROFILE=cold before the first JAX device query or computation "
                 "to enable them and synchronous CPU dispatch.",
-                stacklevel=2,
+                stacklevel=3,
             )
         elif _cpu_compiler_flags():
             _merge_flags()
@@ -104,6 +153,52 @@ def configure(*, profile: str) -> None:
                 _synchronous_cpu_configured = True
         _cold_level_mode = "host" if can_configure_host and _synchronous_cpu_configured else "loop"
     _profile = base
+
+
+def _configure_device(device: str) -> None:
+    """Set JAX's default device. A device query initializes the backend, so a cold profile
+    must be selected first (``configure`` applies ``profile`` before ``device``)."""
+    global _device, _gpu
+    _gpu = None
+    if device == "auto":
+        if _device != "auto":
+            jax.config.update("jax_default_device", None)
+    elif device == "cpu":
+        jax.config.update("jax_default_device", jax.devices("cpu")[0])
+    else:
+        try:
+            devices = jax.devices("gpu")
+        except RuntimeError:  # JAX raises when no GPU backend is installed or visible
+            devices = []
+        if devices:
+            _gpu = devices[0]
+            jax.config.update("jax_default_device", _gpu)
+        else:
+            warnings.warn(
+                "differometor_fast: device='gpu' was requested, but JAX has no GPU backend "
+                "(install a CUDA build of jax, e.g. pip install 'jax[cuda12]'). Running as device='auto' on "
+                f"{jax.default_backend()}.",
+                stacklevel=3,
+            )
+            if _device != "auto":
+                jax.config.update("jax_default_device", None)
+            device = "auto"
+    _device = device
+
+
+def eager_host() -> bool:
+    """Concrete ``simulate`` calls run on the host (NumPy), unless a GPU is in use."""
+    return _eager == "host" and _gpu is None
+
+
+def device() -> str:
+    """The device option in effect: ``auto``, ``cpu`` or ``gpu``."""
+    return _device
+
+
+def gpu_device():
+    """The JAX device selected by ``device="gpu"``, or None."""
+    return _gpu
 
 
 def cold_level_mode(backend: str) -> str | None:
@@ -120,7 +215,7 @@ def fused_enabled() -> bool:
 
 
 def numpy_build() -> bool:
-    return _profile == "cold"
+    return _build == "numpy"
 
 
 def static_gathers() -> bool:

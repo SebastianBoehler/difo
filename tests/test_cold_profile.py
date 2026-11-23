@@ -60,7 +60,8 @@ def test_environment_profile_merges_flags_before_initialization():
         assert _entries.direct_entries_enabled() and _profile.numpy_build()
         dff.configure(profile='default')
         assert dff.level_mode('cpu') == 'scatter'
-        assert not _entries.direct_entries_enabled() and not _profile.numpy_build()
+        assert not _entries.direct_entries_enabled()
+        assert _profile.numpy_build()  # the NumPy build is the default in every profile
         """,
         profile="cold",
         flags="--xla_cpu_use_fusion_emitters=true --xla_dump_to=/tmp/--xla_backend_optimization_level",
@@ -308,7 +309,9 @@ def test_host_entries_only_in_cold_host_profile():
         dff.configure(profile='cold')
         assert _profile.host_entries_enabled() is False and _profile.numpy_build()
         dff.configure(profile='default')
-        assert not _profile.numpy_build() and dff.level_mode('cpu') == 'scatter'
+        assert _profile.numpy_build() and dff.level_mode('cpu') == 'scatter'
+        dff.configure(build='jax')
+        assert not _profile.numpy_build()
         try:
             dff.configure(profile='bogus')
         except ValueError:

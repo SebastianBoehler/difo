@@ -25,12 +25,10 @@ import contextlib
 from dataclasses import dataclass
 from functools import cached_property
 
-import jax
-import jax.numpy as jnp
 import numpy as np
-from jax import lax
 
 from . import _indexing as C
+from ._lazy import jax, jnp, lax
 from ._linalg import lu_solve
 from ._profile import cold_level_mode
 

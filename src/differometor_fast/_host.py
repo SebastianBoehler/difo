@@ -1,0 +1,282 @@
+"""NumPy front end of the host engine: ``simulate`` and its pullback without tracing or compiling.
+
+``_fused.Context`` solves one built setup from a complete parameter row. This module adds what
+``differometor.simulate.simulate`` does before the solves, in NumPy: the optimized values are
+written into the parameter row and the linking functions are applied; the pullback transposes
+both steps. Nothing here imports JAX, and nothing is compiled: the first call costs the
+``Context`` plans (tens of milliseconds), later calls only the solves.
+
+The linking functions are differometor's scalar callables (``jnp.sqrt`` for a signal amplitude,
+the identity, or a user's function). They are differentiated with a first-order dual number,
+which covers holomorphic functions built from arithmetic and NumPy ufuncs. Any other function
+is evaluated and transposed by JAX (imported at that point).
+"""
+
+from __future__ import annotations
+
+import sys
+from collections import OrderedDict
+
+import numpy as np
+
+from . import _entries, _fused
+
+CACHE_SIZE = 16  # built setups whose plans are kept (least recently used first out)
+_FRONTS = OrderedDict()
+
+
+class _Dual:
+    """Value and derivative of a holomorphic scalar function, elementwise on arrays."""
+
+    __array_priority__ = 1000
+    __slots__ = ("v", "d")
+
+    def __init__(self, v, d):
+        self.v, self.d = v, d
+
+    @staticmethod
+    def _parts(other):
+        return (other.v, other.d) if isinstance(other, _Dual) else (other, 0.0)
+
+    def __add__(self, other):
+        v, d = self._parts(other)
+        return _Dual(self.v + v, self.d + d)
+
+    __radd__ = __add__
+
+    def __neg__(self):
+        return _Dual(-self.v, -self.d)
+
+    def __pos__(self):
+        return self
+
+    def __sub__(self, other):
+        v, d = self._parts(other)
+        return _Dual(self.v - v, self.d - d)
+
+    def __rsub__(self, other):
+        return _Dual(other - self.v, -self.d)
+
+    def __mul__(self, other):
+        v, d = self._parts(other)
+        return _Dual(self.v * v, self.d * v + self.v * d)
+
+    __rmul__ = __mul__
+
+    def __truediv__(self, other):
+        v, d = self._parts(other)
+        return _Dual(self.v / v, (self.d - self.v / v * d) / v)
+
+    def __rtruediv__(self, other):
+        return _Dual(other / self.v, -other * self.d / self.v**2)
+
+    def __pow__(self, exponent):
+        if isinstance(exponent, _Dual):
+            value = self.v**exponent.v
+            return _Dual(value, value * (exponent.d * np.log(self.v) + exponent.v * self.d / self.v))
+        return _Dual(self.v**exponent, exponent * self.v ** (exponent - 1) * self.d)
+
+    def __rpow__(self, base):
+        value = base**self.v
+        return _Dual(value, value * np.log(base) * self.d)
+
+    _UNARY = {
+        np.sqrt: lambda v, y: 0.5 / y,
+        np.exp: lambda v, y: y,
+        np.log: lambda v, y: 1 / v,
+        np.log10: lambda v, y: 1 / (v * np.log(10)),
+        np.log2: lambda v, y: 1 / (v * np.log(2)),
+        np.sin: lambda v, y: np.cos(v),
+        np.cos: lambda v, y: -np.sin(v),
+        np.tan: lambda v, y: 1 + y * y,
+        np.sinh: lambda v, y: np.cosh(v),
+        np.cosh: lambda v, y: np.sinh(v),
+        np.tanh: lambda v, y: 1 - y * y,
+        np.square: lambda v, y: 2 * v,
+        np.reciprocal: lambda v, y: -y * y,
+        np.negative: lambda v, y: -1.0,
+        np.positive: lambda v, y: 1.0,
+        np.deg2rad: lambda v, y: np.pi / 180,
+        np.radians: lambda v, y: np.pi / 180,
+        np.rad2deg: lambda v, y: 180 / np.pi,
+        np.degrees: lambda v, y: 180 / np.pi,
+    }
+    _BINARY = {
+        np.add: "__add__",
+        np.subtract: "__sub__",
+        np.multiply: "__mul__",
+        np.divide: "__truediv__",
+        np.power: "__pow__",
+    }
+    _REFLECTED = {np.add: "__radd__", np.subtract: "__rsub__", np.multiply: "__rmul__", np.divide: "__rtruediv__"}
+
+    def __array_ufunc__(self, ufunc, method, *inputs, **kwargs):
+        if method != "__call__" or kwargs:
+            return NotImplemented
+        if ufunc in self._UNARY and len(inputs) == 1:
+            if ufunc in (np.deg2rad, np.radians, np.rad2deg, np.degrees):  # real-only ufuncs
+                value = self.v * self._UNARY[ufunc](self.v, None)
+            else:
+                value = ufunc(self.v)
+            return _Dual(value, self._UNARY[ufunc](self.v, value) * self.d)
+        if ufunc in self._BINARY and len(inputs) == 2:
+            left, right = inputs
+            if isinstance(left, _Dual):
+                return getattr(left, self._BINARY[ufunc])(right)
+            if ufunc is np.power:
+                return right.__rpow__(left)
+            return getattr(right, self._REFLECTED[ufunc])(left)
+        return NotImplemented
+
+
+def _numpy_function(function):
+    """The NumPy namesake of a ``jax.numpy`` function (``jnp.sqrt`` -> ``np.sqrt``), else itself."""
+    jnp = sys.modules.get("jax.numpy")
+    name = getattr(function, "__name__", None)
+    if (
+        jnp is not None
+        and name
+        and getattr(jnp, name, None) is function
+        and isinstance(getattr(np, name, None), np.ufunc)
+    ):
+        return getattr(np, name)
+    return function
+
+
+class _Link:
+    """One linking function on the values of the parameters it reads: value and transpose."""
+
+    def __init__(self, function, positions):
+        self.function, self.positions = function, positions
+        self.host = _numpy_function(function)
+
+    def evaluate(self, values):
+        """(outputs, state) for ``values`` (complex, one per linked parameter)."""
+        if self.host is not None:
+            try:
+                with np.errstate(all="ignore"):
+                    out = self.host(_Dual(values, np.ones_like(values)))
+                value, slope = (out.v, out.d) if isinstance(out, _Dual) else (out, 0.0)
+                value = np.broadcast_to(np.asarray(value, np.complex128), values.shape)
+                return value, np.broadcast_to(np.asarray(slope, np.complex128), values.shape)
+            except Exception:  # noqa: BLE001  (not arithmetic and NumPy ufuncs: JAX below)
+                self.host = None
+        import jax
+
+        out, pullback = jax.vjp(jax.vmap(self.function), jax.numpy.asarray(values))
+        return np.asarray(out, np.complex128), pullback
+
+    @staticmethod
+    def transpose(state, cotangent):
+        if isinstance(state, np.ndarray):
+            return cotangent * state
+        import jax
+
+        return np.asarray(state(jax.numpy.asarray(cotangent))[0])
+
+
+class Front:
+    """Parameter insertion and linking for one set of build arrays, with their transposes."""
+
+    def __init__(self, a):
+        from differometor.build import LINKING_FUNCTIONS
+
+        with _entries.host_analysis():  # plans without a JAX trace
+            self.context = _fused.Context(a)
+        self.base = np.asarray(a["parameters"]).astype(np.complex128)[0]
+        self.opi = np.asarray(a["optimized_parameter_indices"]).ravel()
+        self.ovi = np.asarray(a["optimized_value_indices"]).ravel()
+        self.li = np.asarray(a["linked_indices"]).ravel()
+        self.itl = np.asarray(a["indices_to_link"]).ravel()
+        indices = np.asarray(a["linking_function_indices"]).ravel()
+        # ``lax.switch`` clamps the function index.
+        indices = np.clip(indices, 0, max(len(LINKING_FUNCTIONS) - 1, 0))
+        self.links = tuple(_Link(LINKING_FUNCTIONS[g], np.flatnonzero(indices == g)) for g in np.unique(indices))
+
+    def row(self, x):
+        """The complete parameter row for optimized values ``x``, and the linking state."""
+        row = self.base.copy()
+        row[self.opi] = np.asarray(x)[self.ovi]
+        states = []
+        if self.li.size:
+            inputs, outputs = row[self.li], np.empty(self.li.size, np.complex128)
+            for link in self.links:
+                outputs[link.positions], state = link.evaluate(inputs[link.positions])
+                states.append(state)
+            row[self.itl] = outputs
+        return row, states
+
+    def transpose(self, x, states, row_bar):
+        """Cotangent of ``x`` from the cotangent of the parameter row."""
+        row_bar = np.array(row_bar, np.complex128)
+        if self.li.size:
+            out_bar = row_bar[self.itl]
+            row_bar[self.itl] = 0
+            in_bar = np.empty(self.li.size, np.complex128)
+            for link, state in zip(self.links, states):
+                in_bar[link.positions] = link.transpose(state, out_bar[link.positions])
+            np.add.at(row_bar, self.li, in_bar)
+        x = np.asarray(x)
+        x_bar = np.zeros(x.shape, np.complex128)
+        np.add.at(x_bar, self.ovi, row_bar[self.opi])
+        return x_bar if np.iscomplexobj(x) else np.ascontiguousarray(x_bar.real)
+
+
+def applicable(arrays) -> bool:
+    """Whether the host engine solves these build arrays (see ``_fused.applicable``)."""
+    return _fused.applicable(arrays)
+
+
+def front(arrays) -> Front:
+    """The plans of these build arrays, cached by the identity of the array objects."""
+    key = tuple(id(v) for v in arrays.values())
+    hit = _FRONTS.get(key)
+    if hit is None:
+        hit = _FRONTS[key] = (Front(arrays), tuple(arrays.values()))  # keep the ids alive
+        while len(_FRONTS) > CACHE_SIZE:
+            _FRONTS.popitem(last=False)
+    else:
+        _FRONTS.move_to_end(key)
+    return hit[0]
+
+
+def clear():
+    """Drop the cached plans."""
+    _FRONTS.clear()
+
+
+def _outputs(result):
+    carrier, signal, noise = result
+    return carrier, signal, np.squeeze(noise)
+
+
+def simulate(x, arrays):
+    """``(carrier.T, signal.T, noise)`` as NumPy arrays for optimized values ``x``.
+
+    ``arrays`` is the dict of ``run_build_step`` without ``optimized_parameters``. The same
+    dict (the same array objects) reuses its plans on later calls."""
+    f = front(arrays)
+    row, _ = f.row(x)
+    return _outputs(f.context.forward(row))
+
+
+def simulate_with_pullback(x, arrays):
+    """``(outputs, pullback)``: ``pullback((carrier_bar, signal_bar, noise_bar))`` returns the
+    cotangent of ``x`` (JAX's convention for complex values), shaped and typed like ``x``."""
+    f = front(arrays)
+    x = np.array(x)
+    row, states = f.row(x)
+    ctx = f.context
+    carrier, signal, noise = ctx.forward(row)
+
+    def pullback(cotangents):
+        carrier_bar, signal_bar, noise_bar = cotangents
+        row_bar = ctx.backward(
+            row,
+            np.asarray(carrier_bar).reshape(carrier.shape),
+            np.asarray(signal_bar).reshape(signal.shape),
+            np.asarray(noise_bar).reshape(noise.shape),
+        )
+        return f.transpose(x, states, row_bar)
+
+    return _outputs((carrier, signal, noise)), pullback
