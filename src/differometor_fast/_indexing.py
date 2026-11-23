@@ -15,13 +15,12 @@ to round-off.
 
 from __future__ import annotations
 
-import jax
-import jax.numpy as jnp
 import numpy as np
-from jax import lax
 
-from . import _profile
-from . import _static_index as SI
+from . import _lazy, _profile
+from ._lazy import jax, jnp, lax
+
+SI = _lazy.Module(__package__ + "._static_index")  # registers JAX primitives when imported
 
 
 def static(x, name="array"):

@@ -9,12 +9,12 @@ from __future__ import annotations
 import functools
 from dataclasses import dataclass
 
-import jax
 import numpy as np
 
 from . import _components
 from . import _numpy_components as N
 from ._entries import _UPSTREAM, _copy_column_function, used_inputs
+from ._lazy import jax
 
 
 @functools.cache

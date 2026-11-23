@@ -8,9 +8,7 @@ internal LU solve, so results are bitwise identical to it.  Unbatched: call unde
 
 from __future__ import annotations
 
-import jax.numpy as jnp
-from jax import lax
-from jax.lax.linalg import triangular_solve
+from ._lazy import jnp, lax, triangular_solve
 
 
 def lu_solve(lu, perm, b, trans=0):

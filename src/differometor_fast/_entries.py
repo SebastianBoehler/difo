@@ -9,18 +9,18 @@ parameter (e.g. the frequency) are evaluated once instead of once per sweep row.
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import sys
 import types
 from dataclasses import dataclass
 
-import jax.numpy as jnp
 import numpy as np
 from differometor.components import FUNCTIONS
-from jax import vmap
 
 from . import _indexing as C
 from ._components import COLD_FUNCTIONS
+from ._lazy import jnp, vmap
 from ._profile import cold_level_mode, host_entries_enabled, use_cold_components
 
 
@@ -36,7 +36,7 @@ class EntryPlan:
 @functools.lru_cache(maxsize=None)
 def _scalar_jaxpr(function, n):
     """``function`` traced on a tuple of ``n`` scalars, or None if it cannot be."""
-    import jax
+    from ._lazy import jax
 
     try:
         return jax.make_jaxpr(lambda *s: function(tuple(s)))(*([np.float64(0.5)] * n))
@@ -61,8 +61,21 @@ def used_inputs(g, n):
     return tuple(bool(u) for u in used)
 
 
+_HOST_ANALYSIS = [False]
+
+
+@contextlib.contextmanager
+def host_analysis():
+    """Plans made in this block read the used inputs from a NumPy evaluation (no JAX)."""
+    old, _HOST_ANALYSIS[0] = _HOST_ANALYSIS[0], True
+    try:
+        yield
+    finally:
+        _HOST_ANALYSIS[0] = old
+
+
 def _used_inputs_function():
-    if host_entries_enabled() and cold_level_mode("cpu") == "host" and use_cold_components():
+    if _HOST_ANALYSIS[0] or (host_entries_enabled() and cold_level_mode("cpu") == "host" and use_cold_components()):
         from ._host_entries import host_used_inputs
 
         return host_used_inputs

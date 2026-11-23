@@ -16,16 +16,14 @@ only: ``jax.jvp`` and higher derivatives are not available.
 
 from __future__ import annotations
 
-import jax
-import jax.numpy as jnp
 import numpy as np
 from differometor.build import LINKING_FUNCTIONS
 from differometor.components import F0, H_PLANCK, UNIT_VACUUM
-from jax import lax, vmap
 
 from . import _host_entries as H
 from . import _sparselu as SL
 from ._entries import make_entry_plan
+from ._lazy import jax, jnp, lax, vmap  # JAX loads on first use: Context itself is NumPy only
 
 _K = UNIT_VACUUM * H_PLANCK * F0 * 0.25
 _CARRIER_REFINE = 3

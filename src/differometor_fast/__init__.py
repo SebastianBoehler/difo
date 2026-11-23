@@ -14,60 +14,126 @@ Public API:
 * ``VERIFIED_CONFIGS`` -- the (size, grid, sensitivity) configurations that passed parity.
 * ``enable_startup_caches()`` -- persistent compilation cache and dfbench reference memo
   (bitwise neutral; see docs/performance.md).
-* ``configure(profile="cold")`` -- prioritize first evaluation on CPU.
+* ``configure(profile="cold")`` -- prioritize first evaluation on CPU; ``configure(device="gpu")``,
+  ``configure(eager="jax")``, ``configure(build="jax")`` (see ``configure``).
+* ``host`` -- the NumPy host engine: ``host.simulate`` and ``host.simulate_with_pullback`` solve a
+  built setup without JAX (no tracing, no compilation).
 
-Requires 64-bit JAX; importing this package enables ``jax_enable_x64`` (differometor does too).
+Importing the package does not import JAX: it loads on the first use of a JAX path (``jit``,
+``grad``, the dfbench integration, a cold profile). A ``simulate`` call with concrete inputs is
+solved on the host in NumPy. Requires 64-bit JAX; the package enables ``jax_enable_x64``
+(differometor does too), through ``JAX_ENABLE_X64`` when JAX is not imported yet.
 """
 
+import importlib as _importlib
 import os as _os
+import sys as _sys
+import types as _types
 
-import jax
-
+from . import _lazy, _upstream
 from ._profile import configure
 
-jax.config.update("jax_enable_x64", True)
-configure(profile=_os.environ.get("DIFFEROMETOR_FAST_PROFILE", "default"))
-
-from . import grids  # noqa: E402
-from ._cache import cache_dir, clear_caches, enable_compilation_cache, enable_startup_caches  # noqa: E402
-from ._engine import CARRIER_REFINE, CORE_REFINE, KINDS  # noqa: E402
-from ._joint import joint_entries_enabled, set_joint_entries  # noqa: E402
-from ._shared import set_shared_traces, shared_traces_enabled  # noqa: E402
-from ._sparselu import level_mode, set_level_mode  # noqa: E402
-from .grids import frequency_grid, grid_ids, make_uifo_problem  # noqa: E402
-from .simulate import fast_simulate  # noqa: E402
-
-# isort: split
-# Bound after the submodule import, so ``differometor_fast.simulate`` is the function, as in differometor.
-from .dropin import (  # noqa: E402
-    Setup,
-    differometor_patched,
-    initial_parameters,
-    patch_differometor,
-    power_detector,
-    run,
-    run_build_step,
-    run_setups,
-    run_simulation_step,
-    set_simulate_options,
-    signal_detector,
-    simulate,
-    simulate_options,
-    unpatch_differometor,
-    visualize_setup,
+if "jax" in _sys.modules:
+    _lazy.ready()
+else:
+    # JAX reads this when it is imported, by this package or by anyone else.
+    _os.environ["JAX_ENABLE_X64"] = "true"
+    _upstream.ensure()
+configure(
+    profile=_os.environ.get("DIFFEROMETOR_FAST_PROFILE", "default"),
+    eager=_os.environ.get("DIFFEROMETOR_FAST_EAGER"),
+    build=_os.environ.get("DIFFEROMETOR_FAST_BUILD"),
+    device=_os.environ.get("DIFFEROMETOR_FAST_DEVICE"),
 )
-from .uifo import (  # noqa: E402
-    VERIFIED_CONFIGS,
-    VerifiedConfig,
-    can_share_carrier,
-    can_share_core,
-    jit_objective_vmaps,
-    make_eval_core,
-    make_fast_objective,
-    make_fast_problem,
-    patch_uifo_problem,
-    verified_config,
-)
+
+# Public name -> defining submodule. Everything is imported on first access.
+_EXPORTS = {
+    **dict.fromkeys(("cache_dir", "clear_caches", "enable_compilation_cache", "enable_startup_caches"), "_cache"),
+    **dict.fromkeys(("CARRIER_REFINE", "CORE_REFINE", "KINDS"), "_engine"),
+    **dict.fromkeys(("joint_entries_enabled", "set_joint_entries"), "_joint"),
+    **dict.fromkeys(("set_shared_traces", "shared_traces_enabled"), "_shared"),
+    **dict.fromkeys(("level_mode", "set_level_mode"), "_sparselu"),
+    **dict.fromkeys(("frequency_grid", "grid_ids", "make_uifo_problem"), "grids"),
+    "fast_simulate": "simulate",
+    **dict.fromkeys(
+        (
+            "Setup",
+            "differometor_patched",
+            "initial_parameters",
+            "patch_differometor",
+            "power_detector",
+            "run",
+            "run_build_step",
+            "run_setups",
+            "run_simulation_step",
+            "set_simulate_options",
+            "signal_detector",
+            "simulate",
+            "simulate_options",
+            "unpatch_differometor",
+            "visualize_setup",
+        ),
+        "dropin",
+    ),
+    **dict.fromkeys(
+        (
+            "VERIFIED_CONFIGS",
+            "VerifiedConfig",
+            "can_share_carrier",
+            "can_share_core",
+            "jit_objective_vmaps",
+            "make_eval_core",
+            "make_fast_objective",
+            "make_fast_problem",
+            "patch_uifo_problem",
+            "verified_config",
+        ),
+        "uifo",
+    ),
+}
+_SUBMODULES = {"grids": "grids", "host": "_host"}
+
+
+def __getattr__(name):
+    if name in _SUBMODULES:
+        value = _importlib.import_module(f"{__name__}.{_SUBMODULES[name]}")
+    elif name in _EXPORTS:
+        value = getattr(_importlib.import_module(f"{__name__}.{_EXPORTS[name]}"), name)
+    else:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    globals()[name] = value
+    return value
+
+
+def __dir__():
+    return sorted({*globals(), *_EXPORTS, *_SUBMODULES})
+
+
+class _Package(_types.ModuleType):
+    """``differometor_fast.simulate`` is the drop-in function, as in differometor, although a
+    submodule has the same name: importing the submodule must not rebind the attribute."""
+
+    @property
+    def simulate(self):
+        try:
+            return self.__dict__["_simulate"]
+        except KeyError:
+            from .dropin import simulate
+
+            return self.__dict__.setdefault("_simulate", simulate)
+
+    @simulate.setter
+    def simulate(self, value):
+        if isinstance(value, _types.ModuleType) and value.__name__ == f"{__name__}.simulate":
+            return  # the import system binding the submodule
+        self.__dict__["_simulate"] = value
+
+    @simulate.deleter
+    def simulate(self):
+        self.__dict__.pop("_simulate", None)
+
+
+_sys.modules[__name__].__class__ = _Package
 
 __version__ = "0.2.0"
 
@@ -106,6 +172,7 @@ __all__ = [
     "frequency_grid",
     "grid_ids",
     "grids",
+    "host",
     "joint_entries_enabled",
     "level_mode",
     "jit_objective_vmaps",

@@ -2,27 +2,36 @@
 
 from __future__ import annotations
 
-import jax
-import jax.numpy as jnp
+import functools
+
 from differometor import components as upstream
-from jax import lax
+
+from ._lazy import jax, jnp, lax
 
 
-@jax.custom_jvp
+@functools.cache
+def _cos_asin_rule():
+    # Built on first use, so that importing this module does not import JAX.
+    @jax.custom_jvp
+    def cos_asin(sine):
+        projection = jnp.sqrt((1 - sine) * (1 + sine))
+        if jnp.iscomplexobj(sine):
+            # JAX's complex asin approaches its positive-real cut from below.
+            on_cut = (sine.real > 1) & (sine.imag == 0)
+            projection = jnp.where(on_cut, jnp.conj(projection), projection)
+        return projection
+
+    @cos_asin.defjvp
+    def cos_asin_jvp(primals, tangents):
+        (sine,), (tangent,) = primals, tangents
+        # Match the JVP of JAX's asin, including the derivative it selects on the cut.
+        return cos_asin(sine), -sine * (tangent * lax.rsqrt(1 - lax.square(sine)))
+
+    return cos_asin
+
+
 def _cos_asin(sine):
-    projection = jnp.sqrt((1 - sine) * (1 + sine))
-    if jnp.iscomplexobj(sine):
-        # JAX's complex asin approaches its positive-real cut from below.
-        on_cut = (sine.real > 1) & (sine.imag == 0)
-        projection = jnp.where(on_cut, jnp.conj(projection), projection)
-    return projection
-
-
-@_cos_asin.defjvp
-def _cos_asin_jvp(primals, tangents):
-    (sine,), (tangent,) = primals, tangents
-    # Match the JVP of JAX's asin, including the derivative it selects on the cut.
-    return _cos_asin(sine), -sine * (tangent * lax.rsqrt(1 - lax.square(sine)))
+    return _cos_asin_rule()(sine)
 
 
 def incidence_angle_right(alpha, refractive_index_left, refractive_index_right):

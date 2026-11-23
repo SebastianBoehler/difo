@@ -160,9 +160,9 @@ def clear_caches(jax_caches=True):
     reference and decision memos (and, by default, JAX's own trace/compile caches).  For
     long single-process sweeps over many topologies on a small machine; the on-disk caches
     are kept.  Cores built earlier keep working (they hold their own plans)."""
-    from . import _engine, _engine3, _shared
+    from . import _engine, _engine3, _host, _shared
 
-    for d in (_engine._LU_PLANS, _engine3._PLANS, _shared._CACHE, _MEMO):
+    for d in (_engine._LU_PLANS, _engine3._PLANS, _shared._CACHE, _MEMO, _host._FRONTS):
         d.clear()
     if jax_caches:
         jax.clear_caches()
