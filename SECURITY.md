@@ -25,5 +25,5 @@ Two places load files and trust them:
   (`_native_kernel-*` next to the Python modules) through `ctypes`. Anyone who can write to the
   installed package directory can run code in your process, as with any Python package.
 * **The optional cache.** `enable_startup_caches()` and `enable_compilation_cache()` store
-  compiled programs and pickled reference results under `~/.cache/difo` or `$DFF_CACHE_DIR`
+  compiled programs and pickled reference results in the cache directory (`difo.cache_dir()`)
   and load them back. Point the cache only at a directory that you alone can write to.
