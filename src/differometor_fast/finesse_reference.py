@@ -539,7 +539,8 @@ def assemble(arrays, carrier_solve=refined_solve) -> dict:
 
     Returns ``carrier_matrix`` (N, N), ``carrier_rhs`` (N,), ``carrier`` (N,), ``signal_matrix``
     (F, n, n), ``signal_rhs`` (F, n), ``noise_matrix`` (F, n, n) and ``selection`` (D, n), for
-    the first carrier point.  The carrier that scales the signal couplings is solved with
+    the first carrier point, and ``signal_dark`` (n, n): the signal couplings scaled by a
+    carrier field below 1e-9 of the largest (rounding noise in any code).  The carrier that scales the signal couplings is solved with
     ``carrier_solve`` (extended precision by default)."""
     import jax
     import jax.numpy as jnp
@@ -577,7 +578,11 @@ def assemble(arrays, carrier_solve=refined_solve) -> dict:
     parameters = expand_parameters(parameters[:1], a["signal_changing_parameter_indices"], a["signal_changing_values"])
     signal = np.array(fill(a["signal_matrix"], "signal"))
     rows, cols = (np.asarray(v) for v in a["signal_carrier_placing_indices"])
-    signal[:, rows, cols] = -signal[:, rows, cols] * carrier[np.asarray(a["signal_carrier_indices"]).ravel()]
+    scaled_by = np.asarray(a["signal_carrier_indices"]).ravel()
+    signal[:, rows, cols] = -signal[:, rows, cols] * carrier[scaled_by]
+    # couplings scaled by a carrier field that is zero up to rounding (a dark port)
+    dark = np.zeros(signal.shape[1:], bool)
+    dark[rows, cols] = np.abs(carrier[scaled_by]) < 1e-9 * np.max(np.abs(carrier))
     n = carrier.shape[0]
     signal[:, n : 2 * n, n : 2 * n] = np.conj(signal[:, n : 2 * n, n : 2 * n])
     signal[:, 2 * n :, :n] = np.conj(signal[:, 2 * n :, :n])
@@ -595,6 +600,7 @@ def assemble(arrays, carrier_solve=refined_solve) -> dict:
         carrier_rhs=carrier_matrix[:, -1],
         carrier=carrier,
         signal_matrix=signal[:, :, :-1],
+        signal_dark=dark[:, :-1],
         signal_rhs=signal[:, :, -1],
         noise_matrix=noise,
         selection=selection,
@@ -723,7 +729,7 @@ def deviations(result: dict, ref: dict) -> dict:
     return out
 
 
-def entry_deviations(ours, theirs, floor=1e-13):
+def entry_deviations(ours, theirs, floor=1e-13, ignore=None):
     """Entrywise comparison of two matrices (or stacks) on the unknowns both know.
 
     Returns ``(relative, structural, worst)``: the largest ``|a - b| / max(|a|, |b|)`` over
@@ -732,7 +738,7 @@ def entry_deviations(ours, theirs, floor=1e-13):
     and column off-diagonal scales are ignored: a coupling scaled by a carrier field that
     vanishes (a dark port) is rounding noise on both sides."""
     ours, theirs = np.asarray(ours), np.asarray(theirs)
-    known = np.isfinite(theirs)
+    known = np.isfinite(theirs) if ignore is None else np.isfinite(theirs) & ~ignore
     a, b = np.where(known, ours, 0), np.where(known, theirs, 0)
     size = np.maximum(np.abs(a), np.abs(b))
     off = np.where(np.eye(a.shape[-1], dtype=bool), 0, size)
@@ -750,10 +756,11 @@ def operator_deviations(systems: dict, ref: dict) -> dict:
     matrices=True)``) entry by entry.  Per matrix: ``(largest relative entry error, entries
     that exist on one side only, index of the worst entry)``; ``outside`` counts Finesse
     couplings between differometor's unknowns and unknowns differometor does not have.  No solve
-    is involved, so conditioning plays no role."""
+    is involved, so conditioning plays no role; signal couplings scaled by a vanishing carrier
+    field (``signal_dark``) are left out."""
     return dict(
         carrier_matrix=entry_deviations(systems["carrier_matrix"], ref["carrier_matrix"]),
-        signal_matrix=entry_deviations(systems["signal_matrix"], ref["signal_matrix"]),
+        signal_matrix=entry_deviations(systems["signal_matrix"], ref["signal_matrix"], ignore=systems["signal_dark"]),
         noise_matrix=entry_deviations(systems["noise_matrix"], ref["noise_matrix"]),
         outside=ref["outside"],
     )
