@@ -1,18 +1,24 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["fonttools", "uharfbuzz"]
+# ///
 """Generate the repository banner (docs/assets/banner.svg, banner.png).
 
-The drawing is the aLIGO setup that ships with the package, laid out from its component graph:
-the script walks the setup's edges from the laser through each component's ports, spaces the
-optics by the (log-compressed) edge lengths, and draws every beam with a brightness that follows
-the circulating carrier power the simulator computes for that edge. The curve under the title is
-the quantum-noise-limited sensitivity of the same simulation.
+    uv run scripts/make_banner.py                       # the chosen variant, SVG only
+    uv run scripts/make_banner.py --png                 # also banner.png (needs Chrome/Chromium)
+    uv run scripts/make_banner.py --variant a           # another composition (a, b or c)
+    uv run scripts/make_banner.py --name "newname" --tagline "..."
+    python scripts/make_banner.py --refresh             # re-run the simulation, update the snapshot
 
-    python scripts/make_banner.py                 # write the SVG from the stored snapshot
-    python scripts/make_banner.py --png           # also render banner.png (needs Chrome/Chromium)
-    python scripts/make_banner.py --refresh       # re-run the simulation and update the snapshot
-    python scripts/make_banner.py --name "newname" --accent "name" --tagline "..." --eyebrow ""
+Change NAME and TAGLINE below (or pass --name / --tagline) to rebrand.
 
-Change NAME and TAGLINE below (or pass --name / --tagline) to rebrand. Rendering needs only the
-standard library; --refresh needs the package installed.
+The line art is the aLIGO setup that ships with the package. Its optics are placed by walking
+the setup's graph from the laser through each component's ports, spaced by the
+(log-compressed) lengths of the spaces; the weight of every beam segment follows the carrier
+power the simulator computes for it. The type is Geist (SIL Open Font License,
+scripts/data/fonts), set with HarfBuzz and written as outlines, so the banner looks the same
+on every machine. Rendering needs fonttools and uharfbuzz (`uv run` installs them from the
+header above); --refresh needs the package itself.
 """
 
 from __future__ import annotations
@@ -21,42 +27,36 @@ import argparse
 import json
 import math
 import tempfile
+from dataclasses import dataclass
 from html import escape
 from pathlib import Path
 
-from _svg import MONO, SANS, svg_to_png
+from _svg import svg_to_png
 
 # --------------------------------------------------------------------------------------------
-# The three things to edit when the project is renamed.
+# The things to edit when the project is renamed.
 NAME = "difo"
-NAME_ACCENT = "o"  # trailing part of NAME drawn in the accent colour ("" for none)
-# Small line above the name; text between * * is highlighted (here: where the name comes from).
-EYEBROW = "*DIF*FERENTIABLE INTERFER*O*METER SIMULATOR"
-TAGLINE = "Fast, differentiable frequency-domain simulation of laser interferometers."
-HIGHLIGHTS = ("jit · grad · vmap", "native C++ kernel", "CPU + GPU", "validated against Finesse 3")
+TAGLINE = "Differentiable interferometer simulation."
+VARIANT = "c"  # the composition written to docs/assets: "a", "b" or "c"
 # --------------------------------------------------------------------------------------------
 
 ROOT = Path(__file__).resolve().parent.parent
-SNAPSHOT = Path(__file__).resolve().parent / "data" / "banner_aligo.json"
+DATA = Path(__file__).resolve().parent / "data"
+SNAPSHOT = DATA / "banner_aligo.json"
+FONT = DATA / "fonts" / "Geist[wght].ttf"
 ASSETS = ROOT / "docs" / "assets"
 WIDTH, HEIGHT = 1280, 640  # 2:1, GitHub's social-preview format
 
-SETUP_NAMES = {"aligo": "aLIGO", "voyager": "LIGO VOYAGER"}
-LABELS = {
-    "L0": "LASER",
-    "prm": "PRM",
-    "bs": "BS",
-    "itmx": "ITMX",
-    "etmx": "ETMX",
-    "itmy": "ITMY",
-    "etmy": "ETMY",
-    "srm": "SRM",
-    "sq1": "SQZ",
-}
+BACKGROUND = ("#0c0e13", "#090a0e")  # top-left to bottom-right, nearly flat
+INK = "#f3f5f9"  # wordmark and optics
+MUTED = "#8d95a6"  # tagline
+BEAM = "#ff5d6c"  # the one accent
+MARGIN = 104
+WORDMARK_WEIGHT = 560
 
 
 def extract() -> dict:
-    """Build aLIGO, run it and keep what the drawing needs: graph, edge powers, sensitivity."""
+    """Build aLIGO, run it and keep what the drawing needs: the graph and the edge powers."""
     import numpy as np
 
     import differometor_fast as df
@@ -67,9 +67,8 @@ def extract() -> dict:
         from differometor import setups
 
     setup, _ = setups.aligo()
-    frequencies = np.logspace(np.log10(5.0), np.log10(5000.0), 160)
-    carrier, signal, noise, detectors, *_, ports = df.run(setup, [("f", "frequency")], frequencies)
-    carrier, signal, noise = (np.asarray(v) for v in (carrier, signal, noise))
+    carrier, *_, ports = df.run(setup, [("f", "frequency")], np.array([100.0]))
+    carrier = np.asarray(carrier)
 
     def power(port: str) -> float:
         # the carrier amplitudes are normalised so that |a|^2 = 2 P
@@ -91,7 +90,6 @@ def extract() -> dict:
                 "power_w": max(forward, backward),
             }
         )
-    sensitivity = noise / np.abs(signal[int(np.asarray(detectors)[0])])
     return {
         "setup": "aligo",
         "package_version": df.__version__,
@@ -99,368 +97,299 @@ def extract() -> dict:
         "edges": edges,
         "detector_target": next(d["target"] for _, d in setup.nodes(data=True) if d["component"] == "detector"),
         "output_power_w": power("srm.right.out"),
-        "frequencies_hz": [float(f) for f in frequencies],
-        "sensitivity": [float(s) for s in sensitivity],
     }
 
 
-# ---- layout ---------------------------------------------------------------------------------
+# ---- type -----------------------------------------------------------------------------------
+
+
+@dataclass
+class Run:
+    """A line of type as one outline. x runs from 0 at the pen origin; y = 0 is the baseline."""
+
+    path: str
+    left: float  # ink edges, for optical alignment
+    right: float
+    x_height: float
+    ascent: float
+
+
+class Type:
+    def __init__(self, path: Path = FONT):
+        try:
+            import uharfbuzz as hb
+            from fontTools.pens.svgPathPen import SVGPathPen
+            from fontTools.pens.transformPen import TransformPen
+        except ImportError as error:
+            raise SystemExit(f"{error}. Run this script with `uv run scripts/make_banner.py`.") from None
+        self._hb, self._path_pen, self._transform_pen = hb, SVGPathPen, TransformPen
+        self._face = hb.Face(hb.Blob.from_file_path(str(path)))
+
+    def set(self, text: str, size: float, weight: int, tracking: float = 0.0) -> Run:
+        """Shape `text` (kerning on); `tracking` is extra letter-spacing in em."""
+        hb = self._hb
+        font = hb.Font(self._face)
+        font.set_variations({"wght": weight})
+        buffer = hb.Buffer()
+        buffer.add_str(text)
+        buffer.guess_segment_properties()
+        hb.shape(font, buffer, {"kern": True, "liga": False})
+        scale = size / self._face.upem
+        x, parts, left, right = 0.0, [], None, 0.0
+        for info, position in zip(buffer.glyph_infos, buffer.glyph_positions):
+            pen = self._path_pen(None, ntos=lambda value: f"{value:.2f}".rstrip("0").rstrip("."))
+            font.draw_glyph_with_pen(
+                info.codepoint,
+                self._transform_pen(pen, (scale, 0, 0, -scale, x + position.x_offset * scale, 0)),
+            )
+            if pen.getCommands():
+                parts.append(pen.getCommands())
+                extents = font.get_glyph_extents(info.codepoint)
+                left = x + extents.x_bearing * scale if left is None else left
+                right = x + (extents.x_bearing + extents.width) * scale
+            x += position.x_advance * scale + tracking * size
+        height = lambda letter: font.get_glyph_extents(font.get_nominal_glyph(ord(letter))).y_bearing * scale  # noqa: E731
+        return Run(" ".join(parts), left or 0.0, right, height("x"), height("d"))
+
+
+def place(run: Run, x: float, baseline: float, fill: str, *, align: str = "left", opacity: float = 1.0) -> str:
+    """Put the ink (not the pen origin) of a run at x: its left edge, or its centre."""
+    shift = x - run.left if align == "left" else x - (run.left + run.right) / 2
+    extra = f' fill-opacity="{opacity}"' if opacity < 1 else ""
+    return f'<path transform="translate({shift:.2f} {baseline:.2f})" d="{run.path}" fill="{fill}"{extra}/>'
+
+
+# ---- the interferometer ---------------------------------------------------------------------
 
 RIGHT, UP, DOWN = (1, 0), (0, -1), (0, 1)
 
 
-def screen_length(length_m: float) -> float:
-    return 40 + 44 * math.log10(1 + length_m)
+def layout(data: dict, base: float, per_decade: float) -> tuple[dict, dict]:
+    """Positions and beam directions from the graph, relative to the beamsplitter.
 
-
-def layout(data: dict, origin: tuple[float, float]) -> tuple[dict, dict]:
-    """Positions and beam directions from the graph: start at the laser, follow the ports."""
+    Start at the laser and follow the ports; a space of length L metres is drawn
+    base + per_decade * log10(1 + L) long."""
     nodes = data["nodes"]
     laser = next(name for name, kind in nodes.items() if kind == "laser")
-    position, heading = {laser: origin}, {laser: RIGHT}
-    pending = list(data["edges"])
+    position, heading = {laser: (0.0, 0.0)}, {laser: RIGHT}
+    pending = [edge for edge in data["edges"] if nodes[edge["source"]] != "squeezer"]
     while pending:
         progressed = False
         for edge in list(pending):
             source, target = edge["source"], edge["target"]
-            if source in position and target not in position:
-                direction = heading[source]
-                if nodes[source] == "beamsplitter":
-                    direction = {"right": heading[source], "top": UP, "bottom": DOWN}[edge["source_port"]]
-                step = screen_length(edge["length_m"])
-                position[target] = (
-                    position[source][0] + direction[0] * step,
-                    position[source][1] + direction[1] * step,
-                )
-                heading[target] = direction
-            elif target in position and source not in position:
-                # a source that feeds a placed optic from behind (the squeezer at the dark port)
-                direction = heading[target]
-                step = screen_length(edge["length_m"])
-                position[source] = (
-                    position[target][0] + direction[0] * step,
-                    position[target][1] + direction[1] * step,
-                )
-                heading[source] = direction
-            elif source not in position:
+            if source not in position or target in position:
                 continue
+            direction = heading[source]
+            if nodes[source] == "beamsplitter":
+                direction = {"right": heading[source], "top": UP, "bottom": DOWN}[edge["source_port"]]
+            step = base + per_decade * math.log10(1 + edge["length_m"])
+            position[target] = (
+                position[source][0] + direction[0] * step,
+                position[source][1] + direction[1] * step,
+            )
+            heading[target] = direction
             pending.remove(edge)
             progressed = True
         if not progressed:
             break
-    return position, heading
+    bx, by = position[next(name for name, kind in nodes.items() if kind == "beamsplitter")]
+    return {name: (x - bx, y - by) for name, (x, y) in position.items()}, heading
 
 
-# ---- drawing --------------------------------------------------------------------------------
-
-
-def beam_style(power_w: float) -> tuple[float, float, float]:
-    """(core width, glow width, opacity) from the carrier power on a log scale, 1 mW .. 1 MW."""
+def beam_weight(power_w: float) -> tuple[float, float]:
+    """(stroke width, opacity) of a beam from its carrier power, log scale from 1 mW to 1 MW."""
     t = min(1.0, max(0.0, (math.log10(max(power_w, 1e-12)) + 3) / 9))
-    return 1.2 + 4.2 * t, 7 + 24 * t, 0.32 + 0.68 * t
+    return 1.0 + 1.0 * t * t, 0.28 + 0.72 * t
 
 
-def format_power(power_w: float) -> str:
-    for scale, unit in ((1e6, "MW"), (1e3, "kW"), (1, "W"), (1e-3, "mW")):
-        if power_w >= scale:
-            value = power_w / scale
-            return f"{value:.0f} {unit}" if value >= 100 else f"{value:.2g} {unit}"
-    return f"{power_w * 1e6:.2g} µW"
+@dataclass
+class Mark:
+    """How one variant draws the interferometer."""
+
+    origin: tuple[float, float]  # where the beamsplitter sits
+    base: float = 40.0
+    per_decade: float = 44.0
+    tick: float = 22.0  # length of a mirror stroke
+    stroke: float = 1.5
+    optics_opacity: float = 0.92
+    beam_opacity: float = 1.0
+    glow: float = 0.3  # opacity of the soft light along the arm cavities; 0 for none
+    halo: float = 0.1  # opacity of the soft light at the beamsplitter
+    bleed: bool = False  # run the laser, the arms and the output to the edge of the canvas
+    readout: float = 46.0  # distance from the last mirror to the photodiode
+
+
+def draw_mark(data: dict, mark: Mark) -> str:
+    position, heading = layout(data, mark.base, mark.per_decade)
+    ox, oy = mark.origin
+    at = {name: (ox + x, oy + y) for name, (x, y) in position.items()}
+    nodes = data["nodes"]
+    out: list[str] = []
+
+    def to_edge(point: tuple[float, float], direction: tuple[int, int]) -> tuple[float, float]:
+        x, y = point
+        if direction[0]:
+            return (WIDTH + 2 if direction[0] > 0 else -2, y)
+        return (x, HEIGHT + 2 if direction[1] > 0 else -2)
+
+    segments = []  # (start, end, power)
+    arm_ends = {e["target"] for e in data["edges"] if e["length_m"] >= 1000}
+    for edge in data["edges"]:
+        source, target = edge["source"], edge["target"]
+        if nodes[source] == "squeezer":
+            continue
+        start, end = at[source], at[target]
+        if mark.bleed and nodes[source] == "laser":
+            start = to_edge(end, (-heading[target][0], -heading[target][1]))
+        if mark.bleed and target in arm_ends:
+            end = to_edge(start, heading[target])
+        segments.append((start, end, edge["power_w"]))
+    # the output port: from the last mirror to the photodiode
+    last = data["detector_target"]
+    direction = heading[last]
+    photodiode = (at[last][0] + direction[0] * mark.readout, at[last][1] + direction[1] * mark.readout)
+    segments.append((at[last], photodiode, data["output_power_w"]))
+
+    line = lambda a, b: f'x1="{a[0]:.1f}" y1="{a[1]:.1f}" x2="{b[0]:.1f}" y2="{b[1]:.1f}"'  # noqa: E731
+    if mark.halo:
+        out.append(f'<circle cx="{ox:.1f}" cy="{oy:.1f}" r="150" fill="url(#halo)" fill-opacity="{mark.halo}"/>')
+    if mark.glow:
+        strong = [s for s in segments if s[2] >= 1e5]
+        out.append(
+            f'<g filter="url(#soft)" stroke="{BEAM}" stroke-width="7" stroke-opacity="{mark.glow}" stroke-linecap="round">'
+            + "".join(f"<line {line(a, b)}/>" for a, b, _ in strong)
+            + "</g>"
+        )
+    out.append(f'<g stroke="{BEAM}" stroke-linecap="round">')
+    for start, end, power in segments:
+        width, opacity = beam_weight(power)
+        out.append(
+            f'<line {line(start, end)} stroke-width="{width:.2f}" stroke-opacity="{opacity * mark.beam_opacity:.2f}"/>'
+        )
+    out.append("</g>")
+
+    out.append(
+        f'<g stroke="{INK}" stroke-opacity="{mark.optics_opacity}" stroke-width="{mark.stroke}" '
+        'stroke-linecap="round" fill="none">'
+    )
+    for name, kind in nodes.items():
+        if name not in at:
+            continue
+        x, y = at[name]
+        dx, dy = heading[name]
+        if kind == "mirror":
+            if mark.bleed and name in arm_ends:
+                continue  # the end mirrors are beyond the frame
+            half = mark.tick / 2 * (1.25 if name in arm_ends or _is_arm_input(data, name) else 1.0)
+            out.append(
+                f'<line x1="{x - dy * half:.1f}" y1="{y - dx * half:.1f}" x2="{x + dy * half:.1f}" y2="{y + dx * half:.1f}"/>'
+            )
+        elif kind == "beamsplitter":
+            half = mark.tick * 0.62  # a beam from the left is reflected upwards: the plate rises to the right
+            out.append(f'<line x1="{x - half:.1f}" y1="{y + half:.1f}" x2="{x + half:.1f}" y2="{y - half:.1f}"/>')
+        elif kind == "laser" and not mark.bleed:
+            w, h = mark.tick * 1.1, mark.tick * 0.56
+            out.append(
+                f'<rect x="{x - w:.1f}" y="{y - h / 2:.1f}" width="{w:.1f}" height="{h:.1f}" rx="{h * 0.28:.1f}"/>'
+            )
+    px, py = photodiode
+    r = mark.tick * 0.27
+    out.append(f'<circle cx="{px + direction[0] * r:.1f}" cy="{py + direction[1] * r:.1f}" r="{r:.1f}"/>')
+    out.append("</g>")
+    return "".join(out)
+
+
+def _is_arm_input(data: dict, name: str) -> bool:
+    return any(e["source"] == name and e["length_m"] >= 1000 for e in data["edges"])
+
+
+# ---- the three compositions -----------------------------------------------------------------
+
+
+def variant_a(data: dict, type_: Type, name: str, tagline: str) -> str:
+    """Centred wordmark; the interferometer is a faint figure behind it, its arms leaving the frame."""
+    word = type_.set(name, 168, WORDMARK_WEIGHT, -0.045)
+    line = type_.set(tagline, 27, 400, -0.005)
+    mark = Mark(
+        origin=(304, 484),
+        base=34,
+        per_decade=36,
+        tick=26,
+        stroke=1.25,
+        optics_opacity=0.4,
+        beam_opacity=0.55,
+        glow=0.12,
+        halo=0.07,
+        bleed=True,
+        readout=40,
+    )
+    return (
+        draw_mark(data, mark)
+        + place(word, WIDTH / 2, 318, INK, align="center")
+        + place(line, WIDTH / 2, 382, MUTED, align="center")
+    )
+
+
+def variant_b(data: dict, type_: Type, name: str, tagline: str) -> str:
+    """Wordmark on the left, the interferometer as a compact mark on the right."""
+    word = type_.set(name, 172, WORDMARK_WEIGHT, -0.045)
+    line = type_.set(tagline, 28, 400, -0.005)
+    mark = Mark(origin=(0, 0), base=42, per_decade=47, tick=24, readout=50)
+    # the mark keeps the margin of the type and is centred vertically
+    position, _ = layout(data, mark.base, mark.per_decade)
+    xs, ys = [x for x, _ in position.values()], [y for _, y in position.values()]
+    top, bottom = min(ys), max(ys) + mark.readout + mark.tick * 0.54
+    mark.origin = (WIDTH - MARGIN - max(xs), (HEIGHT - (bottom - top)) / 2 - top)
+    # the wordmark's x-height band is centred on the beam, the tagline hangs a line below
+    baseline = mark.origin[1] + word.x_height / 2
+    return draw_mark(data, mark) + place(word, MARGIN, baseline, INK) + place(line, MARGIN, baseline + 62, MUTED)
+
+
+def variant_c(data: dict, type_: Type, name: str, tagline: str) -> str:
+    """The beam is the rule the type sits on; the arms run out of the frame."""
+    word = type_.set(name, 168, WORDMARK_WEIGHT, -0.045)
+    line = type_.set(tagline, 27, 400, -0.005)
+    beam_y = 356
+    mark = Mark(origin=(944, beam_y), base=44, per_decade=46, tick=26, bleed=True, glow=0.22, readout=64)
+    return draw_mark(data, mark) + place(word, MARGIN, beam_y - 34, INK) + place(line, MARGIN, beam_y + 54, MUTED)
+
+
+VARIANTS = {"a": variant_a, "b": variant_b, "c": variant_c}
 
 
 def render(
-    data: dict,
-    name: str = NAME,
-    tagline: str = TAGLINE,
-    highlights: tuple[str, ...] = HIGHLIGHTS,
-    *,
-    accent: str = NAME_ACCENT,
-    eyebrow: str = EYEBROW,
-    rounded: bool = True,
+    data: dict, variant: str = VARIANT, name: str = NAME, tagline: str = TAGLINE, *, rounded: bool = True
 ) -> str:
-    position, heading = layout(data, origin=(742, 372))
-    nodes, edges = data["nodes"], data["edges"]
-    out: list[str] = []
-    add = out.append
-
-    radius = 22 if rounded else 0
-    add(
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {HEIGHT}" width="{WIDTH}" height="{HEIGHT}" '
-        f'role="img" aria-label="{escape(name)}: {escape(tagline)}">'
-    )
-    add(f"<title>{escape(name)}</title>")
-    add(
-        """<defs>
-  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#070a17"/><stop offset="0.55" stop-color="#0a1024"/><stop offset="1" stop-color="#101a38"/>
-  </linearGradient>
-  <radialGradient id="haze" cx="0.5" cy="0.5" r="0.5">
-    <stop offset="0" stop-color="#ff3d5a" stop-opacity="0.26"/><stop offset="0.45" stop-color="#ff3d5a" stop-opacity="0.07"/>
-    <stop offset="1" stop-color="#ff3d5a" stop-opacity="0"/>
-  </radialGradient>
-  <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
-    <stop offset="0" stop-color="#0a1024" stop-opacity="1"/><stop offset="1" stop-color="#0a1024" stop-opacity="0"/>
-  </linearGradient>
-  <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
-    <stop offset="0" stop-color="#ff5d6c"/><stop offset="1" stop-color="#ffb35c"/>
-  </linearGradient>
-  <linearGradient id="curve" x1="0" y1="0" x2="1" y2="0">
-    <stop offset="0" stop-color="#6ea8ff" stop-opacity="0.15"/><stop offset="0.25" stop-color="#8fbcff" stop-opacity="0.95"/>
-    <stop offset="0.8" stop-color="#8fbcff" stop-opacity="0.95"/><stop offset="1" stop-color="#6ea8ff" stop-opacity="0.15"/>
-  </linearGradient>
-  <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#6ea8ff" stop-opacity="0"/><stop offset="1" stop-color="#6ea8ff" stop-opacity="0.11"/>
-  </linearGradient>
-  <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#e8f2ff" stop-opacity="0.95"/><stop offset="1" stop-color="#8fb4ee" stop-opacity="0.75"/>
-  </linearGradient>
-  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
-  <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2"/></filter>
-  <pattern id="table" width="32" height="32" patternUnits="userSpaceOnUse">
-    <circle cx="16" cy="16" r="1.2" fill="#9db7ff" fill-opacity="0.2"/>
-  </pattern>
+    radius = 20 if rounded else 0
+    label = escape(f"{name}: {tagline}")
+    body = VARIANTS[variant](data, Type(), name, tagline)
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {HEIGHT}" width="{WIDTH}" height="{HEIGHT}" role="img" aria-label="{label}">
+<title>{label}</title>
+<defs>
+<linearGradient id="background" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{BACKGROUND[0]}"/><stop offset="1" stop-color="{BACKGROUND[1]}"/></linearGradient>
+<radialGradient id="halo"><stop offset="0" stop-color="{BEAM}"/><stop offset="1" stop-color="{BEAM}" stop-opacity="0"/></radialGradient>
+<filter id="soft" x="-20%" y="-20%" width="140%" height="140%" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="6"/></filter>
+<clipPath id="card"><rect width="{WIDTH}" height="{HEIGHT}" rx="{radius}"/></clipPath>
+</defs>
+<g clip-path="url(#card)">
+<rect width="{WIDTH}" height="{HEIGHT}" fill="url(#background)"/>
+{body}
+</g>
+<rect x="0.5" y="0.5" width="{WIDTH - 1}" height="{HEIGHT - 1}" rx="{radius}" fill="none" stroke="#ffffff" stroke-opacity="0.08"/>
+</svg>
 """
-        f'  <clipPath id="card"><rect width="{WIDTH}" height="{HEIGHT}" rx="{radius}"/></clipPath>\n</defs>'
-    )
-    add('<g clip-path="url(#card)">')
-    add(f'<rect width="{WIDTH}" height="{HEIGHT}" fill="url(#bg)"/>')
-    add(f'<rect width="{WIDTH}" height="{HEIGHT}" fill="url(#table)"/>')
-    # the optical table fades out under the text
-    add(f'<rect width="760" height="{HEIGHT}" fill="url(#fade)"/>')
-
-    bs = next(n for n, kind in nodes.items() if kind == "beamsplitter")
-    bx, by = position[bs]
-    add(f'<ellipse cx="{bx:.0f}" cy="{by:.0f}" rx="430" ry="330" fill="url(#haze)"/>')
-
-    # ---- beams ----
-    glow, core = [], []
-    squeezed = []
-    for edge in edges:
-        (x1, y1), (x2, y2) = position[edge["source"]], position[edge["target"]]
-        if nodes[edge["source"]] == "squeezer":
-            squeezed.append(edge)
-            continue
-        width, halo, opacity = beam_style(edge["power_w"])
-        line = f'x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}"'
-        glow.append(f'<line {line} stroke="#ff2f4e" stroke-width="{halo:.1f}" stroke-opacity="{0.75 * opacity:.2f}"/>')
-        core.append(f'<line {line} stroke="#ff5a6e" stroke-width="{width + 2.4:.1f}" stroke-opacity="{opacity:.2f}"/>')
-        core.append(
-            f'<line {line} stroke="#fff3ea" stroke-width="{max(1.0, width * 0.45):.1f}" stroke-opacity="{opacity:.2f}"/>'
-        )
-
-    # the readout: output port -> circulator -> photodiode, squeezed vacuum injected from the side
-    target = data["detector_target"]
-    tx, ty = position[target]
-    dx, dy = heading[target]
-    junction = (tx + dx * 46, ty + dy * 46)
-    photodiode = (junction[0] + dx * 50, junction[1] + dy * 50)
-    squeezer_at = (junction[0] + 86, junction[1])
-    width, halo, opacity = beam_style(data["output_power_w"])
-    line = f'x1="{tx:.1f}" y1="{ty:.1f}" x2="{photodiode[0]:.1f}" y2="{photodiode[1]:.1f}"'
-    glow.append(f'<line {line} stroke="#ff2f4e" stroke-width="{halo:.1f}" stroke-opacity="{0.75 * opacity:.2f}"/>')
-    core.append(f'<line {line} stroke="#ff5a6e" stroke-width="{width + 2.0:.1f}" stroke-opacity="{opacity:.2f}"/>')
-    core.append(f'<line {line} stroke="#fff3ea" stroke-width="1" stroke-opacity="{opacity:.2f}"/>')
-
-    add(f'<g filter="url(#glow)" stroke-linecap="round">{"".join(glow)}</g>')
-    add(f'<g stroke-linecap="round">{"".join(core)}</g>')
-    if squeezed:
-        sx, sy = squeezer_at
-        add(
-            f'<line x1="{sx:.1f}" y1="{sy:.1f}" x2="{junction[0]:.1f}" y2="{junction[1]:.1f}" stroke="#7fd4ff" '
-            'stroke-width="5" stroke-opacity="0.35" filter="url(#soft)"/>'
-            f'<line x1="{sx:.1f}" y1="{sy:.1f}" x2="{junction[0]:.1f}" y2="{junction[1]:.1f}" stroke="#a8e4ff" '
-            'stroke-width="1.6" stroke-dasharray="5 5" stroke-linecap="round"/>'
-        )
-
-    # ---- optics ----
-    label = lambda x, y, text, anchor="middle", fill="#8ea3cc": add(  # noqa: E731
-        f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{anchor}" font-family="{MONO}" font-size="12" '
-        f'letter-spacing="0.08em" fill="{fill}">{escape(text)}</text>'
-    )
-
-    def mirror(x: float, y: float, direction: tuple[int, int], *, big: bool) -> None:
-        long, thick = (46, 9) if big else (34, 7)
-        w, h = (thick, long) if direction[0] else (long, thick)
-        add(
-            f'<rect x="{x - w / 2:.1f}" y="{y - h / 2:.1f}" width="{w}" height="{h}" rx="2.5" fill="url(#glass)" '
-            'stroke="#f2f7ff" stroke-opacity="0.9" stroke-width="1"/>'
-        )
-
-    for name_, kind in nodes.items():
-        if name_ not in position:
-            continue
-        x, y = position[name_]
-        direction = heading[name_]
-        if kind == "laser":
-            add(
-                f'<rect x="{x - 58:.1f}" y="{y - 17:.1f}" width="58" height="34" rx="5" fill="#141d3a" stroke="#c9d9ff" '
-                'stroke-opacity="0.85" stroke-width="1.2"/>'
-                f'<rect x="{x - 6:.1f}" y="{y - 6:.1f}" width="6" height="12" fill="#ff5a6e"/>'
-                f'<circle cx="{x - 44:.1f}" cy="{y - 6:.1f}" r="2.2" fill="#ff5a6e"/>'
-            )
-            label(x - 29, y + 36, LABELS.get(name_, name_))
-            emitted = max((e["power_w"] for e in edges if e["source"] == name_), default=0.0)
-            if emitted:
-                label(x - 29, y - 28, format_power(emitted), fill="#ffc9b8")
-        elif kind == "mirror":
-            big = name_ in _test_masses(data)
-            mirror(x, y, direction, big=big)
-            text = LABELS.get(name_, name_.upper())
-            if direction[0]:
-                label(x, y + (44 if big else 38), text)
-            else:
-                label(x + 36, y + 4, text, anchor="start")
-        elif kind == "beamsplitter":
-            add(
-                f'<g transform="rotate(-45 {x:.1f} {y:.1f})"><rect x="{x - 5:.1f}" y="{y - 30:.1f}" width="10" height="60" '
-                'rx="2.5" fill="url(#glass)" fill-opacity="0.8" stroke="#f2f7ff" stroke-opacity="0.9" stroke-width="1"/></g>'
-            )
-            label(x - 30, y + 44, LABELS.get(name_, name_.upper()))
-    # readout hardware
-    jx, jy = junction
-    add(
-        f'<rect x="{jx - 9:.1f}" y="{jy - 9:.1f}" width="18" height="18" rx="4" fill="#141d3a" stroke="#c9d9ff" '
-        'stroke-opacity="0.85" stroke-width="1.2"/>'
-        f'<path d="M {jx - 4:.1f} {jy + 1:.1f} a 4 4 0 1 1 4 4" fill="none" stroke="#c9d9ff" stroke-width="1.1"/>'
-    )
-    px, py = photodiode
-    add(
-        f'<path d="M {px - 15:.1f} {py:.1f} h 30 a 15 15 0 0 1 -30 0 z" fill="#141d3a" stroke="#c9d9ff" '
-        'stroke-opacity="0.9" stroke-width="1.2"/>'
-        f'<rect x="{px - 9:.1f}" y="{py - 1.5:.1f}" width="18" height="3" fill="#ff7a88"/>'
-    )
-    label(px - 26, py + 12, "PD", anchor="end")
-    if squeezed:
-        sx, sy = squeezer_at
-        add(
-            f'<rect x="{sx:.1f}" y="{sy - 14:.1f}" width="46" height="28" rx="5" fill="#141d3a" stroke="#a8e4ff" '
-            'stroke-opacity="0.9" stroke-width="1.2"/>'
-            f'<ellipse cx="{sx + 23:.1f}" cy="{sy:.1f}" rx="12" ry="4.5" fill="none" stroke="#a8e4ff" stroke-width="1.2" '
-            f'transform="rotate(-25 {sx + 23:.1f} {sy:.1f})"/>'
-        )
-        label(sx + 23, sy + 32, LABELS.get(squeezed[0]["source"], "SQZ"), fill="#8fc4e0")
-
-    # ---- power and length annotations, straight from the simulation ----
-    by_pair = {(e["source"], e["target"]): e for e in edges}
-    for (source, target_), edge in by_pair.items():
-        if nodes[source] == "squeezer" or edge["power_w"] < 1:
-            continue
-        (x1, y1), (x2, y2) = position[source], position[target_]
-        if math.hypot(x2 - x1, y2 - y1) < 100:
-            continue
-        mx, my = (x1 + x2) / 2, (y1 + y2) / 2
-        text = format_power(edge["power_w"])
-        if edge["length_m"] >= 1000:
-            text += f" · {edge['length_m'] / 1000:.3g} km"
-        if y1 == y2:
-            label(mx, my - 20, text, fill="#ffc9b8")
-        else:
-            label(mx + 20, my + 4, text, anchor="start", fill="#ffc9b8")
-
-    # ---- title block ----
-    y = 150
-    if eyebrow:
-        pieces = eyebrow.split("*")
-        spans = "".join(
-            f'<tspan fill="{"#ff8a7a" if i % 2 else "#6f83ad"}">{escape(piece)}</tspan>'
-            for i, piece in enumerate(pieces)
-        )
-        add(f'<text x="76" y="{y}" font-family="{MONO}" font-size="13" letter-spacing="0.22em">{spans}</text>')
-    stem = name[: -len(accent)] if accent and name.endswith(accent) else name
-    tail = name[len(stem) :]
-    size = 132 if len(name) <= 6 else 88 if len(name) <= 11 else 62
-    y += 30 + round(size * 0.74)
-    add(
-        f'<text x="{72 - size * 0.04:.1f}" y="{y}" font-family="{SANS}" font-size="{size}" font-weight="700" '
-        f'letter-spacing="-0.03em" fill="#f5f8ff">{escape(stem)}<tspan fill="url(#accent)">{escape(tail)}</tspan></text>'
-    )
-    y += 54
-    for piece in _wrap(tagline, 40):
-        add(
-            f'<text x="74" y="{y}" font-family="{SANS}" font-size="25" font-weight="400" fill="#c3cfea">'
-            f"{escape(piece)}</text>"
-        )
-        y += 34
-    y += 8
-    separator = "  ·  "
-    for row in _wrap_items(highlights, separator, 46):
-        add(
-            f'<text x="74" y="{y}" font-family="{MONO}" font-size="13.5" letter-spacing="0.02em" fill="#8ea3cc" '
-            'xml:space="preserve">'
-            + f'<tspan fill="#ff7a80">{separator}</tspan>'.join(escape(h) for h in row)
-            + "</text>"
-        )
-        y += 24
-
-    # ---- sensitivity curve (log-log) ----
-    f, s = data["frequencies_hz"], data["sensitivity"]
-    x0, x1, y0, y1 = 74, 600, 486, 572
-    lf = [math.log10(v) for v in f]
-    ls = [math.log10(v) for v in s]
-    lo, hi = min(ls), max(ls)
-    points = [
-        (x0 + (a - lf[0]) / (lf[-1] - lf[0]) * (x1 - x0), y1 - (b - lo) / (hi - lo) * (y1 - y0) * 0.94 - 5)
-        for a, b in zip(lf, ls)
-    ]
-    path = "M " + " L ".join(f"{x:.1f} {y:.1f}" for x, y in points)
-    add(f'<path d="{path} L {x1} {y1 + 8} L {x0} {y1 + 8} Z" fill="url(#area)"/>')
-    add(f'<path d="{path}" fill="none" stroke="url(#curve)" stroke-width="2" stroke-linejoin="round"/>')
-    add(f'<line x1="{x0}" y1="{y1 + 8}" x2="{x1}" y2="{y1 + 8}" stroke="#9db7ff" stroke-opacity="0.25"/>')
-    for hz, text in ((10, "10 Hz"), (100, "100 Hz"), (1000, "1 kHz")):
-        x = x0 + (math.log10(hz) - lf[0]) / (lf[-1] - lf[0]) * (x1 - x0)
-        add(f'<line x1="{x:.1f}" y1="{y1 + 8}" x2="{x:.1f}" y2="{y1 + 13}" stroke="#9db7ff" stroke-opacity="0.4"/>')
-        add(
-            f'<text x="{x:.1f}" y="{y1 + 28}" text-anchor="middle" font-family="{MONO}" font-size="11" fill="#6f83ad">'
-            f"{text}</text>"
-        )
-    add(
-        f'<text x="{x1}" y="{y0 + 4}" text-anchor="end" font-family="{MONO}" font-size="11" letter-spacing="0.08em" '
-        f'fill="#6f83ad">QUANTUM-NOISE-LIMITED SENSITIVITY · {escape(SETUP_NAMES.get(data["setup"], data["setup"]))}</text>'
-    )
-
-    add("</g>")
-    add(
-        f'<rect x="0.5" y="0.5" width="{WIDTH - 1}" height="{HEIGHT - 1}" rx="{radius}" fill="none" stroke="#ffffff" '
-        'stroke-opacity="0.09"/>'
-    )
-    add("</svg>")
-    return "\n".join(out) + "\n"
-
-
-def _test_masses(data: dict) -> set[str]:
-    """The mirrors at the ends of the kilometre-scale cavities: drawn larger."""
-    return {e[end] for e in data["edges"] if e["length_m"] >= 1000 for end in ("source", "target")}
-
-
-def _wrap_items(items: tuple[str, ...], separator: str, width: int) -> list[list[str]]:
-    rows: list[list[str]] = [[]]
-    for item in items:
-        if rows[-1] and len(separator.join([*rows[-1], item])) > width:
-            rows.append([])
-        rows[-1].append(item)
-    return rows
-
-
-def _wrap(text: str, width: int) -> list[str]:
-    lines, current = [], ""
-    for word in text.split():
-        if current and len(current) + 1 + len(word) > width:
-            lines.append(current)
-            current = word
-        else:
-            current = f"{current} {word}".strip()
-    return [*lines, current] if current else lines
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--name", default=NAME)
-    parser.add_argument("--accent", default=None, help="trailing part of the name drawn in the accent colour")
     parser.add_argument("--tagline", default=TAGLINE)
-    parser.add_argument("--eyebrow", default=None, help="small line above the name; *...* is highlighted")
+    parser.add_argument("--variant", choices=sorted(VARIANTS), default=VARIANT)
     parser.add_argument("--refresh", action="store_true", help="re-run the simulation and update the stored snapshot")
-    parser.add_argument("--png", action="store_true", help="also write banner.png (1280x640, full bleed)")
-    parser.add_argument("--out", type=Path, default=ASSETS)
+    parser.add_argument("--png", action="store_true", help="also write the PNG (1280x640, full bleed)")
+    parser.add_argument(
+        "--out", type=Path, default=ASSETS / "banner.svg", help="the SVG to write; the PNG goes next to it"
+    )
     args = parser.parse_args()
 
     if args.refresh or not SNAPSHOT.exists():
@@ -469,18 +398,14 @@ def main() -> None:
         print(f"wrote {SNAPSHOT.relative_to(ROOT)}")
     data = json.loads(SNAPSHOT.read_text())
 
-    args.out.mkdir(parents=True, exist_ok=True)
-    accent = args.accent if args.accent is not None else (NAME_ACCENT if args.name == NAME else "")
-    eyebrow = args.eyebrow if args.eyebrow is not None else (EYEBROW if args.name == NAME else "")
-    options = {"name": args.name, "tagline": args.tagline, "accent": accent, "eyebrow": eyebrow}
-    svg = args.out / "banner.svg"
-    svg.write_text(render(data, **options))
-    print(f"wrote {svg}")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(render(data, args.variant, args.name, args.tagline))
+    print(f"wrote {args.out}")
     if args.png:
         with tempfile.TemporaryDirectory() as tmp:
             square = Path(tmp) / "banner-full.svg"
-            square.write_text(render(data, **options, rounded=False))
-            png = args.out / "banner.png"
+            square.write_text(render(data, args.variant, args.name, args.tagline, rounded=False))
+            png = args.out.with_suffix(".png")
             svg_to_png(square, png, WIDTH, HEIGHT)
             print(f"wrote {png}")
 
