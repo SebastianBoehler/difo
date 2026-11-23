@@ -78,9 +78,9 @@ def _segment_sum(v, idx: Index, axis, n):
         zeros = jnp.zeros(flat.shape[:axis] + (n,) + flat.shape[axis + 1 :], v.dtype)
         return zeros.at[(slice(None),) * axis + (a.ravel(),)].add(flat)
     # lax only: the lowering traces this function once per call site.
-    config = [(0, 0, 0)] * flat.ndim
-    config[axis] = (0, 1, 0)
-    padded = lax.pad(flat, np.zeros((), v.dtype), config)
+    # JAX 0.9 CPU can leave the extra slice unwritten in the eager pad kernel.
+    zero_shape = flat.shape[:axis] + (1,) + flat.shape[axis + 1 :]
+    padded = lax.concatenate((flat, jnp.zeros(zero_shape, v.dtype)), axis)
     # One gather per term, added in source order: the scatter-add's sums, bit for bit
     # (0 + x == x). A single (n, K) gather and a reduction ran 4x slower at -O0, through
     # its K times larger intermediate.
