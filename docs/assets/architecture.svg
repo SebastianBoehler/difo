@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 830 212" width="830" height="212" role="img" aria-label="Setup, build, solve with the native C++ kernel, JAX or a GPU, results; gradients flow back.">
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="#6b7796" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <marker id="arrow-accent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="#d92d4b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+</defs>
+<rect x="0.0" y="0.0" width="830.0" height="212.0" rx="14" fill="#f6f8fb"/>
+<rect x="0.5" y="0.5" width="829.0" height="211.0" rx="14" fill="none" stroke="#d3d9e6" stroke-width="1"/>
+<rect x="16.0" y="30.0" width="150.0" height="104.0" rx="12" fill="#ffffff" stroke="#d3d9e6" stroke-width="1"/>
+<text x="36.0" y="70.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" font-weight="650" text-anchor="start" fill="#121829">Setup</text>
+<text x="36.0" y="100.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" text-anchor="start" fill="#465170">optical layout</text>
+<rect x="192.0" y="30.0" width="150.0" height="104.0" rx="12" fill="#ffffff" stroke="#d3d9e6" stroke-width="1"/>
+<text x="212.0" y="70.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" font-weight="650" text-anchor="start" fill="#121829">Build</text>
+<text x="212.0" y="100.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" text-anchor="start" fill="#465170">system matrices</text>
+<path d="M 170.0 82.0 H 187.0" fill="none" stroke="#6b7796" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="368.0" y="30.0" width="270.0" height="104.0" rx="12" fill="#ffffff" stroke="#d3d9e6" stroke-width="1"/>
+<text x="388.0" y="70.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" font-weight="650" text-anchor="start" fill="#121829">Solve</text>
+<rect x="388.0" y="84.0" width="104.0" height="30.0" rx="15" fill="#f6f8fb" stroke="#d3d9e6" stroke-width="1"/>
+<text x="440.0" y="104.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="500" text-anchor="middle" fill="#465170">native C++</text>
+<rect x="500.0" y="84.0" width="46.6" height="30.0" rx="15" fill="#f6f8fb" stroke="#d3d9e6" stroke-width="1"/>
+<text x="523.3" y="104.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="500" text-anchor="middle" fill="#465170">JAX</text>
+<rect x="554.6" y="84.0" width="46.6" height="30.0" rx="15" fill="#f6f8fb" stroke="#d3d9e6" stroke-width="1"/>
+<text x="577.9" y="104.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="500" text-anchor="middle" fill="#465170">GPU</text>
+<path d="M 346.0 82.0 H 363.0" fill="none" stroke="#6b7796" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="664.0" y="30.0" width="150.0" height="104.0" rx="12" fill="#ffffff" stroke="#d3d9e6" stroke-width="1"/>
+<text x="684.0" y="70.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" font-weight="650" text-anchor="start" fill="#121829">Results</text>
+<text x="684.0" y="100.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" text-anchor="start" fill="#465170">signal and noise</text>
+<path d="M 642.0 82.0 H 659.0" fill="none" stroke="#6b7796" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)"/>
+<path d="M 739.0 139 V 178 H 91.0 V 141" fill="none" stroke="#d92d4b" stroke-width="1.5" stroke-dasharray="5 5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-accent)"/>
+<rect x="357.0" y="164.0" width="116.0" height="28.0" rx="4" fill="#f6f8fb"/>
+<text x="415.0" y="183.5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="500" text-anchor="middle" fill="#121829">gradients</text>
+</svg>
