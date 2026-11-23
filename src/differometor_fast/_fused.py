@@ -1,16 +1,16 @@
-"""``cold-fused`` profile: differometor's simulate as one NumPy host callback, its VJP as another.
+"""``cold-fused`` profile: differometor's simulate and VJP as host callbacks.
 
 The traced programs then hold only the parameter insertion, the linking functions and two
-callbacks, which removes nearly all trace, lowering and compile time on CPU. The physics is
-``differometor.simulate.simulate`` for one carrier row (``carrier_changing_values`` with one
-column) and any number of signal rows:
+callbacks, which removes nearly all trace, lowering and compile time on CPU. The native
+kernel also supports carrier sweeps. The NumPy kernel handles one carrier row and any
+number of signal rows. Both use the same model:
 
 * carrier: dense ``A c = b`` with iterative refinement;
-* signal: the sparse static-pattern LU of ``_sparselu`` (NumPy form), refined once;
+* signal: static-pattern sparse LU with iterative refinement;
 * noise: ``W = S^-H s``, ``cov = S^-1 (M W)``, ``noise = sqrt(2 K sum Re(cov conj(s)))``.
 
 The reverse pass is the adjoint of each step (JAX's linear-transpose convention for complex
-values); the component functions use ``_host_entries``' NumPy tape. First-order reverse mode
+values). Both backends take component derivatives from the same formulas. First-order reverse mode
 only: ``jax.jvp`` and higher derivatives are not available.
 """
 
@@ -26,16 +26,16 @@ from jax import lax, vmap
 from . import _host_entries as H
 from . import _sparselu as SL
 from ._entries import make_entry_plan
+from ._native_plan import winners
 
 _K = UNIT_VACUUM * H_PLANCK * F0 * 0.25
 _CARRIER_REFINE = 3
 
 
-def _winners(rows, cols, width):
-    """Indices of the entries that survive ``m.at[rows, cols].set`` (last write wins)."""
-    flat = np.asarray(rows) * width + np.asarray(cols)
-    _, last = np.unique(flat[::-1], return_index=True)
-    return np.sort(flat.size - 1 - last)
+def _native_supported(a):
+    from . import _native
+
+    return _native.available() and _native.supports(a)
 
 
 class _Entries:
@@ -51,7 +51,7 @@ class _Entries:
             changing,
         )
         self.size = plan.gather.size
-        self.keep = _winners(plan.rows, plan.cols, shape[1])
+        self.keep = winners(plan.rows * shape[1] + plan.cols)
         self.rows, self.cols = plan.rows[self.keep], plan.cols[self.keep]
         self.groups = tuple(H._groups(plan))
         self.tgroups = tuple(
@@ -146,7 +146,18 @@ class Context:
     """Static plans for one set of build arrays; ``forward`` and ``backward`` run on the host."""
 
     def __init__(self, a):
-        n_sig = a["signal_matrix"].shape[0]
+        self._native = None
+        self.ns = a["signal_matrix"].shape[0]
+        self.carrier_rows = 1
+        if _native_supported(a):
+            from . import _native
+
+            self._native = _native.Context(a)
+            self.nc, self.R, self.D = self._native.nc, self._native.R, self._native.D
+            self.carrier_rows = self._native.carrier_rows
+            return
+
+        n_sig = self.ns
         self.cci = np.asarray(a["carrier_changing_parameter_indices"])
         self.ccv = np.asarray(a["carrier_changing_values"])[:, 0]
         self.sci = np.asarray(a["signal_changing_parameter_indices"])
@@ -171,7 +182,7 @@ class Context:
         where = {f: i for i, f in enumerate(flat)}
         self.s_base = sm.ravel()[flat]
         self.s_entry = np.array([where[f] for f in self.sig.rows * width + self.sig.cols], np.int64)
-        place = _winners(pr, pc, width)
+        place = winners(pr * width + pc)
         self.p_slot = np.array([where[f] for f in (pr * width + pc)[place]], np.int64)
         self.p_carrier = np.asarray(a["signal_carrier_indices"]).ravel()[place]
         n = self.nc
@@ -267,11 +278,15 @@ class Context:
         return st
 
     def forward(self, p0):
+        if self._native is not None:
+            return self._native.forward(p0)
         st = self._run(p0)
         return st["c"][:, None], st["sig"].T.copy(), st["noise"]
 
     # ------------------------------------------------------------------ reverse
     def backward(self, p0, ct_c, ct_sig, ct_noise):
+        if self._native is not None:
+            return self._native.backward(p0, ct_c, ct_sig, ct_noise)
         st = self._run(p0)
         c, f, s, sel = st["c"], st["f"], st["s"], st["sel"]
         n, R = self.nc, self.R
@@ -339,7 +354,7 @@ _CONTEXTS = {}
 
 
 def applicable(a) -> bool:
-    return (
+    return _native_supported(a) or (
         np.shape(a["carrier_changing_values"])[1] == 1
         and np.ndim(a["noise_selection_vectors"]) == 3
         and np.shape(a["noise_selection_vectors"])[1] == 1
@@ -367,21 +382,23 @@ def fused_simulate(x, a):
         row = row.at[np.asarray(a["indices_to_link"])].set(out.astype(row.dtype))
 
     specs = (
-        jax.ShapeDtypeStruct((ctx.nc, 1), jnp.complex128),
-        jax.ShapeDtypeStruct((ctx.S.n, ctx.R), jnp.complex128),
+        jax.ShapeDtypeStruct((ctx.nc, ctx.carrier_rows), jnp.complex128),
+        jax.ShapeDtypeStruct((ctx.ns, ctx.R), jnp.complex128),
         jax.ShapeDtypeStruct((ctx.D, ctx.R), jnp.float64),
     )
 
+    vmap_method = "broadcast_all" if ctx._native is not None else "sequential"
+
     @jax.custom_vjp
     def run(p):
-        return jax.pure_callback(ctx.forward, specs, p, vmap_method="sequential")
+        return jax.pure_callback(ctx.forward, specs, p, vmap_method=vmap_method)
 
     def fwd(p):
         return run(p), p
 
     def bwd(p, cts):
         spec = jax.ShapeDtypeStruct(p.shape, p.dtype)
-        return (jax.pure_callback(ctx.backward, spec, p, *cts, vmap_method="sequential"),)
+        return (jax.pure_callback(ctx.backward, spec, p, *cts, vmap_method=vmap_method),)
 
     run.defvjp(fwd, bwd)
     carrier, signal, noise = run(row)
