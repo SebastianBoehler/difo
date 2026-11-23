@@ -20,7 +20,8 @@ class NativeWheelHook(BuildHookInterface):
         if version != "standard":
             return
         root = Path(self.root)
-        build = runpy.run_path(str(root / "scripts" / "build_native.py"))["build"]
+        native = runpy.run_path(str(root / "scripts" / "build_native.py"))
+        package = native["source_package"](root)
         machine = platform.machine().lower()
         deployment = None
         wheel_platform = f"linux_{machine}"
@@ -35,14 +36,14 @@ class NativeWheelHook(BuildHookInterface):
             wheel_platform = f"macosx_{major}_{minor}_{machine}"
         self._temp = tempfile.TemporaryDirectory()
         try:
-            binary = build(root / "src" / "differometor_fast", Path(self._temp.name), deployment_target=deployment)
+            binary = native["build"](package, Path(self._temp.name), deployment_target=deployment)
         except (OSError, subprocess.CalledProcessError) as exc:
             logger.debug("Native kernel build skipped: %s", getattr(exc, "stderr", None) or exc)
             binary = None
         if binary is None:
             self._temp.cleanup()
             return
-        build_data["force_include"][str(binary)] = f"differometor_fast/{binary.name}"
+        build_data["force_include"][str(binary)] = f"{package.name}/{binary.name}"
         build_data["pure_python"] = False
         build_data["tag"] = f"py3-none-{wheel_platform}"
 

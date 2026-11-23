@@ -7,7 +7,13 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import tomllib
 from pathlib import Path
+
+
+def source_package(root):
+    settings = tomllib.loads((root / "pyproject.toml").read_text())
+    return (root / settings["tool"]["hatch"]["version"]["path"]).parent
 
 
 def build(package, directory, *, deployment_target=None):
@@ -49,7 +55,7 @@ def build(package, directory, *, deployment_target=None):
 
 
 def main():
-    package = Path(__file__).resolve().parents[1] / "src" / "differometor_fast"
+    package = source_package(Path(__file__).resolve().parents[1])
     try:
         target = build(package, package)
     except subprocess.CalledProcessError as exc:
