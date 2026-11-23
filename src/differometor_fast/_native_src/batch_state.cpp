@@ -21,10 +21,10 @@ bool Model::State::matches(const Cx* p, Int size, bool cx) const {
 
 std::size_t Model::State::bytes() const {
     std::size_t total = dff::bytes(carriers, signals, key, phased_selectors, phase_values, signal_const, noise_const);
-    for (const auto& c : carriers) total += dff::bytes(c.p, c.values, c.solution) + factor_bytes(c.lu);
+    for (const auto& c : carriers) total += dff::bytes(c.p, c.values, c.solution, c.selectors) + factor_bytes(c.lu);
     for (const auto& s : signals) {
         const auto& f = s.factor;
-        total += dff::bytes(s.p, s.pre, s.solution, s.selectors, s.mvals, s.weights, s.covariance,
+        total += dff::bytes(s.pre, s.solution, s.mvals, s.weights, s.covariance,
                             s.noise, f.original, f.values, f.inverse_diagonal) + factor_bytes(f.dense);
     }
     return total;

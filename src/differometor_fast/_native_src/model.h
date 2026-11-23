@@ -7,17 +7,17 @@
 namespace dff {
 class Model {
     struct Carrier {
-        Vec p, values, solution;
+        Vec p, values, solution, selectors;
         DenseLU lu;
     };
     struct Signal {
-        Vec p, pre, solution, selectors, mvals, weights, covariance;
+        Vec pre, solution, mvals, weights, covariance;
         std::vector<double> noise;
         SparseLU::Factor factor;
     };
     struct Workspace {
         Tape tape;
-        Vec rhs, x, y, residual, work, grad_row;
+        Vec rhs, x, y, residual, work, grad_row, parameters, entries;
         Vec carrier_ct, signal_ct, matrix_ct, noise_ct, selector_ct;
         Vec signal_const_ct, noise_const_ct, carrier_bar;
     };
@@ -61,7 +61,8 @@ class Model {
     std::mutex mutex;
 
     void run(State& state, Workspace& scratch, const Cx* p, bool cx) const;
-    void run_carrier(Workspace& scratch, Carrier& st, const Cx* p, Int row, bool cx) const;
+    void run_carrier(const State& state, Workspace& scratch, Carrier& st,
+                     const Cx* p, Int row, bool cx) const;
     void run_signal(const State& state, Workspace& scratch, Signal& st,
                     const Carrier& carrier, Int row, bool cx) const;
     void solve_carrier(Workspace& scratch, const Carrier& st, const Cx* rhs, Cx* x,
@@ -71,7 +72,7 @@ class Model {
     void reverse_carrier(Workspace& w, const Carrier& st, const Cx* c_bar, Cx* p_bar, bool cx) const;
     void reverse_signal(const State& state, Workspace& w, const Signal& st, const Carrier& cst,
                         const Cx* ct_sig, const double* ct_noise, Cx* c_bar, Int row) const;
-    void signal_parameters(Signal& st, const Carrier& cst, Int row, bool cx) const;
+    void signal_parameters(Vec& p, const Carrier& cst, Int row, bool cx) const;
     void copy_outputs(const State& state, Cx* carrier, Cx* signal, double* noise) const;
 
 public:
