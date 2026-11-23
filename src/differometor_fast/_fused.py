@@ -24,6 +24,7 @@ from . import _host_entries as H
 from . import _sparselu as SL
 from ._entries import make_entry_plan
 from ._lazy import jax, jnp, lax, vmap  # JAX loads on first use: Context itself is NumPy only
+from ._lru import LRU
 from ._native_plan import winners
 
 _K = UNIT_VACUUM * H_PLANCK * F0 * 0.25
@@ -348,7 +349,7 @@ class Context:
         return p_bar if np.iscomplexobj(p0) else np.ascontiguousarray(p_bar.real)
 
 
-_CONTEXTS = {}
+_CONTEXTS = LRU(16)
 
 
 def applicable(a) -> bool:
@@ -360,7 +361,7 @@ def applicable(a) -> bool:
 
 
 def _context(a):
-    key = tuple(id(v) for v in a.values())
+    key = tuple((name, id(value)) for name, value in sorted(a.items()))
     hit = _CONTEXTS.get(key)
     if hit is None:
         hit = _CONTEXTS[key] = (Context(a), tuple(a.values()))  # keep ids alive

@@ -21,11 +21,14 @@ import hashlib
 import json
 import os
 import pathlib
+import sys
 
-import jax
 import numpy as np
 
-_MEMO = {}
+from ._lazy import jax
+from ._lru import LRU
+
+_MEMO = LRU(32)
 _DEFAULTS = {"reference": False}
 
 
@@ -44,10 +47,14 @@ def _versions():
 
 def enable_compilation_cache(path=None, min_compile_time_secs=0.0):
     """Persistent XLA compilation cache under ``cache_dir(path) / "xla"``; returns the path.
-    Executables are stored as compiled, so results are bitwise those of a fresh compile."""
+    Executables are stored as compiled, so results are bitwise those of a fresh compile.
+    By default the cache keeps up to 256 MiB. JAX's cache size setting can override this."""
     d = cache_dir(path) / "xla"
     d.mkdir(parents=True, exist_ok=True)
     jax.config.update("jax_compilation_cache_dir", str(d))
+    limit = "jax_compilation_cache_max_size"
+    if limit.upper() not in os.environ and jax.config.values.get(limit) == -1:
+        jax.config.update(limit, 256 * 1024 * 1024)
     jax.config.update("jax_persistent_cache_min_compile_time_secs", float(min_compile_time_secs))
     jax.config.update("jax_persistent_cache_min_entry_size_bytes", 0)
     try:  # the cache object is created on first use; re-create it for a new directory
@@ -118,8 +125,9 @@ def reusing_reference(disk=None):
     def run_setups(setups, frequencies):
         f = np.asarray(frequencies)
         key = _key("run_setups", _versions(), [_setup_fingerprint(s) for s in setups], f)
-        if key in _MEMO:
-            return list(_MEMO[key])
+        hit = _MEMO.get(key)
+        if hit is not None:
+            return list(hit)
         path = root / f"{key}.pkl" if root is not None else None
         if path is not None and path.exists():
             out = _load(path)
@@ -141,8 +149,9 @@ def reusing_reference(disk=None):
 def memo_bool(name, parts, compute, disk=None):
     """``compute()`` (a bool) memoised in process and, when ``disk`` is set, on disk."""
     key = _key(name, _versions(), *parts)
-    if key in _MEMO:
-        return _MEMO[key]
+    hit = _MEMO.get(key)
+    if hit is not None:
+        return hit
     path = cache_dir(None if disk is True else disk) / "decisions" / f"{key}.json" if disk else None
     if path is not None and path.exists():
         val = bool(json.loads(path.read_text())["value"])
@@ -156,13 +165,20 @@ def memo_bool(name, parts, compute, disk=None):
 
 
 def clear_caches(jax_caches=True):
-    """Drop every in-process cache of the package: sparse LU plans, shared-trace jits, the
-    reference and decision memos (and, by default, JAX's own trace/compile caches).  For
-    long single-process sweeps over many topologies on a small machine; the on-disk caches
-    are kept.  Cores built earlier keep working (they hold their own plans)."""
-    from . import _engine, _engine3, _host, _shared
+    """Drop cached simulation plans, shared traces, and reference and decision memos.
 
-    for d in (_engine._LU_PLANS, _engine3._PLANS, _shared._CACHE, _MEMO, _host._FRONTS):
-        d.clear()
-    if jax_caches:
+    Also clear JAX's in-process caches if JAX is loaded and ``jax_caches`` is true.
+    Cores built earlier keep their own plans. On-disk caches are kept."""
+    _MEMO.clear()
+    for name, attr in (
+        ("_engine", "_LU_PLANS"),
+        ("_engine3", "_PLANS"),
+        ("_fused", "_CONTEXTS"),
+        ("_host", "_FRONTS"),
+        ("_shared", "_CACHE"),
+    ):
+        module = sys.modules.get(f"{__package__}.{name}")
+        if module is not None:
+            getattr(module, attr).clear()
+    if jax_caches and "jax" in sys.modules:
         jax.clear_caches()

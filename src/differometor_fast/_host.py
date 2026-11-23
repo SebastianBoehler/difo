@@ -15,14 +15,13 @@ is evaluated and transposed by JAX (imported at that point).
 from __future__ import annotations
 
 import sys
-from collections import OrderedDict
 
 import numpy as np
 
 from . import _entries, _fused
+from ._lru import LRU
 
-CACHE_SIZE = 16  # built setups whose plans are kept (least recently used first out)
-_FRONTS = OrderedDict()
+_FRONTS = LRU(16)
 
 
 class Unsupported(Exception):
@@ -257,12 +256,8 @@ def front(arrays) -> Front:
             failure = Unsupported(f"{type(exc).__name__}: {exc}")
             failure.__cause__ = exc
         hit = _FRONTS[key] = (made, tuple(arrays.values()))  # keep the ids alive
-        while len(_FRONTS) > CACHE_SIZE:
-            _FRONTS.popitem(last=False)
         if made is None:
             raise failure
-    else:
-        _FRONTS.move_to_end(key)
     if hit[0] is None:
         raise Unsupported("the host engine could not plan these build arrays")
     return hit[0]
