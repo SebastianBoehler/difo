@@ -20,12 +20,11 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import shutil
-import subprocess
-import sys
 import tempfile
 from html import escape
 from pathlib import Path
+
+from _svg import MONO, SANS, svg_to_png
 
 # --------------------------------------------------------------------------------------------
 # The three things to edit when the project is renamed.
@@ -41,9 +40,6 @@ ROOT = Path(__file__).resolve().parent.parent
 SNAPSHOT = Path(__file__).resolve().parent / "data" / "banner_aligo.json"
 ASSETS = ROOT / "docs" / "assets"
 WIDTH, HEIGHT = 1280, 640  # 2:1, GitHub's social-preview format
-
-SANS = "ui-sans-serif, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif"
-MONO = "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace"
 
 SETUP_NAMES = {"aligo": "aLIGO", "voyager": "LIGO VOYAGER"}
 LABELS = {
@@ -454,50 +450,6 @@ def _wrap(text: str, width: int) -> list[str]:
         else:
             current = f"{current} {word}".strip()
     return [*lines, current] if current else lines
-
-
-# ---- PNG ------------------------------------------------------------------------------------
-
-BROWSERS = (
-    "chromium",
-    "chromium-browser",
-    "google-chrome",
-    "google-chrome-stable",
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "/Applications/Chromium.app/Contents/MacOS/Chromium",
-)
-
-
-def svg_to_png(
-    svg: Path, png: Path, width: int, height: int, *, scale: int = 1, background: str = "transparent"
-) -> None:
-    """Render with a headless Chromium, i.e. the engine GitHub's visitors see the SVG with."""
-    browser = next((b for b in BROWSERS if shutil.which(b) or Path(b).exists()), None)
-    if browser is None:
-        sys.exit("No Chrome/Chromium found for --png. Open the SVG in a browser, or convert it with any SVG renderer.")
-    with tempfile.TemporaryDirectory() as tmp:
-        page = Path(tmp) / "page.html"
-        page.write_text(
-            f"<!doctype html><html><body style='margin:0;background:{background}'>"
-            f"<img src='{svg.resolve().as_uri()}' width='{width}' height='{height}' style='display:block'></body></html>"
-        )
-        subprocess.run(
-            [
-                browser,
-                "--headless=new",
-                "--disable-gpu",
-                "--hide-scrollbars",
-                "--default-background-color=00000000",
-                f"--force-device-scale-factor={scale}",
-                f"--window-size={width},{height}",
-                f"--user-data-dir={tmp}/profile",
-                f"--screenshot={png.resolve()}",
-                page.as_uri(),
-            ],
-            check=True,
-            capture_output=True,
-            timeout=120,
-        )
 
 
 def main() -> None:
