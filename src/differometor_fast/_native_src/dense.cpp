@@ -28,11 +28,10 @@ void Pattern::add_outer(Vec& dest, const Cx* x, const Cx* y, double scale, bool 
     }
 }
 
-bool DenseLU::factor(Int n) {
+bool DenseLU::factor(Int n, Vec& a) {
     size = n;
     order.resize(n);
     std::iota(order.begin(), order.end(), 0);
-    Vec& a = values;
     std::vector<Int> upper;
     upper.reserve(n);
     for (Int k = 0; k < n; ++k) {
@@ -66,7 +65,7 @@ bool DenseLU::factor(Int n) {
     off_diagonal.clear();
     for (Int k = 0; k < n; ++k) {
         offsets[k] = static_cast<Int>(off_diagonal.size());
-        const Cx* row = &values[k * n];
+        const Cx* row = &a[k * n];
         for (Int j = 0; j < n; ++j) {
             if (j != k && row[j] != Cx{}) off_diagonal.push_back({j, row[j]});
         }

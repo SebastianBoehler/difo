@@ -32,6 +32,7 @@ from . import _indexing as C
 from . import _schur as SC
 from . import _sparselu3 as SL3
 from ._entries import eval_entries
+from ._lru import LRU
 
 
 @dataclass(frozen=True)
@@ -64,7 +65,7 @@ PRESETS = {
     "r3-inv32": Config("r3-inv32", solve="inverse", lowp="inverse", core_refine=3),
     "r3-inv-scan": Config("r3-inv-scan", solve="inverse", scan=True, root_min=32),
 }
-_PLANS = {}
+_PLANS = LRU(16)
 
 
 def get_config(engine):
@@ -77,10 +78,11 @@ def get_config(engine):
 
 def _lu_plan(plan, cfg):
     key = (plan.keep.size, plan.s_rows.tobytes(), plan.s_cols.tobytes(), cfg.root_min, cfg.scan)
-    if key not in _PLANS:
+    found = _PLANS.get(key)
+    if found is None:
         lp = SL3.make_lu_plan(plan.keep.size, plan.s_rows, plan.s_cols, cfg.root_min)
-        _PLANS[key] = (lp, SL3.scan_tables(lp) if cfg.scan else None)
-    return _PLANS[key]
+        found = _PLANS[key] = (lp, SL3.scan_tables(lp) if cfg.scan else None)
+    return found
 
 
 def setup_state(a, x, cfg: Config):

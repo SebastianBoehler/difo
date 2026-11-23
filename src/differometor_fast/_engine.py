@@ -33,12 +33,13 @@ from . import _schur as SC
 from . import _sparselu as SL
 from ._entries import eval_entries, make_entry_plan
 from ._linalg import loop_refined, lu_solve
+from ._lru import LRU
 from ._shared import shared
 
 KINDS = ("root", "dense")
 CARRIER_REFINE = 3  # refinement steps on the carrier solve
 CORE_REFINE = 2  # refinement steps on every Schur-core solve (incl. implicit-diff transposes)
-_LU_PLANS = {}
+_LU_PLANS = LRU(16)
 _CPU_DROPIN_ROOT_MIN = 32
 
 
@@ -214,9 +215,10 @@ def selections(a, qhd, carrier, rows):
 
 def lu_plan(plan, root_min=0):
     key = (plan.keep.size, plan.s_rows.tobytes(), plan.s_cols.tobytes(), root_min)
-    if key not in _LU_PLANS:
-        _LU_PLANS[key] = SL.make_lu_plan(plan.keep.size, plan.s_rows, plan.s_cols, root_min)
-    return _LU_PLANS[key]
+    found = _LU_PLANS.get(key)
+    if found is None:
+        found = _LU_PLANS[key] = SL.make_lu_plan(plan.keep.size, plan.s_rows, plan.s_cols, root_min)
+    return found
 
 
 def setup_state(
