@@ -44,10 +44,10 @@ def main():
     import jax.numpy as jnp
     import numpy as np
     from dfbench.problems.uifo.uifo_problem import UIFOProblem
-    from differometor.utils import sigmoid_bounding
 
     import differometor_fast as dff
     from differometor_fast import reference as R
+    from differometor_fast.utils import sigmoid_bounding
 
     prob = UIFOProblem(size=3, topology_seed=a.seed)
     cores = {v: dff.make_eval_core(prob, **options(v)) for v in a.variants}

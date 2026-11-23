@@ -1,12 +1,18 @@
 # differometor-fast
 
-A drop-in, exact and faster solver for [Differometor](https://github.com/artificial-scientist-lab/Differometor),
-the differentiable frequency-domain interferometer simulator of the Artificial Scientist Lab,
-with an integration for the UIFO problem of [dfbench](https://github.com/artificial-scientist-lab/Differometor-Benchmark).
+A fast, differentiable frequency-domain interferometer simulator: carrier fields, signal
+sidebands and quantum noise of a setup, with gradients, under `jax.jit`, `jax.grad` and
+`jax.vmap` or without JAX at all. It has the API of
+[Differometor](https://github.com/artificial-scientist-lab/Differometor) (Artificial Scientist
+Lab), whose setups, components and builder it includes, so `import differometor_fast as df`
+replaces `import differometor as df`; it does not need the differometor package. An
+integration for the UIFO problem of
+[dfbench](https://github.com/artificial-scientist-lab/Differometor-Benchmark) is optional.
 
-The physics is differometor's: the package imports its build arrays, component and linking
-functions and constants, and solves the same carrier, signal and quantum-noise systems. The
-default engine changes the linear algebra schedule. On an H100 the default engine evaluates
+The model is [Finesse 3](https://finesse.ifosim.org)'s: matrix entries equal Finesse's to
+7e-13 on the 34 setups of the reference suite ([Physics](#physics-checked-against-finesse-3)).
+The engines solve its carrier, signal and quantum-noise systems with a sparse schedule and
+iterative refinement. On an H100 the default engine evaluates
 `value_and_grad` of the dfbench UIFO objective at **13–21× the throughput** of differometor
 0.0.5, with **~37× less temporary memory**. On differometor's own Voyager and aLIGO setups a
 jitted `value_and_grad` with 100 frequencies on CPU is 5–12× faster. It also matches a refined reference *more closely*
@@ -15,32 +21,33 @@ than differometor does (see [Accuracy](#accuracy-a-finding-about-differometor-it
 ## Install
 
 ```bash
-pip install differometor-fast
-pip install "differometor-fast[dfbench]"   # + dfbench==0.3.3 for the Objective integration
+pip install differometor-fast              # numpy and jax >=0.9.0.1
+pip install "differometor-fast[dfbench]"   # + dfbench==0.3.3 (and differometor) for the Objective integration
 ```
+
+`visualize_setup` needs Plotly (`pip install plotly`).
 
 Until the first PyPI release, install from the repository:
 `pip install "differometor-fast @ git+https://github.com/SebastianBoehler/differometor-fast"`.
-Source installs build the native CPU kernel with a C++17 compiler on macOS and Linux
-(arm64 and x86_64). With no compiler, the install succeeds and uses the JAX engine.
 For a GPU, install the CUDA build of jax that matches your system (e.g.
-`pip install "jax[cuda12]"`). The package enables `jax_enable_x64`, as differometor does. Importing
+`pip install "jax[cuda12]"`). The package enables `jax_enable_x64`. Importing
 it does not import JAX; JAX loads when a JAX path is first used ([docs/host.md](docs/host.md)).
 
-## Quick start: replace the import
+## Quick start
 
 ```python
-import differometor_fast as df          # was: import differometor as df
-from differometor import setups
+import numpy as np
+import differometor_fast as df
 
-S, pairs = setups.voyager()
+S, pairs = df.setups.voyager()          # or build your own: S = df.Setup(); S.add("laser", "l0", power=1); ...
+frequencies = np.geomspace(5, 5000, 100)
 carrier, signal, noise, *ports = df.run(S, [("f", "frequency")], frequencies)
 ```
 
-`differometor_fast` has differometor's top-level names. `simulate`, `run_simulation_step`, `run`
-and `run_setups` solve with the fast engine; `Setup`, `run_build_step`, `visualize_setup` and the
-detector functions are differometor's own (the builder runs in NumPy). Inputs, outputs and
-shapes are the same.
+`df.setups` (`Setup`, `voyager`, `aligo`, `uifo`), `df.components`, `df.build` and `df.utils`
+describe and build an interferometer; `run_build_step` turns a setup into arrays, and
+`simulate`, `run_simulation_step`, `run` and `run_setups` solve them. Names, inputs, outputs and
+shapes are differometor's ([Migrating from differometor](#migrating-from-differometor)).
 
 A call outside `jit`, `grad` and `vmap`, like the `df.run` above, is solved on the host in
 NumPy: nothing is traced or compiled. On an M4 Max, process start to the first result of
@@ -53,7 +60,7 @@ For optimisation, close over the build arrays and pass only the optimized parame
 
 ```python
 arrays, *_ = df.run_build_step(S, [("f", "frequency")], frequencies, pairs)
-x0 = df.initial_parameters(arrays)       # differometor leaves optimized_parameters=None here
+x0 = df.initial_parameters(arrays)       # the build leaves optimized_parameters=None here
 arrays.pop("optimized_parameters")
 
 @jax.jit
@@ -64,31 +71,17 @@ def loss(x):
 ```
 
 A call whose index arrays are traced (`jax.jit(df.simulate)(**arrays)`) still works: it falls
-back to differometor's solver and warns.
-
-Code that imports differometor directly can be switched without edits:
-
-```python
-import differometor_fast as dff
-dff.patch_differometor()                # differometor.simulate / run / run_simulation_step use the fast engine
-with dff.patch_differometor():          # or only inside a block
-    differometor.run(S, [("f", "frequency")], frequencies)
-dff.unpatch_differometor()
-```
-
-Names bound before patching (`from differometor import simulate`) keep the original.
-`dff.set_simulate_options(kind="dense")` selects the dense fallback engine for the drop-in
-functions; `dff.fast_simulate(kind=..., carrier_refine=..., core_refine=..., **arrays)` takes
-the options per call.
+back to the dense solver and warns. `df.set_simulate_options(kind="dense")` selects the dense
+fallback engine; `df.fast_simulate(kind=..., carrier_refine=..., core_refine=..., **arrays)`
+takes the options per call.
 
 ### Without JAX
 
 ```python
 import numpy as np
 import differometor_fast as df
-from differometor import setups
 
-S, pairs = setups.aligo()
+S, pairs = df.setups.aligo()
 arrays, ports, *_ = df.run_build_step(S, [("f", "frequency")], np.logspace(1, 3.7, 100)[None], pairs)
 x = df.initial_parameters(arrays).real
 arrays.pop("optimized_parameters")
@@ -107,13 +100,7 @@ about 70 ms. Details and limits: [docs/host.md](docs/host.md).
 default device and keeps every `simulate` call in JAX, including concrete ones. Without a GPU
 backend it warns and continues on the CPU. See [docs/gpu.md](docs/gpu.md).
 
-### CPU engine profiles
-
-`profile="default"` uses the native kernel for supported CPU simulations, including
-eager calls and `jit`, `grad`, and `vmap`. Forward-mode and higher derivatives use JAX
-for derivative calculations. The JAX engine also handles accelerators and setups the
-native kernel does not cover. Choose `df.configure(profile="jax")` or set
-`DIFFEROMETOR_FAST_PROFILE=jax` to use the JAX engine for all calls.
+### CPU cold-start profile
 
 ```python
 import differometor_fast as df
@@ -126,19 +113,77 @@ profile moves sparse LU levels to NumPy callbacks and reduces XLA compilation wo
 official single-core START Hack UIFO benchmark, first evaluation fell from **18.83 s to 3.49 s**.
 Warm evaluation rose from **70 ms to 281 ms**. See [docs/cold-start.md](docs/cold-start.md).
 
-The `cold-fused` profile combines the cold compiler settings with fused host callbacks.
-It can use the NumPy kernel when the native library is absent. In the official single-CPU START Hack
-benchmarks (Docker on an M4 Max), first evaluation took **0.34 s on aLIGO** (Differometor 13.9 s)
-and **0.45 s on the UIFO grid** (Differometor 42.1 s). Warm evaluation took 5.0 ms and 37.5 ms.
-This profile supports first-order reverse mode. See [docs/cold-start.md](docs/cold-start.md).
+The experimental `cold-fused` profile runs the whole simulation and its reverse pass as two
+NumPy host callbacks, so JAX compiles almost nothing. In the official single-CPU START Hack
+benchmarks (Docker on an M4 Max), first evaluation took **0.34 s on aLIGO** (differometor 13.9 s)
+and **0.45 s on the UIFO grid** (differometor 42.1 s); warm evaluation took 5.0 ms and 37.5 ms.
+First-order reverse mode only, one carrier row.
+
+## Defaults
+
+Every default is the fastest and most accurate choice the package has. The options are for
+debugging and for hardware; none of them changes the model.
+
+| option | default | what the default does | alternatives |
+|---|---|---|---|
+| `configure(profile=...)`, `DIFFEROMETOR_FAST_PROFILE` | `"default"` | the engine for calls under `jit` / `grad` / `vmap` | `"cold"`, `"cold-host"`, `"cold-fused"`: less compilation, for short runs ([docs/cold-start.md](docs/cold-start.md)) |
+| `configure(eager=...)`, `DIFFEROMETOR_FAST_EAGER` | `"host"` | a `simulate` call with concrete inputs is solved on the host (native kernel or NumPy): nothing is traced or compiled | `"jax"`: the JAX engine, eagerly |
+| `configure(device=...)`, `DIFFEROMETOR_FAST_DEVICE` | `"auto"` | JAX's default device; concrete calls on the host | `"cpu"`, `"gpu"` (every call in JAX on the first GPU, [docs/gpu.md](docs/gpu.md)) |
+| `configure(build=...)`, `DIFFEROMETOR_FAST_BUILD` | `"numpy"` | `run_build_step` computes in NumPy (5 ms instead of 0.4 s) | `"jax"`: eager JAX |
+| `make_uifo_problem(fast_build=...)` | `True` | a dfbench `UIFOProblem` is constructed with this package's builder and host engine (0.4 s instead of 8 s) | `False`: dfbench's own construction with the differometor package |
+| `set_simulate_options(kind=...)` | `"root"` | sparse LU with a dense pivoted root block | `"dense"`: dense pivoted LU, for the bands below 10 Hz ([docs/bands.md](docs/bands.md)) |
+| `enable_startup_caches()` | off | nothing is written to disk | on: persistent XLA compilation cache ([docs/performance.md](docs/performance.md)) |
+
+The model has no option: every build is Finesse 3's model
+([Physics](#physics-checked-against-finesse-3)).
+
+## Migrating from differometor
+
+Change the import; the names and signatures are the same.
+
+| differometor | differometor-fast |
+|---|---|
+| `import differometor as df` | `import differometor_fast as df` |
+| `from differometor.setups import Setup, voyager, aligo, uifo` | `from differometor_fast.setups import ...` |
+| `from differometor.simulate import run, run_build_step, simulate` | `from differometor_fast.simulate import ...` |
+| `from differometor.components import power_detector, signal_detector` | `from differometor_fast.components import ...` |
+| `from differometor.utils import sigmoid_bounding, calculate_sensitivities` | `from differometor_fast.utils import ...` |
+| `from differometor.build import build, LINKING_FUNCTIONS` | `from differometor_fast.build import ...` |
+
+What changes:
+
+* **Results.** The model is Finesse 3's, which differs from differometor 0.0.5's in four places
+  ([Physics](#physics-checked-against-finesse-3)): strain transfer functions and quantum noise
+  of the stock setups move by less than 1e-9, laser-noise couplings by up to 8 %, and a setup
+  with an open port of a directional beamsplitter or a `nothing` gains its vacuum noise. The
+  solves are refined, so results are also closer to the exact solution of the model
+  ([Accuracy](#accuracy-a-finding-about-differometor-itself)).
+* **Array types.** In a process that has not imported JAX, the build and concrete `simulate`
+  calls return NumPy arrays; once JAX is imported they return JAX arrays.
+* **`jit`.** Close over the build arrays and pass only `optimized_parameters` through `jit`
+  (see above); `run_simulation_step(arrays, jit_simulation=True)` does that for you.
+
+Code that must keep importing the differometor package (a library you do not control) can be
+routed through this one; this is the only feature that needs differometor installed:
+
+```python
+import differometor_fast as dff
+dff.patch_differometor()                # differometor.simulate / run / run_build_step / run_simulation_step
+with dff.patch_differometor():          # or only inside a block
+    differometor.run(S, [("f", "frequency")], frequencies)
+dff.unpatch_differometor()
+```
+
+Names bound before patching (`from differometor import simulate`) keep the original. Setups
+made by either package build in both.
 
 ## Scope
 
-* **Drop-in functions.** Checked against differometor's pipeline with 3 float64 refinement steps
-  per dense solve on the Voyager and aLIGO setups, in space-, amplitude- and frequency-modulation
+* **`simulate` and `run`.** Checked against the dense solver with 3 float64 refinement steps
+  per solve on the Voyager and aLIGO setups, in space-, amplitude- and frequency-modulation
   mode, for frequency sweeps of 1, 7, 50 (1–10 Hz) and 100 points and for carrier (tuning) sweeps:
   carrier, signal and noise within 1e-11, gradients within 1e-11 (`tests/test_dropin.py`). Tested
-  with differometor 0.0.5 and 0.0.6 (which changed only plotting) and jax 0.9.0.1 and 0.12.0.1.
+  with jax 0.9.0.1 and 0.12.0.1; the regression tests compare with differometor 0.0.5.
 * **dfbench UIFO.** Verified on `UIFOProblem(size=3)` with `sensitivity_qamplfreq_noise`, 50
   frequencies, dfbench 0.3.3 and jax 0.9.0.1, on these grids:
   * dfbench's default broadband grid (20–5000 Hz): every engine;
@@ -292,22 +337,24 @@ differometor's own error. An unmodified optimizer package also ran on the fast O
 
 ## Physics: checked against Finesse 3
 
-differometor's components are modelled on [Finesse](https://finesse.ifosim.org). Compared
-entry by entry with Finesse 3.0.2 (`differometor_fast.finesse_reference`, 34 setups in
-`scripts/finesse_suite.py`), differometor's matrices agree to 1e-10 or better with four
-exceptions, all in differometor's builder:
+The components follow [Finesse](https://finesse.ifosim.org), and every build is compared with
+Finesse 3.0.2 entry by entry (`differometor_fast.finesse_reference`, 34 setups in
+`scripts/finesse_suite.py`: Fabry-Perot, Michelson, recycled Michelson, aLIGO, Voyager, random
+UIFO topologies and probe setups, each with a strain, a laser-amplitude and a laser-frequency
+signal): **matrix entries equal Finesse's to 7e-13** (2e-10 on Voyager, where Finesse's own
+float64 carrier limits the comparison), no entry exists on one side only, and outputs agree to
+1e-9 … 1e-15.
 
-| departure from Finesse | effect |
+differometor 0.0.5, from which the setups, components and builder come, departs from Finesse
+in four places, which this package corrects (`differometor_fast.physics`):
+
+| differometor 0.0.5 | effect on its results |
 |---|---|
 | lower signal sideband evaluated at +f | laser-amplitude coupling: aLIGO 3e-4 at 5 kHz, Voyager through the homodyne readout 8 % |
 | displacement-to-field coupling uses the sideband's reflection | ≤ 3e-7 once the first is fixed |
 | back surface of a tilted beamsplitter between two refractive indices | 3-5 % in powers and noise (no stock setup has one) |
 | no vacuum at open ports of directional beamsplitters and `nothing` | Voyager without its squeezer: quantum noise 25× too small |
 
-`configure(physics="finesse")` (or `run_build_step(..., physics="finesse")`,
-`make_uifo_problem(..., physics="finesse")`) builds the corrected model: matrix entries equal
-Finesse's to 7e-13 and outputs to 1e-9 … 1e-15 on every case. It is opt-in — the default
-builds exactly what differometor builds — and costs 2-10 % per call.
 [Method, the full table and the catalog](docs/accuracy.md).
 
 ## Accuracy: a finding about differometor itself
@@ -416,9 +463,9 @@ NumPy build (0.35–0.45 s per build) and nothing else: their time is JAX tracin
 compilation of the default engine. `cold-fused` removes that (first `value_and_grad` in
 0.2 s) and pays for it in warm throughput on a multi-core machine.
 
-`make_uifo_problem(..., fast_build=True)` constructs a dfbench `UIFOProblem` in 0.44 s
-instead of 8.2 s (NumPy build, host route for dfbench's Voyager reference). The build arrays
-are equal and the objective agrees to 1e-13 relative, not bit for bit, so it is opt-in.
+`make_uifo_problem(...)` constructs a dfbench `UIFOProblem` in 0.44 s instead of 8.2 s (this
+package's builder, and its host engine for dfbench's Voyager reference).
+`make_uifo_problem(..., fast_build=False)` is dfbench's own construction.
 
 ### Footprint and startup
 
@@ -465,16 +512,22 @@ pytest -m "not slow"      # unit tests, ~1 min
 ruff check . && ruff format --check .
 ```
 
-Without dfbench (`pip install -e ".[test]"`) the UIFO tests skip and the drop-in tests run.
+Without dfbench (`pip install -e ".[test]"`) the UIFO tests skip. The regression tests compare
+with the differometor package, which the `test` and `dev` extras install;
+`tests/test_standalone.py` runs the simulator with every import of it refused.
 
 * `test_parity.py`: default engine vs refined reference on 4 topologies (incl. a
   non-homodyne one and the 1428616627 saturated point), loss ≤ 1e-12, grad ≤ 1e-9,
   identical feasibility; the dense fallback and the batched (vmap) path; differometor's own
   error at the saturated point.
-* `test_dropin.py`: the drop-in functions vs the refined reference on differometor's Voyager
-  and aLIGO setups (modes, sweep lengths, carrier sweeps, gradients), `patch_differometor`,
-  the traced-array fallback and differometor's signature.
-* `test_simulate.py`: `fast_simulate` vs refined `differometor.simulate.simulate` on the
+* `test_dropin.py`: `simulate` and `run` vs the refined reference on the Voyager and aLIGO
+  setups (modes, sweep lengths, carrier sweeps, gradients), `patch_differometor`, the
+  traced-array fallback and differometor's signatures.
+* `test_physics.py`, `test_finesse.py`: the model against recorded Finesse values and (with
+  Finesse installed) against Finesse itself; an optimized signal frequency; the stock pair
+  lists; what differometor 0.0.5's model misses.
+* `test_standalone.py`: the simulator with differometor, dfbench and Plotly not importable.
+* `test_simulate.py`: `fast_simulate` vs the refined dense solver on the
   space-, amplitude- and frequency-modulation setups of a UIFO (carrier, signal, noise ≤ 1e-11).
 * `test_objective_swap.py`: the Objective-swap check above.
 * `test_baseline.py`: the default configuration's loss, gradient and violations are
@@ -487,7 +540,7 @@ Without dfbench (`pip install -e ".[test]"`) the UIFO tests skip and the drop-in
   sweep-dependence rule, and the two sparse-LU level forms against each other.
 * `test_host.py`: the host route against the JAX engine (outputs 1e-9, pullbacks 1e-8, six
   Voyager / aLIGO modes), the routing rules, linking functions, the JAX-free process, the
-  deferred differometor initializer, the device option and `fast_build`.
+  differometor package next to this one, the device option and `fast_build`.
 * `test_units.py`: the LU-solve wrapper (bitwise equal to JAX's), the sparse LU (scatter and
   elementwise level forms, all transposes), indexing helpers, scope errors, the health screen and `kind="auto"`.
 
@@ -498,7 +551,7 @@ Scripts (`scripts/`):
   JSONL file; none are shipped.
 * `bench.py`: the throughput and memory benchmark (each config in its own process).
 * `bench_matrix.py`: setup × workload matrix through the public API (eager, jit, vmap; any
-  differometor setup or dfbench UIFO topology; upstream and any checkout or profile).
+  stock setup or dfbench UIFO topology; the differometor package and any checkout or profile).
 * `bench_startup.py`: per-phase startup time (wall and CPU), peak RSS, latency and an output
   hash per footprint option, cold and warm cache ([docs/performance.md](https://github.com/SebastianBoehler/differometor-fast/blob/main/docs/performance.md)).
 * `profile_core.py`, `profile_report.py`, `bench_lean.py`: phase-attributed profiles (kernel
@@ -518,13 +571,17 @@ Scripts (`scripts/`):
   first-order reverse mode; other calls run the JAX engine.
 * In a process that never imports JAX, `run_build_step`, `simulate` and `run` return NumPy
   arrays. They return JAX arrays as soon as JAX is imported.
-* The grid registry applies to the dfbench integration only; the drop-in functions accept any
-  setup and sweep differometor builds.
-* Not bitwise identical to differometor. It is closer to the refined reference than
-  differometor is. On GPU, scatter-add ordering can add run-to-run noise at ~1e-16.
+* The grid registry applies to the dfbench integration only; `simulate` accepts any setup and
+  sweep the builder builds.
+* Results differ from differometor's: the model is Finesse's, and the solves are refined
+  ([Migrating from differometor](#migrating-from-differometor)). On GPU, scatter-add ordering
+  can add run-to-run noise at ~1e-16.
+* The carrier's reflection in a displacement-to-field coupling uses the incidence angle and
+  the refractive index the setup is built with; if an optimizer moves them, that matrix entry
+  is off by `2·tuning·f/f0` times the change of `n·cos(angle)` (below 6e-11).
 * The fast engine needs concrete (non-traced) build arrays. `optimized_parameters` may be
-  traced, batched and differentiated. The drop-in `simulate` falls back to differometor's
-  solver for traced arrays; `fast_simulate` raises.
+  traced, batched and differentiated. `simulate` falls back to the dense solver for traced
+  arrays; `fast_simulate` raises.
 * `run_simulation_step(..., jit_simulation=True)` compiles once per built setup, because the
   arrays are closed over (differometor reuses one compilation across setups of equal shapes).
 * The ampl/freq sharing guard compares structure and values at 3 random points; it is not
@@ -534,8 +591,9 @@ Scripts (`scripts/`):
 
 ## Credits and license
 
-differometor-fast is MIT-licensed (see `LICENSE`). It builds on **Differometor**
-(© 2025 Artificial Scientist Lab, MIT) and integrates with **dfbench** (© 2025 Artificial
-Scientist Lab, MIT). Parts of the engine follow differometor's `simulate.py` closely; see
-`NOTICE` for the attribution and the reproduced license. If you use this backend, please
-cite Differometor as its authors ask.
+differometor-fast is MIT-licensed (see `LICENSE`). Its setups, components, builder and
+utilities are those of **Differometor** 0.0.5 (© 2025 Artificial Scientist Lab, MIT), included
+with marked changes, and parts of the engine follow differometor's `simulate.py` closely; see
+`NOTICE` for the attribution and the reproduced license. It integrates with **dfbench**
+(© 2025 Artificial Scientist Lab, MIT). If you use this simulator, please cite Differometor
+as its authors ask.

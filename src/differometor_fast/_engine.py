@@ -24,8 +24,6 @@ from __future__ import annotations
 import jax
 import jax.numpy as jnp
 import numpy as np
-from differometor.build import LINKING_FUNCTIONS
-from differometor.components import F0, H_PLANCK, UNIT_VACUUM
 from jax import lax, vmap
 
 from . import _indexing as C
@@ -35,6 +33,8 @@ from ._entries import eval_entries, make_entry_plan
 from ._linalg import loop_refined, lu_solve
 from ._lru import LRU
 from ._shared import shared
+from .build import LINKING_FUNCTIONS
+from .components import F0, H_PLANCK, UNIT_VACUUM
 
 KINDS = ("root", "dense")
 CARRIER_REFINE = 3  # refinement steps on the carrier solve

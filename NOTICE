@@ -1,22 +1,33 @@
 differometor-fast
 Copyright (c) 2026 Sebastian Boehler. Licensed under the MIT License (see LICENSE).
 
-This project is an alternative solver backend for Differometor
+This project includes code from Differometor
 (https://github.com/artificial-scientist-lab/Differometor), the differentiable
 frequency-domain interferometer simulator by the Artificial Scientist Lab.
-It depends on differometor 0.0.5 at run time and reuses its model: the build arrays
-produced by differometor.simulate.run_build_step, its component and linking
-functions, and its physical constants are imported from differometor itself.
+It does not depend on the differometor package at run time.
 
-Portions of src/differometor_fast/_engine.py are derived from
-differometor/simulate.py (differometor 0.0.5): the parameter expansion
+Copied from differometor 0.0.5 with the changes marked "differometor-fast:" in each
+file (the array namespace import, the linking-function registry, the import of
+Plotly, and the angle of the reflection at the back surface of a beamsplitter):
+
+  src/differometor_fast/components.py   from differometor/components.py
+  src/differometor_fast/setups.py       from differometor/setups.py
+  src/differometor_fast/build.py        from differometor/build.py
+  src/differometor_fast/utils.py        from differometor/utils.py
+  src/differometor_fast/plot.py         from differometor/plot.py
+  src/differometor_fast/_dense.py       from differometor/simulate.py (simulate and its helpers)
+
+Derived from differometor 0.0.5: src/differometor_fast/dropin.py follows
+differometor/simulate.py in the signatures and bodies of run_build_step,
+run_simulation_step, run and run_setups. Portions of src/differometor_fast/_engine.py
+are derived from differometor/simulate.py: the parameter expansion
 (expand_parameters), the carrier scaling and sideband-conjugation rules of the
 signal matrix, the detector-selection construction with homodyne phases, and the
 quantum-noise amplitude formula. They are re-expressed for a sparse schedule but
 follow the original's semantics line by line. The cold profile's entries in
 src/differometor_fast/_components.py adapt the surface, right-side force and
-right-side optomechanical functions from differometor/components.py. Those
-portions are used under the following license:
+right-side optomechanical functions from differometor/components.py. All of the
+above is used under the following license:
 
 ------------------------------------------------------------------------------
 MIT License

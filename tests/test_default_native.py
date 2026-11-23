@@ -6,10 +6,9 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
-from differometor import setups
 
 import differometor_fast as dff
-from differometor_fast import _fused, _native, _profile, dropin
+from differometor_fast import _fused, _native, _profile, dropin, setups
 
 
 def _build():

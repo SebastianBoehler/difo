@@ -31,7 +31,7 @@ def _entries(a, prefix, indices_key, values, extra, keep_dense):
 
 class Plan:
     def __init__(self, a):
-        from differometor.components import F0, H_PLANCK, UNIT_VACUUM
+        from .components import F0, H_PLANCK, UNIT_VACUUM
 
         cm = np.asarray(a["carrier_matrix"])
         sm = np.asarray(a["signal_matrix"])
