@@ -22,7 +22,8 @@ pip install "differometor-fast[dfbench]"   # + dfbench==0.3.3 for the Objective 
 Until the first PyPI release, install from the repository:
 `pip install "differometor-fast @ git+https://github.com/SebastianBoehler/differometor-fast"`.
 For a GPU, install the CUDA build of jax that matches your system (e.g.
-`pip install "jax[cuda12]"`). The package enables `jax_enable_x64` on import; differometor does as well.
+`pip install "jax[cuda12]"`). The package enables `jax_enable_x64`, as differometor does. Importing
+it does not import JAX; JAX loads when a JAX path is first used ([docs/host.md](docs/host.md)).
 
 ## Quick start: replace the import
 
@@ -36,8 +37,14 @@ carrier, signal, noise, *ports = df.run(S, [("f", "frequency")], frequencies)
 
 `differometor_fast` has differometor's top-level names. `simulate`, `run_simulation_step`, `run`
 and `run_setups` solve with the fast engine; `Setup`, `run_build_step`, `visualize_setup` and the
-detector functions are differometor's own (the cold profile runs the builder in NumPy). Inputs,
-outputs and shapes are the same.
+detector functions are differometor's own (the builder runs in NumPy). Inputs, outputs and
+shapes are the same.
+
+A call outside `jit`, `grad` and `vmap`, like the `df.run` above, is solved on the host in
+NumPy: nothing is traced or compiled. On an M4 Max, process start to the first result of
+`simulate` on Voyager with 100 frequencies takes **0.05 s** (differometor 4.5 s, this package
+before the host route 6.1 s), and each later call **4.5 ms** (261 ms and 373 ms). See
+[First call and eager calls](#first-call-and-eager-calls).
 
 For optimisation, close over the build arrays and pass only the optimized parameters through
 `jit`, `grad` or `vmap` (the engine builds its sparse plans from the concrete index arrays):
@@ -71,6 +78,32 @@ Names bound before patching (`from differometor import simulate`) keep the origi
 `dff.set_simulate_options(kind="dense")` selects the dense fallback engine for the drop-in
 functions; `dff.fast_simulate(kind=..., carrier_refine=..., core_refine=..., **arrays)` takes
 the options per call.
+
+### Without JAX
+
+```python
+import numpy as np
+import differometor_fast as df
+from differometor import setups
+
+S, pairs = setups.aligo()
+arrays, ports, *_ = df.run_build_step(S, [("f", "frequency")], np.logspace(1, 3.7, 100)[None], pairs)
+x = df.initial_parameters(arrays).real
+arrays.pop("optimized_parameters")
+(carrier, signal, noise), pullback = df.host.simulate_with_pullback(x, arrays)
+gradient = pullback((np.zeros_like(carrier), np.zeros_like(signal), 1 / noise / noise.size))
+```
+
+`df.host.simulate` and `df.host.simulate_with_pullback` are the host engine's NumPy API.
+`pullback` equals `jax.vjp(simulate, x)[1]`. A process that uses only these, `run_build_step`
+and concrete `simulate` calls never imports JAX: import, build, first value and gradient take
+about 70 ms. Details and limits: [docs/host.md](docs/host.md).
+
+### Device
+
+`df.configure(device="gpu")` (or `DIFFEROMETOR_FAST_DEVICE=gpu`) makes the first GPU JAX's
+default device and keeps every `simulate` call in JAX, including concrete ones. Without a GPU
+backend it warns and continues on the CPU. See [docs/gpu.md](docs/gpu.md).
 
 ### CPU cold-start profile
 
@@ -308,6 +341,53 @@ space), differometor takes 1.38 s and 4.5 GB of temporary memory, and the defaul
 takes 0.037 s and 0.17 GB, about 37× faster. On CPU the temporary memory at batch 4 drops
 from 17.4 GB to 0.62 GB.
 
+### First call and eager calls
+
+`scripts/bench_matrix.py`: a fresh process per cell, public API only, 100 frequencies unless
+noted, Apple M4 Max (14 cores), jax 0.9.0.1. Each cell is *process start to first result*
+(import + build + first call), then the warm median with a new parameter vector per call
+(eager call, `value_and_grad`), or the batched throughput at batch 8. "before" is the package
+at `8b9f52d`.
+
+| setup | workload | differometor 0.0.5 | before | default profile | cold-fused |
+|---|---|---:|---:|---:|---:|
+| voyager | eager | 4.46 s / 261 ms | 6.06 s / 373 ms | 0.05 s / 4.46 ms | 0.16 s / 4.54 ms |
+| voyager | jit | 2.90 s / 51.8 ms | 2.54 s / 4.58 ms | 2.14 s / 4.61 ms | 0.22 s / 9.55 ms |
+| voyager | vmap | 3.69 s / 20/s | 3.11 s / 268/s | 2.65 s / 256/s | 0.34 s / 71/s |
+| voyager:frequency_modulation | eager | 4.52 s / 250 ms | 6.11 s / 380 ms | 0.05 s / 4.15 ms | 0.16 s / 4.38 ms |
+| voyager:frequency_modulation | jit | 2.71 s / 44.2 ms | 2.50 s / 4.49 ms | 2.27 s / 4.41 ms | 0.22 s / 8.89 ms |
+| voyager:frequency_modulation | vmap | 3.44 s / 24/s | 3.07 s / 280/s | 2.72 s / 280/s | 0.34 s / 77/s |
+| aligo | eager | 4.65 s / 201 ms | 6.27 s / 339 ms | 0.04 s / 2.92 ms | 0.16 s / 3.01 ms |
+| aligo | jit | 3.00 s / 13.2 ms | 2.37 s / 3.57 ms | 1.97 s / 3.6 ms | 0.22 s / 6.56 ms |
+| aligo | vmap | 3.53 s / 55/s | 3.32 s / 328/s | 2.44 s / 341/s | 0.30 s / 108/s |
+| aligo:amplitude_modulation | eager | 4.75 s / 202 ms | 6.03 s / 302 ms | 0.04 s / 2.78 ms | 0.15 s / 2.88 ms |
+| aligo:amplitude_modulation | jit | 2.73 s / 12.9 ms | 2.13 s / 3.45 ms | 1.71 s / 3.41 ms | 0.23 s / 6.31 ms |
+| aligo:amplitude_modulation | vmap | 3.48 s / 69/s | 2.69 s / 368/s | 2.09 s / 363/s | 0.31 s / 115/s |
+| aligo@30 | eager | 4.76 s / 186 ms | 6.30 s / 331 ms | 0.04 s / 1.87 ms | 0.15 s / 1.92 ms |
+| aligo@30 | jit | 2.72 s / 3.96 ms | 2.52 s / 1.22 ms | 2.06 s / 1.21 ms | 0.21 s / 3.99 ms |
+| aligo@30 | vmap | 3.41 s / 210/s | 2.94 s / 989/s | 2.43 s / 1055/s | 0.28 s / 171/s |
+| voyager-tuning | eager | 4.89 s / 271 ms | 6.61 s / 515 ms | 6.58 s / 439 ms | 1.18 s / 143 ms |
+| voyager-tuning | jit | 3.26 s / 58.1 ms | 3.82 s / 13.6 ms | 3.30 s / 13.1 ms | 0.48 s / 51.4 ms |
+| voyager-tuning | vmap | 4.76 s / 15/s | 4.51 s / 65/s | 5.12 s / 46/s | 1.53 s / 20/s |
+| uifo:3:1491006541 | eager | 5.33 s / 1.96e+03 ms | 7.94 s / 755 ms | 0.10 s / 37.4 ms | 0.24 s / 29.1 ms |
+| uifo:3:1491006541 | jit | 4.85 s / 1.95e+03 ms | 4.85 s / 21.8 ms | 4.19 s / 21.3 ms | 0.41 s / 63.9 ms |
+| uifo:3:1491006541 | vmap | 57.73 s / 0.191/s | 5.65 s / 45/s | 6.06 s / 47/s | 1.04 s / 11/s |
+| uifo:3:42 | eager | 6.64 s / 3.42e+03 ms | 9.08 s / 818 ms | 0.12 s / 45.1 ms | 0.46 s / 39.3 ms |
+| uifo:3:42 | jit | 5.17 s / 2.12e+03 ms | 5.91 s / 43.9 ms | 4.11 s / 20 ms | 0.48 s / 66.7 ms |
+
+`uifo:SIZE:SEED` is the quantum-noise setup of a dfbench UIFO topology; dfbench's problem
+construction is not included in those cells. `voyager-tuning` is a carrier sweep, which the
+host route does not cover.
+
+The eager rows are the host route. The jit and vmap rows of the default profile gain the
+NumPy build (0.35–0.45 s per build) and nothing else: their time is JAX tracing and XLA
+compilation of the default engine. `cold-fused` removes that (first `value_and_grad` in
+0.2 s) and pays for it in warm throughput on a multi-core machine.
+
+`make_uifo_problem(..., fast_build=True)` constructs a dfbench `UIFOProblem` in 0.44 s
+instead of 8.2 s (NumPy build, host route for dfbench's Voyager reference). The build arrays
+are equal and the objective agrees to 1e-13 relative, not bit for bit, so it is opt-in.
+
 ### Footprint and startup
 
 Before the first evaluation, a CPU process used to spend ~43 s per topology. XLA compilation
@@ -373,6 +453,9 @@ Without dfbench (`pip install -e ".[test]"`) the UIFO tests skip and the drop-in
   and guard memos, and a hash-seed-independent lowering, all bitwise against the default.
 * `test_lean.py`: the static share proofs (and their rejection of real differences), the exact
   sweep-dependence rule, and the two sparse-LU level forms against each other.
+* `test_host.py`: the host route against the JAX engine (outputs 1e-9, pullbacks 1e-8, six
+  Voyager / aLIGO modes), the routing rules, linking functions, the JAX-free process, the
+  deferred differometor initializer, the device option and `fast_build`.
 * `test_units.py`: the LU-solve wrapper (bitwise equal to JAX's), the sparse LU (scatter and
   elementwise level forms, all transposes), indexing helpers, scope errors, the health screen and `kind="auto"`.
 
@@ -382,6 +465,8 @@ Scripts (`scripts/`):
   GPU job with PASS/FAIL gate, shardable, resumable). Design points can be added from a
   JSONL file; none are shipped.
 * `bench.py`: the throughput and memory benchmark (each config in its own process).
+* `bench_matrix.py`: setup × workload matrix through the public API (eager, jit, vmap; any
+  differometor setup or dfbench UIFO topology; upstream and any checkout or profile).
 * `bench_startup.py`: per-phase startup time (wall and CPU), peak RSS, latency and an output
   hash per footprint option, cold and warm cache ([docs/performance.md](https://github.com/SebastianBoehler/differometor-fast/blob/main/docs/performance.md)).
 * `profile_core.py`, `profile_report.py`, `bench_lean.py`: phase-attributed profiles (kernel
@@ -396,6 +481,11 @@ Scripts (`scripts/`):
 * Verified scope only: see [Scope](#scope). Below ~10 Hz the static-pivot growth at
   deep designs exceeds what core refinement can correct, and the build-time health
   screen does not detect it. Those bands are verified for `kind="dense"` only.
+* The host route (concrete `simulate` calls, `differometor_fast.host`) uses the same
+  static-pivot sparse LU and shares the limit above. It covers one carrier row and
+  first-order reverse mode; other calls run the JAX engine.
+* In a process that never imports JAX, `run_build_step`, `simulate` and `run` return NumPy
+  arrays. They return JAX arrays as soon as JAX is imported.
 * The grid registry applies to the dfbench integration only; the drop-in functions accept any
   setup and sweep differometor builds.
 * Not bitwise identical to differometor. It is closer to the refined reference than

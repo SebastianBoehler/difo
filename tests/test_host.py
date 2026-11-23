@@ -314,3 +314,31 @@ def test_lazy_stand_ins_do_not_import_jax_for_introspection():
     assert not hasattr(module, "__wrapped__")
     assert "lazy module" in repr(module)
     assert _lazy.loaded() and not _lazy.is_tracer(1.0)
+
+
+def test_fast_build_matches_dfbench_construction():
+    from conftest import problem
+    from differometor.utils import sigmoid_bounding
+
+    seed = 1491006541
+    plain = problem(seed)
+    fast = dff.make_uifo_problem(size=3, topology_seed=seed, fast_build=True)
+    assert type(fast) is type(plain)
+    for a, b in zip(jax.tree.leaves(fast._target_sensitivities), jax.tree.leaves(plain._target_sensitivities)):
+        assert rel(a, b) < 1e-9
+    for which in ("_q_arrays", "_ampl_arrays", "_freq_arrays"):
+        built, want = getattr(fast, which), getattr(plain, which)
+        assert built.keys() == want.keys()
+        for key, value in want.items():
+            if value is None or key == "linking_function_indices":  # the registry grows with every build
+                continue
+            assert isinstance(built[key], jax.Array) and built[key].dtype == value.dtype
+            np.testing.assert_allclose(np.asarray(built[key]), np.asarray(value), rtol=4e-16, atol=0)
+    x = sigmoid_bounding(jnp.asarray(np.random.default_rng(0).normal(0, 2, plain.n_params)), jnp.asarray(plain.bounds))
+    assert abs(float(fast.objective_function(x)) - float(plain.objective_function(x))) < 1e-9 * abs(
+        float(plain.objective_function(x))
+    )
+    import dfbench.problems.uifo.uifo_problem as up
+    from differometor.simulate import run_build_step, run_setups
+
+    assert up.run_build_step is run_build_step and up.run_setups is run_setups  # restored
