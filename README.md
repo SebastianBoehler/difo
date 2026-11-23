@@ -21,6 +21,8 @@ pip install "differometor-fast[dfbench]"   # + dfbench==0.3.3 for the Objective 
 
 Until the first PyPI release, install from the repository:
 `pip install "differometor-fast @ git+https://github.com/SebastianBoehler/differometor-fast"`.
+Source installs build the native CPU kernel with a C++17 compiler on macOS and Linux
+(arm64 and x86_64). With no compiler, the install succeeds and uses the JAX engine.
 For a GPU, install the CUDA build of jax that matches your system (e.g.
 `pip install "jax[cuda12]"`). The package enables `jax_enable_x64`, as differometor does. Importing
 it does not import JAX; JAX loads when a JAX path is first used ([docs/host.md](docs/host.md)).
@@ -105,7 +107,13 @@ about 70 ms. Details and limits: [docs/host.md](docs/host.md).
 default device and keeps every `simulate` call in JAX, including concrete ones. Without a GPU
 backend it warns and continues on the CPU. See [docs/gpu.md](docs/gpu.md).
 
-### CPU cold-start profile
+### CPU engine profiles
+
+`profile="default"` uses the native kernel for supported CPU simulations, including
+eager calls and `jit`, `grad`, and `vmap`. Forward-mode and higher derivatives use JAX
+for derivative calculations. The JAX engine also handles accelerators and setups the
+native kernel does not cover. Choose `df.configure(profile="jax")` or set
+`DIFFEROMETOR_FAST_PROFILE=jax` to use the JAX engine for all calls.
 
 ```python
 import differometor_fast as df
@@ -118,11 +126,11 @@ profile moves sparse LU levels to NumPy callbacks and reduces XLA compilation wo
 official single-core START Hack UIFO benchmark, first evaluation fell from **18.83 s to 3.49 s**.
 Warm evaluation rose from **70 ms to 281 ms**. See [docs/cold-start.md](docs/cold-start.md).
 
-The experimental `cold-fused` profile runs the whole simulation and its reverse pass as two
-NumPy host callbacks, so JAX compiles almost nothing. In the official single-CPU START Hack
-benchmarks (Docker on an M4 Max), first evaluation took **0.34 s on aLIGO** (upstream 13.9 s)
-and **0.45 s on the UIFO grid** (upstream 42.1 s); warm evaluation took 5.0 ms and 37.5 ms.
-First-order reverse mode only, one carrier row.
+The `cold-fused` profile combines the cold compiler settings with fused host callbacks.
+It can use the NumPy kernel when the native library is absent. In the official single-CPU START Hack
+benchmarks (Docker on an M4 Max), first evaluation took **0.34 s on aLIGO** (Differometor 13.9 s)
+and **0.45 s on the UIFO grid** (Differometor 42.1 s). Warm evaluation took 5.0 ms and 37.5 ms.
+This profile supports first-order reverse mode. See [docs/cold-start.md](docs/cold-start.md).
 
 ## Scope
 

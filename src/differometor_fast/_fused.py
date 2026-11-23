@@ -1,4 +1,4 @@
-"""``cold-fused`` profile: differometor's simulate and VJP as host callbacks.
+"""Fused CPU engine: differometor's simulate and VJP as host callbacks.
 
 The traced programs then hold only the parameter insertion, the linking functions and two
 callbacks, which removes nearly all trace, lowering and compile time on CPU. The native
@@ -10,20 +10,17 @@ number of signal rows. Both use the same model:
 * noise: ``W = S^-H s``, ``cov = S^-1 (M W)``, ``noise = sqrt(2 K sum Re(cov conj(s)))``.
 
 The reverse pass is the adjoint of each step (JAX's linear-transpose convention for complex
-values). Both backends take component derivatives from the same formulas. First-order reverse mode
-only: ``jax.jvp`` and higher derivatives are not available.
+values). Both backends take component derivatives from the same formulas.
 """
 
 from __future__ import annotations
 
 import numpy as np
-from differometor.build import LINKING_FUNCTIONS
 from differometor.components import F0, H_PLANCK, UNIT_VACUUM
 
 from . import _host_entries as H
 from . import _sparselu as SL
 from ._entries import make_entry_plan
-from ._lazy import jax, jnp, lax, vmap  # JAX loads on first use: Context itself is NumPy only
 from ._native_plan import winners
 
 _K = UNIT_VACUUM * H_PLANCK * F0 * 0.25
@@ -351,9 +348,10 @@ class Context:
 _CONTEXTS = {}
 
 
-def applicable(a) -> bool:
+def applicable(a, *, native_only=False) -> bool:
     return _native_supported(a) or (
-        np.shape(a["carrier_changing_values"])[1] == 1
+        not native_only
+        and np.shape(a["carrier_changing_values"])[1] == 1
         and np.ndim(a["noise_selection_vectors"]) == 3
         and np.shape(a["noise_selection_vectors"])[1] == 1
     )
@@ -367,42 +365,7 @@ def _context(a):
     return hit[0]
 
 
-def fused_simulate(x, a):
-    ctx = _context(a)
-    p0 = jnp.asarray(a["parameters"])
-    opi, ovi = np.asarray(a["optimized_parameter_indices"]), np.asarray(a["optimized_value_indices"])
-    row = p0[0].at[opi].set(jnp.asarray(x)[ovi].astype(p0.dtype))
-    li = np.asarray(a["linked_indices"])
-    if li.size:
-        out = vmap(lambda i, v: lax.switch(i, LINKING_FUNCTIONS, v))(
-            jnp.asarray(a["linking_function_indices"]), row[li]
-        )
-        row = row.at[np.asarray(a["indices_to_link"])].set(out.astype(row.dtype))
+def fused_simulate(x, a, *, differentiable=False):
+    from ._fused_jax import simulate
 
-    specs = (
-        jax.ShapeDtypeStruct((ctx.nc, ctx.carrier_rows), jnp.complex128),
-        jax.ShapeDtypeStruct((ctx.ns, ctx.R), jnp.complex128),
-        jax.ShapeDtypeStruct((ctx.D, ctx.R), jnp.float64),
-    )
-
-    vmap_method = "broadcast_all" if ctx._native is not None else "sequential"
-
-    @jax.custom_vjp
-    def run(p):
-        return jax.pure_callback(ctx.forward, specs, p, vmap_method=vmap_method)
-
-    def fwd(p):
-        if ctx._native is None:
-            return run(p), p
-        return jax.pure_callback(native_forward, specs, p, vmap_method=vmap_method), p
-
-    def bwd(p, cts):
-        spec = jax.ShapeDtypeStruct(p.shape, p.dtype)
-        return (jax.pure_callback(ctx.backward, spec, p, *cts, vmap_method=vmap_method),)
-
-    def native_forward(p):
-        return ctx._native.forward(p, retain=True)
-
-    run.defvjp(fwd, bwd)
-    carrier, signal, noise = run(row)
-    return carrier, signal, noise.squeeze()
+    return simulate(x, a, _context(a), differentiable=differentiable)

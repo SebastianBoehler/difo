@@ -83,8 +83,7 @@ def set_simulate_options(kind=None, carrier_refine=None, core_refine=None) -> di
     """Engine options of the drop-in ``simulate`` (see ``fast_simulate``); None keeps a value.
     Returns the previous options.
 
-    With options other than the defaults, concrete calls run the JAX engine eagerly (the host
-    route solves with the default ``root`` schedule only)."""
+    With options other than the defaults, calls use the JAX engine."""
     old = dict(_OPTIONS)
     if kind is not None and kind not in KINDS:
         raise ValueError(f"kind must be one of {KINDS}, got {kind!r}")
@@ -215,11 +214,14 @@ def _traced(arrays: dict) -> bool:
 
 def _host_route(x, arrays) -> bool:
     """Concrete inputs, default options and a setup the host engine covers."""
-    if not _profile.eager_host() or _OPTIONS != _DEFAULT_OPTIONS or _lazy.is_tracer(x):
+    if _lazy.is_tracer(x) or _OPTIONS != _DEFAULT_OPTIONS or not _profile.eager_host():
         return False
+    if _lazy.loaded() and isinstance(x, jax.Array) and x.committed:
+        if any(device.platform != "cpu" for device in x.devices()):
+            return False
     from . import _host
 
-    return _host.applicable(arrays)
+    return _host.applicable(arrays, native_only=_profile.eager_requires_native())
 
 
 # The parameter names and order must equal differometor.simulate.simulate's: run_build_step
@@ -286,11 +288,12 @@ def simulate(
             )
     if isinstance(x, np.ndarray):
         x = jax.numpy.asarray(x)
-    if _profile.fused_enabled():
+    if _lazy.is_tracer(x) and _OPTIONS == _DEFAULT_OPTIONS and _profile.fused_enabled():
         from . import _fused
 
-        if _fused.applicable(arrays):
-            return _fused.fused_simulate(x, arrays)
+        default = _profile.default_profile()
+        if _fused.applicable(arrays, native_only=default):
+            return _fused.fused_simulate(x, arrays, differentiable=default)
     from .simulate import fast_simulate
 
     return fast_simulate(optimized_parameters=x, **arrays, **_OPTIONS)

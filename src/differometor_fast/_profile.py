@@ -9,17 +9,17 @@ import os
 import warnings
 from importlib.util import find_spec
 
-from ._lazy import jax
+from ._lazy import jax, loaded
 
 _ASYNC_DISPATCH = "jax_cpu_enable_async_dispatch"
-_PROFILES = ("default", "cold", "cold-host", "cold-fused")
+_PROFILES = ("default", "jax", "cold", "cold-host", "cold-fused")
 _profile = "default"
 _requested = "default"
 _host_entries = False
 _fused = False
 _synchronous_cpu_configured = False
 _cold_level_mode = "loop"
-_eager = "host"
+_eager = None
 _build = "numpy"
 _device = "auto"
 _gpu = None
@@ -77,10 +77,13 @@ def configure(
 ) -> None:
     """Process-wide options; ``None`` keeps a setting.
 
-    profile: ``default``, ``cold``, ``cold-host`` or ``cold-fused`` for future traces.
+    profile: ``default``, ``jax``, ``cold``, ``cold-host`` or ``cold-fused`` for future traces.
 
-        ``cold-fused`` (experimental) runs the whole simulation and its reverse pass as two
-        NumPy host callbacks, so the traced programs hold a few equations.
+        ``default`` uses the native CPU engine when available and the JAX engine otherwise.
+        ``jax`` selects the JAX engine for all calls.
+
+        ``cold-fused`` enables fused host callbacks with the cold compiler settings and can
+        use either the C++ or NumPy kernel.
 
         ``cold-host`` is ``cold`` plus NumPy evaluation of the optical entries on the host with
         a hand-written reverse pass (first-order reverse mode only; no ``jax.jvp``, no
@@ -90,9 +93,9 @@ def configure(
         and synchronous CPU dispatch. Previously traced functions retain their
         compiled program. XLA startup settings last for the life of the backend.
 
-    eager: ``"host"`` (default) solves a ``simulate`` call whose inputs are all concrete in
-        NumPy on the host, without tracing or compiling; ``"jax"`` runs the JAX engine
-        eagerly, as before. Calls under ``jit``, ``grad`` or ``vmap`` are not affected.
+    eager: automatically uses the native kernel for eligible concrete CPU calls under
+        ``default``. ``"host"`` also allows the NumPy host kernel. ``"jax"`` runs the JAX
+        engine eagerly. Calls under ``jit``, ``grad`` or ``vmap`` are unaffected.
 
     build: ``"numpy"`` (default) runs differometor's builder with NumPy for ``jax.numpy``;
         ``"jax"`` runs it with eager JAX, as differometor does.
@@ -131,7 +134,7 @@ def configure(
 def _configure_profile(profile: str) -> None:
     global _profile, _requested, _host_entries, _fused, _synchronous_cpu_configured, _cold_level_mode
     if profile not in _PROFILES:
-        raise ValueError(f"profile must be 'default', 'cold', 'cold-host' or 'cold-fused', got {profile!r}")
+        raise ValueError(f"profile must be one of {_PROFILES}, got {profile!r}")
     if profile == _requested:
         return
     base = "cold" if profile.startswith("cold") else "default"
@@ -201,9 +204,31 @@ def _configure_device(device: str) -> None:
     _device = device
 
 
+def _cpu_backend() -> bool:
+    if _gpu is not None:
+        return False
+    if not loaded():
+        platforms = os.environ.get("JAX_PLATFORMS") or os.environ.get("JAX_PLATFORM_NAME")
+        if platforms:
+            return platforms.split(",")[0].strip() == "cpu"
+        if not (find_spec("jax_plugins") or find_spec("libtpu") or os.environ.get("PJRT_NAMES_AND_LIBRARY_PATHS")):
+            return True
+    selected = jax.config.jax_default_device
+    return (selected.platform if selected is not None else jax.default_backend()) == "cpu"
+
+
 def eager_host() -> bool:
-    """Concrete ``simulate`` calls run on the host (NumPy), unless a GPU is in use."""
-    return _eager == "host" and _gpu is None
+    """Whether the profile allows concrete calls to use the CPU host route."""
+    return _eager != "jax" and _requested != "jax" and _cpu_backend()
+
+
+def default_profile() -> bool:
+    return _requested == "default"
+
+
+def eager_requires_native() -> bool:
+    """Whether the default profile requires the native kernel on the host."""
+    return default_profile() and _eager != "host"
 
 
 def device() -> str:
@@ -225,8 +250,14 @@ def host_entries_enabled() -> bool:
 
 
 def fused_enabled() -> bool:
-    """``cold-fused``: simulate is one NumPy host callback and its VJP another (CPU only)."""
-    return _fused and host_entries_enabled() and _cold_level_mode == "host" and jax.default_backend() == "cpu"
+    """Whether transformed CPU calls can use the fused engine."""
+    if not default_profile():
+        return _fused and _cold_level_mode == "host" and _cpu_backend()
+    if not _cpu_backend():
+        return False
+    from . import _native
+
+    return _native.available()
 
 
 def numpy_build() -> bool:
