@@ -20,6 +20,7 @@ import JAX; it loads when a JAX path is first used, and results are JAX arrays f
 
 from __future__ import annotations
 
+import contextlib
 import inspect
 import sys
 import threading
@@ -101,27 +102,39 @@ _BUILD_MODULES = ("differometor.build", "differometor.components")
 _BUILD_LOCK = threading.Lock()
 
 
-def _numpy_build(setup, changing_pairs, changing_values, optimization_pairs, timeit):
-    """The body of ``differometor.simulate.run_build_step`` on differometor's builder, with
-    NumPy for ``jax.numpy`` in the builder and the component functions."""
+def numpy_builder():
+    """The module ``differometor.build``."""
     import importlib
 
-    start = time()
-    builder = importlib.import_module("differometor.build")
+    return importlib.import_module("differometor.build")
+
+
+@contextlib.contextmanager
+def numpy_components():
+    """Within the block differometor's builder and component functions compute with NumPy for
+    ``jax.numpy``.  Not reentrant; other threads must not call them meanwhile."""
+    numpy_builder()
     modules = [sys.modules[name] for name in _BUILD_MODULES]
     with _BUILD_LOCK:
         saved = [module.jnp for module in modules]
         for module in modules:
             module.jnp = np
         try:
-            instructions, matrices, metadata = builder.build(setup)
-            to_prepare, carrier, signal, noise = builder.pairs_to_arrays(
-                *instructions, optimization_pairs, changing_pairs
-            )
-            prepared = builder.prepare_arrays(*to_prepare, changing_values, parameters=matrices[0])
+            yield
         finally:
             for module, jnp in zip(modules, saved):
                 module.jnp = jnp
+
+
+def _numpy_build(setup, changing_pairs, changing_values, optimization_pairs, timeit):
+    """The body of ``differometor.simulate.run_build_step`` on differometor's builder, with
+    NumPy for ``jax.numpy`` in the builder and the component functions."""
+    start = time()
+    builder = numpy_builder()
+    with numpy_components():
+        instructions, matrices, metadata = builder.build(setup)
+        to_prepare, carrier, signal, noise = builder.pairs_to_arrays(*instructions, optimization_pairs, changing_pairs)
+        prepared = builder.prepare_arrays(*to_prepare, changing_values, parameters=matrices[0])
     names = simulate.__code__.co_varnames[: simulate.__code__.co_argcount]
     built = (*prepared, *matrices, *carrier, *signal, *noise)
     if len(names) != len(built):
@@ -134,7 +147,19 @@ def _numpy_build(setup, changing_pairs, changing_values, optimization_pairs, tim
     return arrays, *metadata
 
 
-def run_build_step(setup, changing_pairs=None, changing_values=None, optimization_pairs=None, timeit=False):
+def _upstream_build(setup, changing_pairs, changing_values, optimization_pairs, timeit):
+    if _profile.numpy_build() and not _lazy.is_tracer(changing_values):
+        values = None if changing_values is None else np.asarray(changing_values)
+        try:
+            return _numpy_build(setup, changing_pairs, values, optimization_pairs, timeit)
+        except Exception:  # noqa: BLE001  (an invalid setup fails the JAX build below too)
+            pass
+    return _reference().run_build_step(setup, changing_pairs, changing_values, optimization_pairs, timeit)
+
+
+def run_build_step(
+    setup, changing_pairs=None, changing_values=None, optimization_pairs=None, timeit=False, *, physics=None
+):
     """``differometor.simulate.run_build_step``: build ``setup`` into the ``simulate`` arrays.
 
     By default differometor's builder and component functions run with NumPy for
@@ -145,14 +170,29 @@ def run_build_step(setup, changing_pairs=None, changing_values=None, optimizatio
     process that has not imported JAX). NumPy and XLA may round elementary functions
     differently: the public UIFO fixture builds bit for bit, voyager differs by one ulp in a
     few matrix entries that ``simulate`` recomputes (identical outputs). If the NumPy build
-    fails, or ``changing_values`` is traced, differometor's JAX build runs instead."""
-    if _profile.numpy_build() and not _lazy.is_tracer(changing_values):
-        values = None if changing_values is None else np.asarray(changing_values)
-        try:
-            return _numpy_build(setup, changing_pairs, values, optimization_pairs, timeit)
-        except Exception:  # noqa: BLE001  (an invalid setup fails the JAX build below too)
-            pass
-    return _reference().run_build_step(setup, changing_pairs, changing_values, optimization_pairs, timeit)
+    fails, or ``changing_values`` is traced, differometor's JAX build runs instead.
+
+    physics: ``"upstream"`` builds differometor's model, ``"finesse"`` the model that agrees
+    with Finesse 3 (the lower sideband at -f, vacuum at every open port; see
+    ``differometor_fast.physics``). ``None`` takes ``configure(physics=...)``, default
+    ``"upstream"``. The arrays have the same names either way and run on every engine."""
+    physics = _profile.physics() if physics is None else physics
+    if physics not in ("upstream", "finesse"):
+        raise ValueError(f"physics must be 'upstream' or 'finesse', got {physics!r}")
+    result = _upstream_build(setup, changing_pairs, changing_values, optimization_pairs, timeit)
+    if physics == "upstream":
+        return result
+    if _lazy.is_tracer(changing_values):
+        raise ValueError("physics='finesse' needs concrete changing_values: build outside jit")
+    from .physics import finesse_arrays
+
+    if timeit:
+        seconds, (arrays, metadata) = result
+        start = time()
+        arrays = finesse_arrays(setup, arrays)
+        return seconds + time() - start, (arrays, metadata)
+    arrays, *metadata = result
+    return finesse_arrays(setup, arrays), *metadata
 
 
 def initial_parameters(simulation_arrays: dict):
