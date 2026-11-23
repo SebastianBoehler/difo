@@ -4,11 +4,12 @@ from functools import partial
 
 import jax
 import numpy as np
-from differometor.build import LINKING_FUNCTIONS
 from jax import lax
 from jax import numpy as jnp
 from jax.extend.core import Primitive
 from jax.interpreters import ad, batching, mlir
+
+from .build import LINKING_FUNCTIONS
 
 _tangent = Primitive("fused_tangent")
 _tangent.multiple_results = True

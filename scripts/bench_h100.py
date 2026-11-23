@@ -46,7 +46,8 @@ def single(config, batch, reps, seed, old_root):
     import jax.numpy as jnp
     import numpy as np
     from dfbench.problems.uifo.uifo_problem import UIFOProblem
-    from differometor.utils import sigmoid_bounding
+
+    from differometor_fast.utils import sigmoid_bounding
 
     row = dict(
         seed=seed, config=config, batch=batch, device=str(jax.devices()[0]), device_kind=jax.devices()[0].device_kind

@@ -68,7 +68,7 @@ Results on the UIFO objective (topology 1491006541, `value_and_grad`):
 
 It is MIT-licensed and credits Differometor (see `NOTICE`). Its scope is deliberately
 narrow: size-3 UIFO with 50 frequencies, which is what we verified. We would be happy to
-contribute it upstream if useful, either as an optional backend in differometor or dfbench
+contribute it to Differometor if useful, either as an optional backend in differometor or dfbench
 or as the refinement fix alone. We can also share the parity and benchmark scripts so it
 can be checked on your hardware and setups. We would welcome your view on which form
 would be most useful.
@@ -104,9 +104,9 @@ They agree to 1e-10 or better except in four places, each with a small fix in di
    vacuum. Voyager with the squeezer removed has 25× too little quantum noise. Fix: add the
    ports of those two components to `all_ports`.
 
-`differometor_fast.physics` applies all four as edits of the built arrays
-(`run_build_step(..., physics="finesse")`); with them every matrix entry agrees with Finesse's
-to 7e-13.
+`differometor_fast` builds with all four (three as edits of the built arrays in
+`differometor_fast.physics`, the third in `reflectivity_right` itself); with them every matrix
+entry agrees with Finesse's to 7e-13.
 
 ---
 

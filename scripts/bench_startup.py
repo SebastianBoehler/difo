@@ -71,9 +71,9 @@ def single(opts, mode, batch, reps, seed, grid, cache_dir):
     import jax
     import jax.numpy as jnp
     import numpy as np
-    from differometor.utils import sigmoid_bounding
 
     import differometor_fast as dff
+    from differometor_fast.utils import sigmoid_bounding
 
     ph["import"] = dict(wall=time.perf_counter() - w0, cpu=time.process_time() - c0, peak_rss=_rss())
     if "noshare" in opts:

@@ -52,6 +52,11 @@ Model::Model(const ModelSpec& spec)
     if (nc_rows < 1 || ns_rows < 1 || (nc_rows > 1 && ns_rows > 1) || ns < 2 * nc)
         throw std::invalid_argument("Incompatible carrier and signal sweep shapes");
     for (std::size_t i = 0; i < spec.programs.size; ++i) programs.emplace_back(spec.programs.data[i]);
+    if (share_entries) {
+        // A frequency sweep re-evaluates only what depends on the swept parameters.
+        signal_entries.hoist(programs, signal_changing);
+        noise_entries.hoist(programs, signal_changing);
+    }
     for (std::size_t i = 0; i < signal_base.size(); ++i) {
         Int flat = spec.signal_positions.data[i];
         signal_conj.push_back(conjugate_slot(flat / (ns + 1), flat % (ns + 1), nc));
@@ -120,7 +125,8 @@ void Model::run_signal(const State& state, Workspace& scratch, Signal& st,
     auto& tape = scratch.tape;
     auto& v = scratch.entries;
     v = signal_base;
-    signal_entries.evaluate(programs, p.data(), cx, v, tape, share_entries ? &state.signal_const : nullptr);
+    signal_entries.evaluate(programs, p.data(), cx, v, tape, share_entries ? &state.signal_const : nullptr,
+                            false, &scratch.signal_parts);
     st.pre.resize(placements.size() / 2);
     for (std::size_t i = 0; i < placements.size(); i += 2) {
         Int slot = placements[i], j = placements[i + 1];
@@ -138,7 +144,8 @@ void Model::run_signal(const State& state, Workspace& scratch, Signal& st,
     signal_lu.solve(s, st.factor, b.data(), st.solution.data(), scratch.work);
 
     st.mvals = noise_base;
-    noise_entries.evaluate(programs, p.data(), cx, st.mvals, tape, share_entries ? &state.noise_const : nullptr);
+    noise_entries.evaluate(programs, p.data(), cx, st.mvals, tape, share_entries ? &state.noise_const : nullptr,
+                           false, &scratch.noise_parts);
     st.weights.resize(std::size_t(nd) * ns);
     st.covariance.resize(std::size_t(nd) * ns);
     st.noise.resize(nd);
@@ -177,6 +184,8 @@ void Model::run(State& state, Workspace& scratch, const Cx* p, bool cx) const {
         state.noise_const.resize(noise_base.size());
         signal_entries.evaluate(programs, params, cx, state.signal_const, scratch.tape, nullptr, true);
         noise_entries.evaluate(programs, params, cx, state.noise_const, scratch.tape, nullptr, true);
+        signal_entries.fill_tapes(programs, params, cx, scratch.signal_parts);
+        noise_entries.fill_tapes(programs, params, cx, scratch.noise_parts);
     }
     for (Int row = 0; row < sweep_rows; ++row)
         run_signal(state, scratch, signals[row], carriers[nc_rows == 1 ? 0 : row], row, cx);

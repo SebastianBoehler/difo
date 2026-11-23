@@ -184,7 +184,7 @@ class Front:
     """Parameter insertion and linking for one set of build arrays, with their transposes."""
 
     def __init__(self, a):
-        from differometor.build import LINKING_FUNCTIONS
+        from .build import LINKING_FUNCTIONS
 
         with _entries.host_analysis():  # plans without a JAX trace
             self.context = _fused.Context(a)
@@ -273,6 +273,24 @@ def _outputs(result):
     return carrier, signal, np.squeeze(noise)
 
 
+def _forward(context, row, real):
+    """``(outputs, row as passed)``. A row without imaginary parts is passed as float64 when
+    ``real``: the engines then evaluate the real component formulas in real arithmetic
+    (square roots, projections, sines) instead of complex. A formula that leaves the reals
+    (the projection of a totally reflected beam, the root of a reflectivity above one) gives
+    NaN or a singular system there, and the complex row runs."""
+    if real and not row.imag.any():
+        real_row = np.ascontiguousarray(row.real)
+        try:
+            with np.errstate(all="ignore"):
+                outputs = context.forward(real_row)
+        except Exception:  # noqa: BLE001  (the complex row decides)
+            outputs = None
+        if outputs is not None and not any(np.isnan(value).any() for value in outputs):
+            return outputs, real_row
+    return context.forward(row), row
+
+
 def simulate(x, arrays):
     """``(carrier.T, signal.T, noise)`` as NumPy arrays for optimized values ``x``.
 
@@ -280,7 +298,7 @@ def simulate(x, arrays):
     dict (the same array objects) reuses its plans on later calls."""
     f = front(arrays)
     row, _ = f.row(x)
-    return _outputs(f.context.forward(row))
+    return _outputs(_forward(f.context, row, True)[0])
 
 
 def simulate_with_pullback(x, arrays):
@@ -290,7 +308,8 @@ def simulate_with_pullback(x, arrays):
     x = np.array(x)
     row, states = f.row(x)
     ctx = f.context
-    carrier, signal, noise = ctx.forward(row)
+    # A real ``x`` only reads the real part of the row's cotangent.
+    (carrier, signal, noise), row = _forward(ctx, row, not np.iscomplexobj(x))
 
     def pullback(cotangents):
         carrier_bar, signal_bar, noise_bar = cotangents

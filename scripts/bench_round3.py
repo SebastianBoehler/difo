@@ -78,7 +78,8 @@ def install(prob, variant):
 def vg_fn(prob):
     import jax
     import jax.numpy as jnp
-    from differometor.utils import sigmoid_bounding
+
+    from differometor_fast.utils import sigmoid_bounding
 
     b = jnp.asarray(prob.bounds)
     return jax.jit(
@@ -141,9 +142,9 @@ def parity_topology(seed, variants, designs=()):
     import jax.numpy as jnp
     import numpy as np
     from dfbench.problems.uifo.uifo_problem import UIFOProblem
-    from differometor.utils import sigmoid_bounding
 
     from differometor_fast import reference as R
+    from differometor_fast.utils import sigmoid_bounding
 
     base = UIFOProblem(size=3, topology_seed=seed)
     zs = parity_points(seed, base)
@@ -325,10 +326,10 @@ def stage_fns(prob, variant):
     setup (carrier + signal + Schur values, 3 setups), +factor, forward (full loss), value_and_grad."""
     import jax
     import jax.numpy as jnp
-    from differometor.utils import sigmoid_bounding
 
     from differometor_fast import _engine as E1
     from differometor_fast import _engine3 as E3
+    from differometor_fast.utils import sigmoid_bounding
 
     b = jnp.asarray(prob.bounds)
     arrays = [dict(prob._q_arrays), dict(prob._ampl_arrays), dict(prob._freq_arrays)]
@@ -444,7 +445,8 @@ def wrapper_single(seed, variant, batches, reps, save):
     import numpy as np
     from dfbench import Objective
     from dfbench.problems.uifo.uifo_problem import UIFOProblem
-    from differometor.utils import sigmoid_bounding
+
+    from differometor_fast.utils import sigmoid_bounding
 
     prob = install(UIFOProblem(size=3, topology_seed=seed), variant)
     kw = dict(max_time=None, verbose=0)

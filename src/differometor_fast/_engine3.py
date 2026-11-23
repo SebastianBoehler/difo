@@ -244,11 +244,11 @@ __all__ = ["Config", "PRESETS", "get_config", "replace", "simulate_arrays"]
 
 def make_eval_core3(problem, engine, share_core=None, allow_unverified=False, joint_entries=None):
     import jax.numpy as jnp
-    from differometor.utils import calculate_powers, calculate_sensitivities
 
     from . import _engine3 as E3
     from . import _joint as J
     from .uifo import can_share_core, check_problem_scope
+    from .utils import calculate_powers, calculate_sensitivities
 
     cfg = E3.get_config(engine)
     joint = J.joint_entries_enabled() if joint_entries is None else bool(joint_entries)

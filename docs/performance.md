@@ -126,7 +126,7 @@ Memory (unchanged by every option):
 
 Peak RSS per phase (value_and_grad b1, cold → warm): import 0.13 GB; **dfbench problem build
 1.2 GB** (its arrays are only 54 MB; the peak comes from differometor's eager build and
-dfbench's construction, upstream code); patch +0.4 GB cold, +0 warm; trace +0.1 GB;
+dfbench's construction, differometor's code); patch +0.4 GB cold, +0 warm; trace +0.1 GB;
 compile +0.8 GB cold, executable load +1.05 GB warm. A laptop with 8 GB runs batch 8
 comfortably; the XLA temp memory is a minor part.
 
