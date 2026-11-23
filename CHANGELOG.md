@@ -20,6 +20,17 @@ First release planned for PyPI.
   fell from 18.83 s to 3.49 s. Warm evaluation rose from 70 ms to 281 ms.
   [Benchmark and configuration](docs/cold-start.md)
 
+- `physics="finesse"` (`configure`, `run_build_step`, `make_uifo_problem`): an opt-in build that
+  agrees with Finesse 3 entry by entry. It corrects four departures of differometor's builder:
+  the lower signal sideband evaluated at +f (aLIGO laser-amplitude coupling 3e-4, Voyager's
+  through the homodyne readout 8e-2), the reflection used in the displacement-to-field
+  coupling, the back surface of a tilted beamsplitter between two refractive indices, and the
+  missing vacuum at open ports of directional beamsplitters and `nothing` components (Voyager
+  without its squeezer: quantum noise 25x too small). The default `physics="upstream"` builds
+  exactly what differometor builds. Costs 2-10 % per call. [Accuracy](docs/accuracy.md)
+- `differometor_fast.finesse_reference`: translate a `Setup` into a `finesse.Model`, solve it
+  with Finesse and compare fields, transfer functions, quantum noise and the system matrices
+  themselves. `scripts/finesse_suite.py` runs 34 cases; Finesse is not a dependency.
 - A `simulate` call with concrete inputs (no `jit`, `grad` or `vmap` around it) is solved on
   the host in NumPy, without tracing or compiling: Voyager with 100 frequencies takes 4.5 ms
   per call instead of 373 ms, and 0.05 s from process start instead of 6.1 s.

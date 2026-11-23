@@ -141,7 +141,19 @@ def _fast_build():
         up.run_build_step, up.run_setups = saved
 
 
-def make_uifo_problem(frequency_grid=DEFAULT_GRID, *, reference_cache=None, fast_build=False, **kwargs):
+@contextlib.contextmanager
+def _physics(mode):
+    from . import _profile
+
+    saved = _profile.physics()
+    _profile.configure(physics=mode)
+    try:
+        yield
+    finally:
+        _profile.configure(physics=saved)
+
+
+def make_uifo_problem(frequency_grid=DEFAULT_GRID, *, reference_cache=None, fast_build=False, physics=None, **kwargs):
     """A dfbench ``UIFOProblem`` on ``frequency_grid``; the plain ``UIFOProblem`` for the
     dfbench default grid (so the default path is unchanged).
 
@@ -154,17 +166,24 @@ def make_uifo_problem(frequency_grid=DEFAULT_GRID, *, reference_cache=None, fast
     of differometor's eager JAX build and reference simulation (about 8 s of a 9 s
     construction on a laptop). The build arrays are equal; the Voyager target sensitivities,
     and with them the objective, agree with dfbench's to about 1e-12 relative instead of
-    bit for bit, so it is opt-in. The reference cache is not used with it."""
+    bit for bit, so it is opt-in. The reference cache is not used with it.
+
+    physics: ``"upstream"`` or ``"finesse"`` for this problem (``None``: the configured one,
+    see ``configure(physics=...)``). ``"finesse"`` builds the UIFO and the Voyager reference
+    with Finesse's physics (``differometor_fast.physics``); that needs this package's build,
+    so it implies ``fast_build``."""
     from contextlib import nullcontext
 
+    from . import _profile
     from ._cache import default_reference_cache, reusing_reference
 
+    physics = _profile.physics() if physics is None else physics
     rc = default_reference_cache() if reference_cache is None else reference_cache
-    if fast_build:
+    if fast_build or physics == "finesse":
         ctx = _fast_build()
     else:
         ctx = reusing_reference(None if rc == "memory" else rc) if rc else nullcontext()
-    with ctx:
+    with ctx, _physics(physics):
         if frequency_grid == DEFAULT_GRID:
             from dfbench.problems.uifo.uifo_problem import UIFOProblem
 
