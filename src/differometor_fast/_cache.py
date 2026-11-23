@@ -47,14 +47,10 @@ def _versions():
 
 def enable_compilation_cache(path=None, min_compile_time_secs=0.0):
     """Persistent XLA compilation cache under ``cache_dir(path) / "xla"``; returns the path.
-    Executables are stored as compiled, so results are bitwise those of a fresh compile.
-    By default the cache keeps up to 256 MiB. JAX's cache size setting can override this."""
+    Executables are stored as compiled, so results are bitwise those of a fresh compile."""
     d = cache_dir(path) / "xla"
     d.mkdir(parents=True, exist_ok=True)
     jax.config.update("jax_compilation_cache_dir", str(d))
-    limit = "jax_compilation_cache_max_size"
-    if limit.upper() not in os.environ and jax.config.values.get(limit) == -1:
-        jax.config.update(limit, 256 * 1024 * 1024)
     jax.config.update("jax_persistent_cache_min_compile_time_secs", float(min_compile_time_secs))
     jax.config.update("jax_persistent_cache_min_entry_size_bytes", 0)
     try:  # the cache object is created on first use; re-create it for a new directory
@@ -177,8 +173,8 @@ def clear_caches(jax_caches=True):
         ("_host", "_FRONTS"),
         ("_shared", "_CACHE"),
     ):
-        module = sys.modules.get(f"{__package__}.{name}")
-        if module is not None:
-            getattr(module, attr).clear()
+        cache = getattr(sys.modules.get(f"{__package__}.{name}"), attr, None)
+        if cache is not None:
+            cache.clear()
     if jax_caches and "jax" in sys.modules:
         jax.clear_caches()
