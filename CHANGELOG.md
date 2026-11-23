@@ -4,16 +4,24 @@
 
 First release planned for PyPI.
 
+### The package is `difo`
+
+- The package, developed as differometor-fast, is named **difo**: `pip install difo`,
+  `import difo`, repository <https://github.com/SebastianBoehler/difo>. There is no alias for
+  the old import name, which was never published. The environment variables are `DIFO_PROFILE`,
+  `DIFO_EAGER`, `DIFO_BUILD`, `DIFO_DEVICE` and `DIFO_CACHE_DIR`; the cache directory is
+  `~/.cache/difo`.
+
 ### A standalone simulator
 
 - **No dependency on the differometor package.** The setups, the component functions, the
   builder, the utilities and the plot of differometor 0.0.5 are part of this package
-  (`differometor_fast.setups`, `.components`, `.build`, `.utils`, `.plot`; MIT, attribution in
+  (`difo.setups`, `.components`, `.build`, `.utils`, `.plot`; MIT, attribution in
   `NOTICE`), under the same names and with the same signatures: migrating is changing the
-  import. `import differometor_fast` works with differometor uninstalled and takes 0.01 s.
+  import. `import difo` works with differometor uninstalled and takes 0.01 s.
   Plotly is needed for `visualize_setup` only. differometor remains a test dependency (the
   regression tests compare with it) and a dependency of the optional dfbench integration.
-- `differometor_fast.simulate` exports `simulate`, `run`, `run_build_step`,
+- `difo.simulate` exports `simulate`, `run`, `run_build_step`,
   `run_simulation_step` and `run_setups`, as `differometor.simulate` does.
 - `patch_differometor()` is now an optional helper for code that keeps importing differometor
   (it needs the package installed) and also routes `differometor.run_build_step` through this
@@ -54,7 +62,7 @@ First release planned for PyPI.
 
 ### Earlier in this release
 
-- `import differometor_fast as df` provides differometor's top-level names; `simulate`,
+- `import difo as df` provides differometor's top-level names; `simulate`,
   `run_simulation_step`, `run` and `run_setups` use the fast engine.
 - `patch_differometor()` / `unpatch_differometor()` route differometor's own functions through
   the fast engine, also as a context manager.
@@ -66,24 +74,24 @@ First release planned for PyPI.
   extra still pins dfbench 0.3.3.
 - Code formatted with ruff; CI and a trusted-publishing workflow.
 - Opt in to the CPU cold-start profile with `configure(profile="cold")` or
-  `DIFFEROMETOR_FAST_PROFILE=cold`. The official single-core START Hack UIFO first run
+  `DIFO_PROFILE=cold`. The official single-core START Hack UIFO first run
   fell from 18.83 s to 3.49 s. Warm evaluation rose from 70 ms to 281 ms.
   [Benchmark and configuration](docs/cold-start.md)
 
-- `differometor_fast.finesse_reference`: translate a `Setup` into a `finesse.Model`, solve it
+- `difo.finesse_reference`: translate a `Setup` into a `finesse.Model`, solve it
   with Finesse and compare fields, transfer functions, quantum noise and the system matrices
   themselves. `scripts/finesse_suite.py` runs 34 cases; Finesse is not a dependency.
 - A `simulate` call with concrete inputs (no `jit`, `grad` or `vmap` around it) is solved on
   the host in NumPy, without tracing or compiling: Voyager with 100 frequencies takes 4.5 ms
   per call instead of 373 ms, and 0.05 s from process start instead of 6.1 s.
   `configure(eager="jax")` restores the eager JAX engine. [Host route](docs/host.md)
-- `import differometor_fast` no longer imports JAX or Plotly (0.01 s instead of 0.17 s). JAX loads on the first use of a JAX path. Without JAX in
+- `import difo` no longer imports JAX or Plotly (0.01 s instead of 0.17 s). JAX loads on the first use of a JAX path. Without JAX in
   the process the results are NumPy arrays.
-- `differometor_fast.host`: `simulate` and `simulate_with_pullback`, the JAX-free API of the
+- `difo.host`: `simulate` and `simulate_with_pullback`, the JAX-free API of the
   host engine.
 - `run_build_step` runs the builder in NumPy in every profile (0.4 s to 0.01 s per
   build); `configure(build="jax")` restores the eager JAX build.
-- `configure(device="gpu" | "cpu" | "auto")` and `DIFFEROMETOR_FAST_DEVICE`. [Device](docs/gpu.md)
+- `configure(device="gpu" | "cpu" | "auto")` and `DIFO_DEVICE`. [Device](docs/gpu.md)
 - `scripts/bench_matrix.py`: setup × workload timings through the public API.
 
 ## 0.1.0 (2026-10-17, not published)

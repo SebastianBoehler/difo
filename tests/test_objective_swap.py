@@ -7,7 +7,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-import differometor_fast as dff
+import difo
 
 pytestmark = pytest.mark.slow
 SEED = 1491006541
@@ -56,7 +56,7 @@ def objectives():
 
     kw = dict(max_time=None, verbose=0, save_batched_params_history=True, save=SAVE)
     o_ref = Objective(UIFOProblem(size=3, topology_seed=SEED), **kw)
-    o_fast = dff.make_fast_objective(SEED, **kw)
+    o_fast = difo.make_fast_objective(SEED, **kw)
     drive(o_ref, o_ref.n_params)
     drive(o_fast, o_fast.n_params)
     return o_ref, o_fast
@@ -114,7 +114,7 @@ def test_same_histories(objectives):
 def test_set_penalty_fn_keeps_fast_core():
     from dfbench.problems.base_problem import relu_penalty
 
-    obj = dff.make_fast_objective(SEED, verbose=0)
+    obj = difo.make_fast_objective(SEED, verbose=0)
     core = obj._problem._eval_core
     obj.set_penalty_fn(relu_penalty)
     assert obj._problem._eval_core is core and obj._problem._power_penalty_fn is relu_penalty
@@ -124,7 +124,7 @@ def test_jit_vmaps_objective_logs_the_same(objectives):
     """jit_objective_vmaps changes only how dfbench's batched methods are dispatched."""
     _, o_fast = objectives
     kw = dict(max_time=None, verbose=0, save_batched_params_history=True, save=SAVE)
-    o_jit = dff.make_fast_objective(SEED, jit_vmaps=True, **kw)
+    o_jit = difo.make_fast_objective(SEED, jit_vmaps=True, **kw)
     drive(o_jit, o_jit.n_params)
     assert type(o_jit) is type(o_fast) and o_jit._fast_jit_vmaps
     for attr in ("eval_count", "log_call_count", "eval_type_counts", "improvement_count", "best_eval_index"):

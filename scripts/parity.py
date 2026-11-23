@@ -19,7 +19,7 @@ Implementations:
           on GPU), per point / vmap
   ewb     the "elementwise" level form (the GPU default), vmap
 Also recorded: the conditioning floor (refin at x * (1 +- eps)) and static-pivot health.
-``--grid`` runs on another frequency grid (``differometor_fast.grids``; the fast cores are
+``--grid`` runs on another frequency grid (``difo.grids``; the fast cores are
 built with allow_unverified=True so unregistered grids can be checked); ``--screen`` also
 runs the build-time health screen per topology (what ``kind="auto"`` would decide).
 
@@ -40,9 +40,9 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-import differometor_fast as dff
-from differometor_fast import reference as R
-from differometor_fast.health import pivot_health
+import difo
+from difo import reference as R
+from difo.health import pivot_health
 
 GROUPS = ("hard", "soft", "detector")
 TOL_LOSS, TOL_GRAD = 1e-12, 1e-9
@@ -64,7 +64,7 @@ def x_functions(prob, impls):
     fns = {}
     for name in impls:
         core = {"ref": lambda: R.differometor_eval_core(prob), "refin": lambda: R.refined_eval_core(prob)}.get(
-            name, lambda: dff.make_eval_core(prob, allow_unverified=True, **CORES[name])
+            name, lambda: difo.make_eval_core(prob, allow_unverified=True, **CORES[name])
         )()
         vg = jax.value_and_grad(R.objective_x(prob, core), has_aux=True)
         fns[name] = jax.jit(jax.vmap(vg)) if name in BATCHED else jax.jit(vg)
@@ -78,7 +78,7 @@ def dxdz(x, bounds):
 
 
 def logit_x(z, bounds):
-    from differometor_fast.utils import sigmoid_bounding
+    from difo.utils import sigmoid_bounding
 
     return np.asarray(sigmoid_bounding(jnp.asarray(z), jnp.asarray(bounds)))
 
@@ -126,18 +126,18 @@ def points_for(seed, prob, n_rand, n_edge, designs):
     return pts
 
 
-def run_topology(seed, n_rand, n_edge, designs, impls, grid=dff.grids.DEFAULT_GRID, screen=False):
+def run_topology(seed, n_rand, n_edge, designs, impls, grid=difo.grids.DEFAULT_GRID, screen=False):
     import warnings
 
     t0 = time.perf_counter()
-    prob = dff.make_uifo_problem(grid, size=3, topology_seed=seed)
-    share = dff.can_share_core(prob)
+    prob = difo.make_uifo_problem(grid, size=3, topology_seed=seed)
+    share = difo.can_share_core(prob)
     rep = None
     if screen:
-        from differometor_fast.health import screen as health_screen
+        from difo.health import screen as health_screen
 
         rep = health_screen(prob)
-    warnings.filterwarnings("ignore", message="differometor_fast is verified")
+    warnings.filterwarnings("ignore", message="difo is verified")
     fns = x_functions(prob, impls)
     health = jax.jit(pivot_health(prob))
     t_build = time.perf_counter() - t0
@@ -218,7 +218,7 @@ def summarize(rows):
     if scr:
         s["screen.topologies_flagged"] = sorted(k for k, ok in scr.items() if not ok)
         s["screen.n_topologies"] = len(scr)
-    s["grids"] = sorted({r.get("grid", dff.grids.DEFAULT_GRID) for r in rows})
+    s["grids"] = sorted({r.get("grid", difo.grids.DEFAULT_GRID) for r in rows})
     return s
 
 
@@ -251,7 +251,7 @@ def main(argv=None, default_out="results_parity.jsonl"):
     ap.add_argument("--design-per-topo", type=int, default=0, help="best k designs per topology (<=0: all)")
     ap.add_argument("--impls", nargs="+", default=["ref", "refin", "fast", "dense"])
     ap.add_argument("--shard", default="0/1", help="i/n: run every n-th topology starting at i")
-    ap.add_argument("--grid", default=dff.grids.DEFAULT_GRID, help="frequency grid id (differometor_fast.grids)")
+    ap.add_argument("--grid", default=difo.grids.DEFAULT_GRID, help="frequency grid id (difo.grids)")
     ap.add_argument("--screen", action="store_true", help="also run health.screen per topology")
     ap.add_argument("--out", default=default_out)
     a = ap.parse_args(argv)

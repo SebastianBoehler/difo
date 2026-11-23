@@ -47,7 +47,7 @@ def single(config, batch, reps, seed, old_root):
     import numpy as np
     from dfbench.problems.uifo.uifo_problem import UIFOProblem
 
-    from differometor_fast.utils import sigmoid_bounding
+    from difo.utils import sigmoid_bounding
 
     row = dict(
         seed=seed, config=config, batch=batch, device=str(jax.devices()[0]), device_kind=jax.devices()[0].device_kind
@@ -57,11 +57,11 @@ def single(config, batch, reps, seed, old_root):
     if config == "old":
         fastobj.install_fast_core(prob, "root", carrier_refine=3, core_refine=2)
     elif config == "new":
-        import differometor_fast as dff
+        import difo
 
-        dff.patch_uifo_problem(prob)
+        difo.patch_uifo_problem(prob)
         row["core_info"] = {k: v for k, v in prob._eval_core.info.items() if isinstance(v, (bool, int, str))}
-        row["dff_path"] = os.path.dirname(dff.__file__)
+        row["dff_path"] = os.path.dirname(difo.__file__)
     row["build_s"] = time.perf_counter() - t
     b = jnp.asarray(prob.bounds)
     f = jax.jit(

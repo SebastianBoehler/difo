@@ -7,8 +7,8 @@ Every cell runs in a fresh subprocess, so imports, builds and compiles are all p
     python scripts/bench_matrix.py --variants branch=/path/to/src main=/other/src ...
 
 variant   ``differometor`` is ``import differometor as df`` (the package must be installed); any other name is
-          ``import differometor_fast as df``, optionally ``name[:profile][=src_dir]`` to pick
-          a profile (``DIFFEROMETOR_FAST_PROFILE``) and a checkout (prepended to ``PYTHONPATH``).
+          ``import difo as df``, optionally ``name[:profile][=src_dir]`` to pick
+          a profile (``DIFO_PROFILE``) and a checkout (prepended to ``PYTHONPATH``).
 setup     ``voyager[:mode]``, ``aligo[:mode]`` (the stock setups; mode defaults to
           space_modulation), ``voyager-tuning`` (a carrier sweep), or ``uifo:SIZE:SEED``
           (dfbench's random UIFO topology, built as a Setup; needs dfbench).
@@ -65,7 +65,7 @@ def single(variant, spec, workload, batch, reps):
         import differometor as df
         import differometor.setups  # noqa: F401
     else:
-        import differometor_fast as df
+        import difo as df
     row["import_s"] = time.perf_counter() - t0
     t = time.perf_counter()
     setup, pairs, changing, values = _setup(spec, df)
@@ -201,9 +201,9 @@ def main():
                 if src:
                     env["PYTHONPATH"] = os.pathsep.join(filter(None, (src, env.get("PYTHONPATH"))))
                 if profile:
-                    env["DIFFEROMETOR_FAST_PROFILE"] = profile
+                    env["DIFO_PROFILE"] = profile
                 else:
-                    env.pop("DIFFEROMETOR_FAST_PROFILE", None)
+                    env.pop("DIFO_PROFILE", None)
                 cmd = [sys.executable, os.path.abspath(__file__), "--batch", str(a.batch), "--reps", str(a.reps)]
                 try:
                     p = subprocess.run(

@@ -18,8 +18,8 @@ import pytest
 
 pytest.importorskip("finesse")
 
-import differometor_fast as dff  # noqa: E402
-from differometor_fast import finesse_reference as FR  # noqa: E402
+import difo  # noqa: E402
+from difo import finesse_reference as FR  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
 import finesse_suite  # noqa: E402
@@ -39,7 +39,7 @@ def _run(name, points=4):
     for mode in ("differometor", "ours"):
         if mode == "ours":
             package = None
-            arrays, detectors, *_ = dff.run_build_step(copy.deepcopy(setup), [("f", "frequency")], frequencies)
+            arrays, detectors, *_ = difo.run_build_step(copy.deepcopy(setup), [("f", "frequency")], frequencies)
         else:  # the differometor package: its builder, its component functions, its solver
             package = "differometor"
             build = importlib.import_module("differometor.simulate").run_build_step

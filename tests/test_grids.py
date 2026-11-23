@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 from conftest import problem
 
-import differometor_fast as dff
-from differometor_fast import grids
+import difo
+from difo import grids
 
 
 def test_gravitune_grids_are_float32_logspace():
@@ -25,7 +25,7 @@ def test_gravitune_grids_are_float32_logspace():
 def test_default_grid_is_dfbench_grid():
     prob = problem(42)
     assert grids.identify_grid(prob._frequencies) == grids.DEFAULT_GRID
-    assert dff.verified_config(prob) == dff.VERIFIED_CONFIGS[0]
+    assert difo.verified_config(prob) == difo.VERIFIED_CONFIGS[0]
     # GraviTune's broadband grid is float32: a different grid id
     assert grids.identify_grid(grids.frequency_grid("gravitune:broadband")) == "gravitune:broadband"
 
@@ -40,7 +40,7 @@ def test_unknown_grid_raises():
 @pytest.fixture(scope="module")
 def low_band_problem():
     pytest.importorskip("dfbench")
-    from differometor_fast import _testing
+    from difo import _testing
 
     with _testing.legacy_model():  # compared with dfbench's own UIFOProblem below
         return grids.make_uifo_problem("gravitune:4_8", size=3, topology_seed=42)
@@ -73,27 +73,27 @@ def test_registry_guard_messages():
 
     p40 = UIFOProblem(size=3, topology_seed=42, n_frequencies=40)
     with pytest.raises(NotImplementedError, match=r"n_frequencies != 50 \(pass allow_unverified"):
-        dff.make_eval_core(p40)
+        difo.make_eval_core(p40)
     custom = grids.make_uifo_problem("gravitune:4_8", size=3, topology_seed=42)
     custom._frequencies = custom._frequencies * 1.5  # a grid nobody verified
     with pytest.raises(NotImplementedError, match="frequency grid a custom grid"):
-        dff.make_eval_core(custom)
+        difo.make_eval_core(custom)
     with warnings.catch_warnings(record=True) as w:
         warnings.simplefilter("always")
-        dff.make_eval_core(custom, allow_unverified=True)
+        difo.make_eval_core(custom, allow_unverified=True)
     assert any("custom grid" in str(x.message) for x in w)
 
 
 def test_every_registered_grid_is_known():
-    for cfg in dff.VERIFIED_CONFIGS:
+    for cfg in difo.VERIFIED_CONFIGS:
         assert cfg.grid in grids.grid_ids() and cfg.size == 3
         assert cfg.sensitivity == "sensitivity_qamplfreq_noise"
-        assert cfg.kinds and set(cfg.kinds) <= set(dff.uifo.ALL_KINDS)
+        assert cfg.kinds and set(cfg.kinds) <= set(difo.uifo.ALL_KINDS)
 
 
 @pytest.mark.slow  # builds UIFO problems
 def test_dense_only_entry_guards_root_and_resolves_auto(monkeypatch):
-    from differometor_fast import uifo
+    from difo import uifo
 
     entry = uifo.VerifiedConfig(3, "gravitune:4_8", "sensitivity_qamplfreq_noise", ("dense",), "test")
     monkeypatch.setattr(uifo, "VERIFIED_CONFIGS", uifo.VERIFIED_CONFIGS + (entry,))
@@ -101,9 +101,9 @@ def test_dense_only_entry_guards_root_and_resolves_auto(monkeypatch):
     with pytest.raises(
         NotImplementedError, match=r"kind 'root' on frequency grid gravitune:4_8 \(verified there: dense\)"
     ):
-        dff.make_eval_core(p)
+        difo.make_eval_core(p)
     with pytest.raises(NotImplementedError, match="kind 'r3'"):
-        dff.make_eval_core(p, engine="r3-root96")
-    dff.make_eval_core(p, "dense")  # verified: no warning, no error
-    dff.patch_uifo_problem(p, "auto")
+        difo.make_eval_core(p, engine="r3-root96")
+    difo.make_eval_core(p, "dense")  # verified: no warning, no error
+    difo.patch_uifo_problem(p, "auto")
     assert p._fast_info["kind"] == "dense" and "auto_resolved" in p._fast_info

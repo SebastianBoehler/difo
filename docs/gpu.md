@@ -1,9 +1,9 @@
 # Device option
 
 ```python
-import differometor_fast as df
+import difo as df
 
-df.configure(device="gpu")      # or DIFFEROMETOR_FAST_DEVICE=gpu
+df.configure(device="gpu")      # or DIFO_DEVICE=gpu
 ```
 
 | value | effect |
@@ -51,7 +51,7 @@ second for `jit(vmap(value_and_grad))` on any setup, including dfbench UIFO topo
 (`uifo:SIZE:SEED`), on whatever device JAX selects:
 
 ```bash
-DIFFEROMETOR_FAST_DEVICE=gpu JAX_PLATFORMS= python scripts/bench_matrix.py \
+DIFO_DEVICE=gpu JAX_PLATFORMS= python scripts/bench_matrix.py \
     --variants differometor branch --setups uifo:3:1491006541 uifo:3:42 voyager aligo \
     --workloads vmap --batch 32 --out matrix_gpu.json
 ```

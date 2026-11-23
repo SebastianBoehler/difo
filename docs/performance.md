@@ -9,7 +9,7 @@
 For first evaluation of the public START Hack UIFO workload with the persistent cache
 disabled, see the separate [CPU cold-start profile](cold-start.md).
 
-Goal: make differometor-fast pleasant on a laptop (startup, memory) and cheaper per call on a
+Goal: make difo pleasant on a laptop (startup, memory) and cheaper per call on a
 GPU, without moving a single bit of the default results. Everything below either is
 **bitwise identical** to the previous default (and then on by default) or is **opt-in**.
 
@@ -25,9 +25,9 @@ GPU, without moving a single bit of the default results. Everything below either
 | `clear_caches()` | call | – | frees the package's in-process caches during long sweeps |
 
 ```python
-import differometor_fast as dff
-dff.enable_startup_caches()            # ~/.cache/differometor_fast, or $DFF_CACHE_DIR
-obj = dff.make_fast_objective(seed, jit_vmaps=True)
+import difo
+difo.enable_startup_caches()            # ~/.cache/difo, or $DIFO_CACHE_DIR
+obj = difo.make_fast_objective(seed, jit_vmaps=True)
 ```
 
 ## Where a laptop's time went
@@ -166,7 +166,7 @@ design file is the challenge repository's `designs.jsonl` (keep it private; it i
 copied). Rough H100 durations are given in parentheses.
 
 **G1. Startup and cache on the GPU (~40 min).** Decides whether cluster jobs should call
-`enable_startup_caches()` with a shared `DFF_CACHE_DIR`. It also checks that trace sharing and
+`enable_startup_caches()` with a shared `DIFO_CACHE_DIR`. It also checks that trace sharing and
 joint evaluation keep the GPU bits: compare `out_sha` across options, and between the two
 `default` runs to see GPU run-to-run determinism first.
 
@@ -203,8 +203,8 @@ python scripts/bench_round3.py --stages speed --variants v1 v1-joint r3-root96 r
     --batches 8 32 64 128 --out results_footprint_speed_gpu.json
 ```
 
-**G5. Cache in campaign jobs.** Set `DFF_CACHE_DIR` to a shared directory, call
-`dff.enable_startup_caches()` before building problems, and compare the first and second job's
+**G5. Cache in campaign jobs.** Set `DIFO_CACHE_DIR` to a shared directory, call
+`difo.enable_startup_caches()` before building problems, and compare the first and second job's
 time to the first optimiser step. Cache entries are keyed by device kind, so H100 and A100 jobs
 keep separate executables in the same directory.
 

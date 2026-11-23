@@ -6,7 +6,7 @@ the entry-kernel census, per-call latency (median / min over --reps), process pe
 device peak bytes, and one profiled call (``jax.profiler``, averaged over --trace-calls)
 whose kernels are attributed to solver phases.
 
-Attribution: the engine functions are wrapped in ``jax.named_scope("dff_<phase>")`` by
+Attribution: the engine functions are wrapped in ``jax.named_scope("difo_<phase>")`` by
 monkeypatching (``instrument``; the package itself is untouched and the arithmetic is the
 same), every traced kernel's ``hlo_op`` is looked up in the optimised HLO, and its
 ``op_name`` metadata gives the phase.  Phases:
@@ -71,7 +71,7 @@ def _scoped(name, fn):
 
     @functools.wraps(fn)
     def wrapper(*a, **k):
-        with jax.named_scope("dff_" + name):
+        with jax.named_scope("difo_" + name):
             return fn(*a, **k)
 
     return wrapper
@@ -81,20 +81,20 @@ def instrument():
     """Wrap the engine stages in named scopes (same arithmetic, only HLO metadata changes)."""
     import jax
 
-    from differometor_fast import _engine as E
-    from differometor_fast import _engine3 as E3
-    from differometor_fast import _entries as EN
-    from differometor_fast import _joint as J
-    from differometor_fast import _schur as SC
+    from difo import _engine as E
+    from difo import _engine3 as E3
+    from difo import _entries as EN
+    from difo import _joint as J
+    from difo import _schur as SC
 
     def refined(sol, steps):
         def solve(matvec, b):
-            with jax.named_scope("dff_trisolve"):
+            with jax.named_scope("difo_trisolve"):
                 x = sol(b)
             for _ in range(steps):
-                with jax.named_scope("dff_refine"):
+                with jax.named_scope("difo_refine"):
                     r = b - matvec(x)
-                with jax.named_scope("dff_trisolve"):
+                with jax.named_scope("difo_trisolve"):
                     x = x + sol(r)
             return x
 
@@ -122,7 +122,7 @@ def instrument():
 
 
 def classify(op_name):
-    tags = re.findall(r"dff_([a-z]+)", op_name or "")
+    tags = re.findall(r"difo_([a-z]+)", op_name or "")
     if not tags:
         return "other"
     if "entries" in tags:
@@ -142,13 +142,13 @@ def op_names(hlo_text):
 def build(seed, variant, size, nfreq):
     from dfbench.problems.uifo.uifo_problem import UIFOProblem
 
-    import differometor_fast as dff
+    import difo
 
     prob = UIFOProblem(size=size, topology_seed=seed, n_frequencies=nfreq)
     if variant == "differometor":
         return prob
     unverified = size != 3 or nfreq != 50
-    return dff.patch_uifo_problem(prob, allow_unverified=unverified, **VARIANTS[variant])
+    return difo.patch_uifo_problem(prob, allow_unverified=unverified, **VARIANTS[variant])
 
 
 def parse_trace(trace_dir, module, names, calls):
@@ -186,12 +186,12 @@ def run_row(variant, mode, batch, size, nfreq, seed, reps, trace_calls, design, 
     import jax.numpy as jnp
     import numpy as np
 
-    from differometor_fast.utils import sigmoid_bounding
+    from difo.utils import sigmoid_bounding
 
     if cache:  # reference memo + XLA cache: cheaper build; compile_s is then a cache hit only for repeated shapes
-        import differometor_fast as dff
+        import difo
 
-        dff.enable_startup_caches(cache)
+        difo.enable_startup_caches(cache)
     instrument()
     row = dict(
         variant=variant,

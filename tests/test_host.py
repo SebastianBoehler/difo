@@ -10,8 +10,8 @@ from conftest import rel
 from differometor import setups
 from test_cold_profile import _fresh
 
-import differometor_fast as dff
-from differometor_fast import _host, _lazy, _native, _profile, dropin
+import difo
+from difo import _host, _lazy, _native, _profile, dropin
 
 _CASES = [
     ("voyager", "space_modulation"),
@@ -31,15 +31,15 @@ def _enable_host_route(monkeypatch):
 def _build(name, mode, count=23, changing=(("f", "frequency"),), values=None):
     setup, pairs = getattr(setups, name)(mode)
     values = np.logspace(1, 3.7, count)[None] if values is None else values
-    arrays, *_ = dff.run_build_step(setup, list(changing), values, pairs)
+    arrays, *_ = difo.run_build_step(setup, list(changing), values, pairs)
     arrays.pop("optimized_parameters")
-    x = np.asarray(dff.initial_parameters(arrays)).real
+    x = np.asarray(difo.initial_parameters(arrays)).real
     return arrays, x * (1 + 1e-3 * np.random.default_rng(0).normal(size=x.shape))
 
 
 def _engine(arrays, x):
     """The JAX engine under jit (never the host route)."""
-    return jax.jit(lambda p: dff.fast_simulate(optimized_parameters=p, **arrays))(jnp.asarray(x))
+    return jax.jit(lambda p: difo.fast_simulate(optimized_parameters=p, **arrays))(jnp.asarray(x))
 
 
 def _cotangents(outputs, seed=1):
@@ -59,7 +59,7 @@ def test_concrete_simulate_runs_on_the_host_and_matches_the_engine(name, mode, m
     calls = []
     original = _host.simulate
     monkeypatch.setattr(_host, "simulate", lambda *a: calls.append(1) or original(*a))
-    got = dff.simulate(x, **arrays)
+    got = difo.simulate(x, **arrays)
     assert calls == [1]
     for a, b in zip(got, want):
         assert isinstance(a, jax.Array) and a.shape == b.shape and a.dtype == b.dtype
@@ -69,18 +69,18 @@ def test_concrete_simulate_runs_on_the_host_and_matches_the_engine(name, mode, m
 @pytest.mark.parametrize("name,mode", _CASES)
 def test_host_pullback_matches_the_engine_vjp(name, mode):
     arrays, x = _build(name, mode)
-    outputs, pullback = dff.host.simulate_with_pullback(x, arrays)
+    outputs, pullback = difo.host.simulate_with_pullback(x, arrays)
     assert all(isinstance(o, np.ndarray) for o in outputs)
     cotangents = _cotangents(outputs)
     got = pullback(cotangents)
-    want = jax.vjp(lambda p: dff.fast_simulate(optimized_parameters=p, **arrays), jnp.asarray(x))[1](
+    want = jax.vjp(lambda p: difo.fast_simulate(optimized_parameters=p, **arrays), jnp.asarray(x))[1](
         tuple(jnp.asarray(c) for c in cotangents)
     )[0]
     assert got.shape == x.shape and got.dtype == np.float64
     assert rel(got, want) < 1e-8
     # A complex parameter vector gets the complex cotangent (JAX's convention).
-    _, complex_pullback = dff.host.simulate_with_pullback(x.astype(complex), arrays)
-    complex_want = jax.vjp(lambda p: dff.fast_simulate(optimized_parameters=p, **arrays), jnp.asarray(x, complex))[1](
+    _, complex_pullback = difo.host.simulate_with_pullback(x.astype(complex), arrays)
+    complex_want = jax.vjp(lambda p: difo.fast_simulate(optimized_parameters=p, **arrays), jnp.asarray(x, complex))[1](
         tuple(jnp.asarray(c) for c in cotangents)
     )[0]
     assert rel(complex_pullback(cotangents).view(float), np.asarray(complex_want).view(float)) < 1e-8
@@ -91,19 +91,19 @@ def test_traced_calls_and_other_options_keep_the_jax_engine(monkeypatch):
     calls = []
     original = _host.simulate
     monkeypatch.setattr(_host, "simulate", lambda *a: calls.append(1) or original(*a))
-    jax.jit(lambda p: dff.simulate(p, **arrays))(jnp.asarray(x))
-    jax.grad(lambda p: jnp.sum(dff.simulate(p, **arrays)[2]))(jnp.asarray(x))
+    jax.jit(lambda p: difo.simulate(p, **arrays))(jnp.asarray(x))
+    jax.grad(lambda p: jnp.sum(difo.simulate(p, **arrays)[2]))(jnp.asarray(x))
     assert calls == []
-    dff.configure(eager="jax")
+    difo.configure(eager="jax")
     try:
         assert not dropin._host_route(x, arrays)
     finally:
-        dff.configure(eager="host")
-    old = dff.set_simulate_options(kind="dense")
+        difo.configure(eager="host")
+    old = difo.set_simulate_options(kind="dense")
     try:
         assert not dropin._host_route(x, arrays)
     finally:
-        dff.set_simulate_options(**old)
+        difo.set_simulate_options(**old)
     assert dropin._host_route(x, arrays)
     # A carrier sweep has several carrier rows: the JAX engine solves it, unless the native
     # kernel (which covers carrier sweeps) is built.
@@ -112,21 +112,21 @@ def test_traced_calls_and_other_options_keep_the_jax_engine(monkeypatch):
     )
     native = _native.available()
     assert dropin._host_route(xs, sweep) == native
-    got = dff.simulate(xs, **sweep)
+    got = difo.simulate(xs, **sweep)
     assert got[0].shape[1] == 3 and calls == [1] * native
     for a, b in zip(got, _engine(sweep, xs)):
         assert a.shape == b.shape and rel(np.asarray(a).view(float), np.asarray(b).view(float)) < 1e-9
 
 
 def test_engine_constants_match_the_dropin_defaults():
-    from differometor_fast import _engine
+    from difo import _engine
 
     assert dropin._DEFAULT_OPTIONS == {
         "kind": "root",
         "carrier_refine": _engine.CARRIER_REFINE,
         "core_refine": _engine.CORE_REFINE,
     }
-    assert dropin.KINDS == _engine.KINDS == dff.KINDS
+    assert dropin.KINDS == _engine.KINDS == difo.KINDS
 
 
 @pytest.mark.parametrize(
@@ -172,7 +172,7 @@ def test_linking_function_derivative_at_zero(function):
 @pytest.mark.parametrize("dtype", [np.float32, np.complex64, np.float64, np.complex128])
 def test_pullback_has_the_dtype_of_the_parameters(dtype):
     arrays, x = _build("aligo", "space_modulation", count=5)
-    outputs, pullback = dff.host.simulate_with_pullback(x.astype(dtype), arrays)
+    outputs, pullback = difo.host.simulate_with_pullback(x.astype(dtype), arrays)
     gradient = pullback((np.zeros_like(outputs[0]), np.zeros_like(outputs[1]), 1 / outputs[2]))
     assert gradient.dtype == dtype and gradient.shape == x.shape and np.all(np.isfinite(gradient))
 
@@ -206,11 +206,11 @@ def test_device_option_without_a_gpu_falls_back():
         pytest.skip("a GPU backend is present")
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        dff.configure(device="gpu")
+        difo.configure(device="gpu")
     assert any("no GPU backend" in str(w.message) for w in caught)
     assert _profile.device() == "auto" and _profile.gpu_device() is None and _profile.eager_host()
     with pytest.raises(ValueError):
-        dff.configure(device="tpu")
+        difo.configure(device="tpu")
 
 
 def test_device_gpu_keeps_simulate_in_jax_on_the_gpu():
@@ -221,58 +221,58 @@ def test_device_gpu_keeps_simulate_in_jax_on_the_gpu():
     if not devices:
         pytest.skip("needs a GPU backend")
     arrays, x = _build("voyager", "space_modulation", count=5)
-    want = dff.simulate(x, **arrays)  # host route
-    dff.configure(device="gpu")
+    want = difo.simulate(x, **arrays)  # host route
+    difo.configure(device="gpu")
     try:
         assert not _profile.eager_host() and not dropin._host_route(x, arrays)
-        got = dff.simulate(x, **arrays)
+        got = difo.simulate(x, **arrays)
         assert all(devices[0] in o.devices() for o in got)
         xs = jnp.stack([jnp.asarray(x), jnp.asarray(x) * (1 + 1e-6)])
-        batched = jax.jit(jax.vmap(lambda p: dff.simulate(p, **arrays)[2]))(xs)
+        batched = jax.jit(jax.vmap(lambda p: difo.simulate(p, **arrays)[2]))(xs)
         assert devices[0] in batched.devices()
         for a, b in zip(got, want):
             assert rel(np.asarray(a).view(float), np.asarray(b).view(float)) < 1e-9
         assert rel(batched[0], want[2]) < 1e-9
     finally:
-        dff.configure(device="auto")
+        difo.configure(device="auto")
 
 
 def test_package_import_and_host_path_never_import_jax():
     _fresh(
         """
         import sys
-        import differometor_fast as dff
+        import difo
         assert 'jax' not in sys.modules and 'plotly' not in sys.modules
-        dff.configure(eager='host')
+        difo.configure(eager='host')
         import numpy as np
-        from differometor_fast import setups
+        from difo import setups
 
         setup, pairs = setups.voyager('amplitude_modulation')
-        arrays, ports, *_ = dff.run_build_step(setup, [('f', 'frequency')], np.logspace(1, 3, 7)[None], pairs)
+        arrays, ports, *_ = difo.run_build_step(setup, [('f', 'frequency')], np.logspace(1, 3, 7)[None], pairs)
         assert all(isinstance(v, np.ndarray) for v in arrays.values() if v is not None)
-        arrays['optimized_parameters'] = dff.initial_parameters(arrays)
-        carrier, signal, noise = dff.simulate(**arrays)
+        arrays['optimized_parameters'] = difo.initial_parameters(arrays)
+        carrier, signal, noise = difo.simulate(**arrays)
         assert carrier.shape[1] == 1 and signal.shape[1] == 7 and noise.shape == (7,)
-        carrier, signal, noise, *ports = dff.run(setup, [('f', 'frequency')], np.logspace(1, 3, 7)[None], pairs)
+        carrier, signal, noise, *ports = difo.run(setup, [('f', 'frequency')], np.logspace(1, 3, 7)[None], pairs)
         x = arrays.pop('optimized_parameters').real
-        outputs, pullback = dff.host.simulate_with_pullback(x, arrays)
+        outputs, pullback = difo.host.simulate_with_pullback(x, arrays)
         gradient = pullback((np.zeros_like(outputs[0]), np.zeros_like(outputs[1]), 1 / outputs[2]))
         assert gradient.shape == x.shape and np.all(np.isfinite(gradient)) and np.any(gradient != 0)
-        power = dff.power_detector(carrier)
-        detected = dff.signal_detector(carrier[:, 0], signal[:, 0])
+        power = difo.power_detector(carrier)
+        detected = difo.signal_detector(carrier[:, 0], signal[:, 0])
         assert isinstance(power, np.ndarray) and isinstance(detected, np.ndarray)
-        assert isinstance(setup, dff.Setup)
+        assert isinstance(setup, difo.Setup)
         assert 'jax' not in sys.modules and 'plotly' not in sys.modules, sorted(m for m in sys.modules if 'jax' in m)[:5]
 
         # The same arrays under jit afterwards: JAX loads now, in x64, and agrees.
         import jax, jax.numpy as jnp
         assert jax.config.jax_enable_x64 and jnp.ones(1).dtype == jnp.float64
-        jitted = jax.jit(lambda p: dff.fast_simulate(optimized_parameters=p, **arrays))(jnp.asarray(x))
-        assert dff.build.jnp is jnp and dff.components.jnp is jnp and dff.utils.jnp is jnp
+        jitted = jax.jit(lambda p: difo.fast_simulate(optimized_parameters=p, **arrays))(jnp.asarray(x))
+        assert difo.build.jnp is jnp and difo.components.jnp is jnp and difo.utils.jnp is jnp
         for a, b in zip(jitted, outputs):
             assert float(jnp.linalg.norm(a - b) / jnp.linalg.norm(b)) < 1e-9
-        assert isinstance(dff.simulate(x, **arrays)[2], jax.Array)  # JAX arrays once JAX is loaded
-        dense = dff.dropin.REFERENCE_SIMULATE(optimized_parameters=jnp.asarray(x), **{k: jnp.asarray(v) for k, v in arrays.items()})
+        assert isinstance(difo.simulate(x, **arrays)[2], jax.Array)  # JAX arrays once JAX is loaded
+        dense = difo.dropin.REFERENCE_SIMULATE(optimized_parameters=jnp.asarray(x), **{k: jnp.asarray(v) for k, v in arrays.items()})
         assert float(jnp.linalg.norm(dense[2] - outputs[2]) / jnp.linalg.norm(outputs[2])) < 1e-6
         assert 'differometor' not in sys.modules and 'plotly' not in sys.modules
         """,
@@ -287,26 +287,26 @@ def test_the_differometor_package_next_to_this_one():
         """
         import sys
         import numpy as np
-        import differometor_fast as dff
-        setup, pairs = dff.setups.voyager('amplitude_modulation')       # registers linking functions here
-        ours = dff.run(setup, [('f', 'frequency')], np.array([[30., 300.]]))
+        import difo
+        setup, pairs = difo.setups.voyager('amplitude_modulation')       # registers linking functions here
+        ours = difo.run(setup, [('f', 'frequency')], np.array([[30., 300.]]))
         assert 'differometor' not in sys.modules and 'jax' not in sys.modules
         import differometor
         import jax.numpy as jnp
-        assert differometor.Setup is not dff.Setup and differometor.simulate is not dff.simulate
+        assert differometor.Setup is not difo.Setup and differometor.simulate is not difo.simulate
         theirs_setup, _ = differometor.setups.voyager('amplitude_modulation')
         arrays, *_ = differometor.run_build_step(theirs_setup, [('f', 'frequency')], jnp.array([[30., 300.]]))
-        assert differometor.build.LINKING_FUNCTIONS is dff.build.LINKING_FUNCTIONS
+        assert differometor.build.LINKING_FUNCTIONS is difo.build.LINKING_FUNCTIONS
         carrier, signal, noise = differometor.simulate(**arrays)
-        mine = dff.simulate(**arrays)                                   # differometor's arrays on this engine
+        mine = difo.simulate(**arrays)                                   # differometor's arrays on this engine
         assert float(jnp.linalg.norm(mine[1] - signal) / jnp.linalg.norm(signal)) < 1e-6
-        built_here = dff.run(theirs_setup, [('f', 'frequency')], np.array([[30., 300.]]))  # differometor's Setup
+        built_here = difo.run(theirs_setup, [('f', 'frequency')], np.array([[30., 300.]]))  # differometor's Setup
         assert float(jnp.linalg.norm(built_here[2] - ours[2]) / jnp.linalg.norm(ours[2])) < 1e-12
-        with dff.patch_differometor():
-            assert differometor.simulate is dff.simulate and dff.differometor_patched()
-            assert differometor.run_build_step is dff.run_build_step
+        with difo.patch_differometor():
+            assert differometor.simulate is difo.simulate and difo.differometor_patched()
+            assert differometor.run_build_step is difo.run_build_step
             fast = differometor.run(theirs_setup, [('f', 'frequency')], jnp.array([[30., 300.]]))
-        assert not dff.differometor_patched()
+        assert not difo.differometor_patched()
         assert float(jnp.linalg.norm(fast[2] - ours[2]) / jnp.linalg.norm(ours[2])) < 1e-12
         assert float(jnp.linalg.norm(fast[2] - noise) / jnp.linalg.norm(noise)) < 1e-6
         """,
@@ -318,18 +318,18 @@ def test_simulate_stays_the_function_and_lazy_names_resolve():
     _fresh(
         """
         import sys, types
-        import differometor_fast as dff
-        import differometor_fast.simulate as module_or_function
-        from differometor_fast.simulate import fast_simulate
-        assert callable(dff.simulate) and not isinstance(dff.simulate, types.ModuleType)
-        assert module_or_function is dff.simulate and fast_simulate is dff.fast_simulate
-        assert dff.simulate.__module__ == 'differometor_fast.dropin'
-        assert set(dff.__all__) <= set(dir(dff))
-        missing = [name for name in dff.__all__ if name not in ('make_fast_objective', 'make_fast_problem') and not hasattr(dff, name)]
+        import difo
+        import difo.simulate as module_or_function
+        from difo.simulate import fast_simulate
+        assert callable(difo.simulate) and not isinstance(difo.simulate, types.ModuleType)
+        assert module_or_function is difo.simulate and fast_simulate is difo.fast_simulate
+        assert difo.simulate.__module__ == 'difo.dropin'
+        assert set(difo.__all__) <= set(dir(difo))
+        missing = [name for name in difo.__all__ if name not in ('make_fast_objective', 'make_fast_problem') and not hasattr(difo, name)]
         assert not missing, missing
-        assert dff.__version__ and dff.host.simulate and dff.grids.grid_ids()
+        assert difo.__version__ and difo.host.simulate and difo.grids.grid_ids()
         try:
-            dff.no_such_name
+            difo.no_such_name
         except AttributeError:
             pass
         else:
@@ -344,10 +344,10 @@ def test_importing_after_jax_configures_it_immediately():
         """
         import sys
         import jax
-        import differometor_fast as dff
+        import difo
         assert jax.config.jax_enable_x64
         import jax.numpy as jnp
-        assert dff.build.jnp is jnp and dff.setups.jnp is jnp
+        assert difo.build.jnp is jnp and difo.setups.jnp is jnp
         assert 'differometor' not in sys.modules
         """,
         timeout=120,
@@ -355,7 +355,7 @@ def test_importing_after_jax_configures_it_immediately():
 
 
 def test_lazy_stand_ins_do_not_import_jax_for_introspection():
-    module = _lazy.Module("differometor_fast_no_such_module")
+    module = _lazy.Module("difo_no_such_module")
     assert not hasattr(module, "__wrapped__")
     assert "lazy module" in repr(module)
     assert _lazy.loaded() and not _lazy.is_tracer(1.0)
@@ -368,7 +368,7 @@ def test_fast_build_matches_dfbench_construction(legacy_model):
 
     seed = 1491006541
     plain = problem(seed)
-    fast = dff.make_uifo_problem(size=3, topology_seed=seed)
+    fast = difo.make_uifo_problem(size=3, topology_seed=seed)
     assert type(fast) is type(plain)
     for a, b in zip(jax.tree.leaves(fast._target_sensitivities), jax.tree.leaves(plain._target_sensitivities)):
         assert rel(a, b) < 1e-9
@@ -399,7 +399,7 @@ def test_host_failure_falls_back_to_the_jax_engine(monkeypatch):
 
     monkeypatch.setattr(_host._fused, "Context", broken)
     with pytest.warns(UserWarning, match="host route failed"):
-        got = dff.simulate(x, **arrays)
+        got = difo.simulate(x, **arrays)
     for a, b in zip(got, want):
         assert rel(np.asarray(a).view(float), np.asarray(b).view(float)) < 1e-9
     # The failure is remembered: later calls go straight to the JAX engine.
@@ -416,7 +416,7 @@ def test_native_kernel_matches_the_numpy_engine_on_a_frequency_sweep(name, mode,
     complex parameter rows, values and pullbacks."""
     arrays, x = _build(name, mode, count=17)
     # inside the physical range (no reflectivity above one), where a real row stays real
-    x = np.asarray(dff.initial_parameters(arrays)).real
+    x = np.asarray(difo.initial_parameters(arrays)).real
     x = x * (1 - 1e-3 * np.abs(np.random.default_rng(0).normal(size=x.shape)))
     row = _host.front(arrays).row(x)[0]
     assert _host._forward(_host.front(arrays).context, row, True)[1].dtype == np.float64

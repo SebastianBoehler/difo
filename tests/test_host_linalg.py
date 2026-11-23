@@ -5,7 +5,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from differometor_fast import _sparselu as sl
+from difo import _sparselu as sl
 
 
 @pytest.mark.parametrize("trans", [0, 1, 2])

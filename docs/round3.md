@@ -4,11 +4,11 @@ Status: implemented and parity-checked on CPU; **not yet measured on a GPU**. v1
 default engine. Every round-3 engine is opt-in:
 
 ```python
-dff.make_fast_objective(seed, engine="r3-root96")            # or patch_uifo_problem(p, engine=...)
-dff.fast_simulate(**arrays, optimized_parameters=x, engine="r3-root96")
+difo.make_fast_objective(seed, engine="r3-root96")            # or patch_uifo_problem(p, engine=...)
+difo.fast_simulate(**arrays, optimized_parameters=x, engine="r3-root96")
 ```
 
-Code: `src/differometor_fast/_engine3.py` (variants, `Config`, `PRESETS`) and
+Code: `src/difo/_engine3.py` (variants, `Config`, `PRESETS`) and
 `_sparselu3.py` (wider dense root, scan tables, precomputed solve coefficients). The v1
 modules (`_engine.py`, `_sparselu.py`) are unchanged. Raw CPU results are in
 `round3_cpu_results.json`.
@@ -148,7 +148,7 @@ on every call:
 
 The overhead grows with jaxpr size: v1's unrolled levels and refinement make the largest
 jaxpr. It is host-side Python, so it should be about as large on a GPU host, and there it sits on
-top of a ~40 ms call. `differometor_fast.jit_objective_vmaps(obj)`, or
+top of a ~40 ms call. `difo.jit_objective_vmaps(obj)`, or
 `make_fast_objective(..., jit_vmaps=True)`, compiles the same functions as `jit(vmap(f))`. The
 Objective's class, logging and histories are unchanged; `test_jit_vmaps_objective_logs_the_same`
 checks the counters and histories. It works on any dfbench Objective; the original differometor Objective was not measured. The

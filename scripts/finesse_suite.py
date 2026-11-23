@@ -48,7 +48,7 @@ UIFO_BOUNDS = {
 # --------------------------------------------------------------------------------------
 def fabry_perot(mode="space_modulation"):
     """A suspended Fabry-Perot cavity, slightly detuned, read out in transmission."""
-    from differometor_fast.setups import Setup
+    from difo.setups import Setup
 
     S = Setup()
     S.add("laser", "l0", power=10, phase=0)
@@ -67,7 +67,7 @@ def fabry_perot(mode="space_modulation"):
 
 def michelson(mode="space_modulation"):
     """A simple Michelson with suspended end mirrors and a dark-fringe offset."""
-    from differometor_fast.setups import Setup
+    from difo.setups import Setup
 
     S = Setup()
     S.add("laser", "l0", power=20, phase=0)
@@ -89,7 +89,7 @@ def michelson(mode="space_modulation"):
 def recycled_michelson(mode="space_modulation"):
     """A power-recycled Michelson with arm cavities-free arms, a dark-port readout and a
     squeezer behind a signal mirror."""
-    from differometor_fast.setups import Setup
+    from difo.setups import Setup
 
     S = Setup()
     S.add("laser", "l0", power=50, phase=0)
@@ -127,7 +127,7 @@ def _signals(S, mode, spaces, lasers):
 
 
 def stock(name, mode):
-    from differometor_fast import setups
+    from difo import setups
 
     return getattr(setups, name)(mode)[0]
 
@@ -135,7 +135,7 @@ def stock(name, mode):
 def voyager_without_squeezer(mode="space_modulation"):
     """Voyager with the squeezer taken out: the injection port of the isolator ``dbs2`` is
     open, and the vacuum that enters there is the one that reaches the dark port."""
-    from differometor_fast.setups import Setup, voyager
+    from difo.setups import Setup, voyager
 
     S, _ = voyager(mode)
     T = Setup()
@@ -153,7 +153,7 @@ def voyager_without_squeezer(mode="space_modulation"):
 def open_nothing(mode="space_modulation"):
     """A cavity whose output passes a ``nothing`` with an open port before the photodiode:
     the vacuum entering that port reflects off the cavity into the photodiode."""
-    from differometor_fast.setups import Setup
+    from difo.setups import Setup
 
     S = Setup()
     S.add("laser", "l0", power=2, phase=0)
@@ -174,7 +174,7 @@ def open_nothing(mode="space_modulation"):
 def refractive(mode="space_modulation"):
     """Refractive indices, a beamsplitter away from 45 degrees with a suspension, laser phases
     and a second laser: the conventions the stock setups do not exercise."""
-    from differometor_fast.setups import Setup
+    from difo.setups import Setup
 
     S = Setup()
     S.add("laser", "l0", power=5, phase=20)
@@ -200,8 +200,8 @@ def refractive(mode="space_modulation"):
 def uifo(size, seed, mode, design_seed=0):
     """A random UIFO topology (dfbench's ``UIFOProblem(size, topology_seed=seed)``) at a random
     design inside dfbench's bounds."""
-    from differometor_fast import setups
-    from differometor_fast.utils import set_value
+    from difo import setups
+    from difo.utils import set_value
 
     S, pairs, centers, boundaries = setups.uifo(
         size=size, mode="space_modulation", random=True, verbose=True, random_seed=seed
@@ -255,9 +255,9 @@ def run_case(name, builder, frequencies, truth=True):
     import functools
     import importlib
 
-    import differometor_fast as dff
-    from differometor_fast import finesse_reference as FR
-    from differometor_fast import physics
+    import difo
+    from difo import finesse_reference as FR
+    from difo import physics
 
     setup = builder()
     start = time.time()
@@ -271,7 +271,7 @@ def run_case(name, builder, frequencies, truth=True):
     results = {"finesse": ref}
     builds = {}
     for mode, package in (("differometor", "differometor"), ("ours", None)):
-        build = importlib.import_module("differometor.simulate").run_build_step if package else dff.run_build_step
+        build = importlib.import_module("differometor.simulate").run_build_step if package else difo.run_build_step
         arrays, detectors, *_ = build(copy.deepcopy(setup), [("f", "frequency")], np.asarray(frequencies)[None])
         builds[mode] = (arrays, detectors)
         operator = FR.operator_deviations(FR.assemble(arrays, package=package), ref)
@@ -309,7 +309,7 @@ def record(path, names=RECORDED, points=4):
     """Write Finesse's values (its own matrices solved in extended precision) for a few cases
     to ``path``: ``tests/test_physics.py`` checks the builds against them in an environment
     without Finesse."""
-    from differometor_fast import finesse_reference as FR
+    from difo import finesse_reference as FR
 
     known = cases()
     out = {}

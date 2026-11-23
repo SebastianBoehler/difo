@@ -1,4 +1,4 @@
-"""The model (``differometor_fast.physics``): Finesse 3's.
+"""The model (``difo.physics``): Finesse 3's.
 
 These tests need no Finesse: ``tests/data/finesse_reference.json`` holds Finesse 3.0.2's
 values for a few setups (``python scripts/finesse_suite.py --record ...``; Finesse's own
@@ -19,9 +19,9 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-import differometor_fast as dff
-from differometor_fast import _testing, dropin, physics
-from differometor_fast import finesse_reference as FR
+import difo
+from difo import _testing, dropin, physics
+from difo import finesse_reference as FR
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
 import finesse_suite  # noqa: E402
@@ -33,7 +33,7 @@ DENSE = dropin.REFERENCE_SIMULATE  # one LAPACK solve per system, the same compo
 
 def _build(setup, frequencies, pairs=None, legacy=False):
     with _testing.legacy_model() if legacy else warnings.catch_warnings():
-        arrays, detectors, *_ = dff.run_build_step(
+        arrays, detectors, *_ = difo.run_build_step(
             copy.deepcopy(setup), [("f", "frequency")], np.asarray(frequencies), pairs
         )
     return arrays, detectors
@@ -80,14 +80,14 @@ def test_builds_reproduce_finesse(name):
 
 
 def test_there_is_one_model_and_no_option_for_it():
-    for function in (dff.run_build_step, dff.configure, dff.make_uifo_problem, dff.run, dff.run_setups):
+    for function in (difo.run_build_step, difo.configure, difo.make_uifo_problem, difo.run, difo.run_setups):
         assert "physics" not in inspect.signature(function).parameters
-    assert inspect.signature(dff.make_uifo_problem).parameters["fast_build"].default is True
+    assert inspect.signature(difo.make_uifo_problem).parameters["fast_build"].default is True
     setup = finesse_suite.fabry_perot()
     with pytest.raises(TypeError):
-        dff.run_build_step(copy.deepcopy(setup), physics="finesse")
+        difo.run_build_step(copy.deepcopy(setup), physics="finesse")
     with pytest.raises(TypeError):
-        dff.configure(physics="finesse")
+        difo.configure(physics="finesse")
     frequencies = np.geomspace(1, 1000, 5)
     (built, _), (legacy, _) = _build(setup, frequencies), _build(setup, frequencies, legacy=True)
     assert sorted(built) == sorted(legacy)
@@ -157,18 +157,18 @@ def test_every_engine_solves_the_built_arrays(case):
     setup = finesse_suite.recycled_michelson() if case == "recycled" else finesse_suite.refractive()
     pairs = [("mx", "reflectivity"), ("my", "tuning"), ("bs_mx", "length"), ("mxsus", "mass"), ("l0", "power")]
     arrays, _ = _build(setup, np.geomspace(2, 3000, 12), pairs)
-    x0 = jnp.asarray(dff.initial_parameters(arrays))
+    x0 = jnp.asarray(difo.initial_parameters(arrays))
     static = _static(arrays)
     reference = DENSE(optimized_parameters=x0, **static)
-    host = dff.simulate(optimized_parameters=np.asarray(x0), **static)
-    jitted = jax.jit(lambda x: dff.simulate(optimized_parameters=x, **static))(x0)
-    batched = jax.jit(jax.vmap(lambda x: dff.simulate(optimized_parameters=x, **static)))(jnp.stack([x0, x0]))
+    host = difo.simulate(optimized_parameters=np.asarray(x0), **static)
+    jitted = jax.jit(lambda x: difo.simulate(optimized_parameters=x, **static))(x0)
+    batched = jax.jit(jax.vmap(lambda x: difo.simulate(optimized_parameters=x, **static)))(jnp.stack([x0, x0]))
     for result in (host, jitted, tuple(v[0] for v in batched)):
         for ours, theirs in zip(result, reference):
             scale = np.max(np.abs(np.asarray(theirs)), axis=0)
             assert np.max(np.abs(np.asarray(ours) - np.asarray(theirs)) / scale) < 1e-9
 
-    (value, gradient), (value_ref, gradient_ref) = _loss(dff.simulate, static)(x0), _loss(DENSE, static)(x0)
+    (value, gradient), (value_ref, gradient_ref) = _loss(difo.simulate, static)(x0), _loss(DENSE, static)(x0)
     assert abs(value - value_ref) < 1e-9 * abs(value_ref)
     assert np.linalg.norm(gradient - gradient_ref) < 1e-7 * np.linalg.norm(gradient_ref)
 
@@ -188,17 +188,17 @@ def test_optimized_signal_frequency(case):
     make = finesse_suite.recycled_michelson if case == "recycled" else finesse_suite.refractive
     pairs = [("mx", "reflectivity"), ("f", "frequency"), ("my", "tuning"), ("l0", "power")]
     others = [pair for pair in pairs if pair[0] != "f"]
-    arrays, *_ = dff.run_build_step(make(), None, None, pairs)
+    arrays, *_ = difo.run_build_step(make(), None, None, pairs)
     assert set(np.asarray(arrays["linked_indices"]).tolist()) == {
         int(np.asarray(arrays["optimized_parameter_indices"])[1])
     }
     static = _static(arrays)
-    x0 = np.asarray(dff.initial_parameters(arrays)).copy()
+    x0 = np.asarray(difo.initial_parameters(arrays)).copy()
 
     def with_constant(frequency):
         setup = make()
         setup.nodes["f"]["properties"]["frequency"] = frequency
-        built, *_ = dff.run_build_step(setup, None, None, others)
+        built, *_ = difo.run_build_step(setup, None, None, others)
         return _static(built)
 
     for frequency in (10.0, 333.0, 4000.0):
@@ -206,18 +206,18 @@ def test_optimized_signal_frequency(case):
         x[1] = frequency
         rest = jnp.asarray(np.delete(x, 1))
         reference = DENSE(optimized_parameters=rest, **with_constant(frequency))
-        swept, *_ = dff.run_build_step(make(), [("f", "frequency")], np.array([frequency]), others)
+        swept, *_ = difo.run_build_step(make(), [("f", "frequency")], np.array([frequency]), others)
         results = dict(
             dense=DENSE(optimized_parameters=jnp.asarray(x), **static),
-            host=dff.simulate(optimized_parameters=x, **static),
-            jit=jax.jit(lambda x: dff.simulate(optimized_parameters=x, **static))(jnp.asarray(x)),
+            host=difo.simulate(optimized_parameters=x, **static),
+            jit=jax.jit(lambda x: difo.simulate(optimized_parameters=x, **static))(jnp.asarray(x)),
             vmap=tuple(
                 v[1]
-                for v in jax.jit(jax.vmap(lambda x: dff.simulate(optimized_parameters=x, **static)))(
+                for v in jax.jit(jax.vmap(lambda x: difo.simulate(optimized_parameters=x, **static)))(
                     jnp.stack([jnp.asarray(x0), jnp.asarray(x)])
                 )
             ),
-            swept=dff.simulate(optimized_parameters=np.asarray(rest), **_static(swept)),
+            swept=difo.simulate(optimized_parameters=np.asarray(rest), **_static(swept)),
         )
         for name, result in results.items():
             assert _worst(result, reference) < (1e-13 if name == "dense" else 1e-10), (name, frequency)
@@ -225,22 +225,22 @@ def test_optimized_signal_frequency(case):
     x = x0.copy()
     x[1] = 333.0
     (value, gradient), (value_ref, gradient_ref) = (
-        _loss(dff.simulate, static)(jnp.asarray(x)),
+        _loss(difo.simulate, static)(jnp.asarray(x)),
         _loss(DENSE, static)(jnp.asarray(x)),
     )
     assert abs(value - value_ref) < 1e-12 * abs(value_ref)
     assert np.linalg.norm(gradient - gradient_ref) < 1e-9 * np.linalg.norm(gradient_ref)
 
     def constant_loss(frequency):
-        return float(_loss(dff.simulate, with_constant(frequency))(jnp.asarray(np.delete(x, 1)))[0])
+        return float(_loss(difo.simulate, with_constant(frequency))(jnp.asarray(np.delete(x, 1)))[0])
 
     step = 1e-2
     finite_difference = (constant_loss(333.0 + step) - constant_loss(333.0 - step)) / (2 * step)
     assert abs(gradient[1].real - finite_difference) < 1e-5 * abs(finite_difference)
     # the host pullback
-    outputs, pullback = dff.host.simulate_with_pullback(x, static)
+    outputs, pullback = difo.host.simulate_with_pullback(x, static)
     cotangent = pullback((np.zeros_like(outputs[0]), np.zeros_like(outputs[1]), 1 / np.atleast_1d(outputs[2])))
-    wanted = jax.grad(lambda x: jnp.sum(jnp.log(dff.simulate(optimized_parameters=x, **static)[2])))(jnp.asarray(x))
+    wanted = jax.grad(lambda x: jnp.sum(jnp.log(difo.simulate(optimized_parameters=x, **static)[2])))(jnp.asarray(x))
     assert np.linalg.norm(cotangent - np.asarray(wanted)) < 1e-9 * np.linalg.norm(wanted)
 
 
@@ -249,16 +249,16 @@ def test_stock_pair_lists_build_the_same_model(name):
     """The pair lists of ``setups.voyager()`` / ``aligo()`` optimize everything: the signal
     frequency, the refractive indices, the beamsplitter angle.  At the setup's own values the
     result equals the build without pairs."""
-    setup, pairs = getattr(dff.setups, name)()
+    setup, pairs = getattr(difo.setups, name)()
     frequencies = np.geomspace(5, 5000, 6)
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        arrays, *_ = dff.run_build_step(copy.deepcopy(setup), [("f", "frequency")], frequencies, pairs)
-        plain, *_ = dff.run_build_step(copy.deepcopy(setup), [("f", "frequency")], frequencies)
-    x0 = dff.initial_parameters(arrays)
-    reference = dff.simulate(**plain)
-    jitted = jax.jit(lambda x: dff.simulate(x, **_static(arrays)))(jnp.asarray(x0))
-    for result in (dff.simulate(x0, **_static(arrays)), jitted):
+        arrays, *_ = difo.run_build_step(copy.deepcopy(setup), [("f", "frequency")], frequencies, pairs)
+        plain, *_ = difo.run_build_step(copy.deepcopy(setup), [("f", "frequency")], frequencies)
+    x0 = difo.initial_parameters(arrays)
+    reference = difo.simulate(**plain)
+    jitted = jax.jit(lambda x: difo.simulate(x, **_static(arrays)))(jnp.asarray(x0))
+    for result in (difo.simulate(x0, **_static(arrays)), jitted):
         carrier, signal, noise = (_worst([ours], [theirs]) for ours, theirs in zip(result, reference))
         # Voyager's signal solve amplifies the last bit of the carrier matrix, which the
         # optimized build recomputes, to 1e-9 (the same with any model)
@@ -268,22 +268,22 @@ def test_stock_pair_lists_build_the_same_model(name):
 def test_back_surface_follows_an_optimized_angle():
     """The beamsplitter angle as an optimized parameter: the back surface (Snell's law in the
     component function) and everything else follow it, as in a setup built at that angle."""
-    from differometor_fast.utils import set_value
+    from difo.utils import set_value
 
     frequencies = np.geomspace(2, 3000, 5)
     pairs = [("bs", "alpha"), ("mx", "tuning")]
     arrays, _ = _build(finesse_suite.refractive(), frequencies, pairs)
-    x = np.asarray(dff.initial_parameters(arrays)).copy()
+    x = np.asarray(difo.initial_parameters(arrays)).copy()
     assert x[0].real == 30
     x[0] = 37.0
     moved = finesse_suite.refractive()
     set_value("bs", "alpha", 37.0, moved)
-    reference = dff.simulate(**_build(moved, frequencies)[0])
-    jitted = jax.jit(lambda x: dff.simulate(x, **_static(arrays)))(jnp.asarray(x))
-    for result in (dff.simulate(x, **_static(arrays)), jitted):
+    reference = difo.simulate(**_build(moved, frequencies)[0])
+    jitted = jax.jit(lambda x: difo.simulate(x, **_static(arrays)))(jnp.asarray(x))
+    for result in (difo.simulate(x, **_static(arrays)), jitted):
         assert _worst(result, reference) < 1e-9
     # and it differs from the result at 30 degrees by far more than that
-    assert _worst(dff.simulate(**_build(finesse_suite.refractive(), frequencies)[0]), reference) > 1e-3
+    assert _worst(difo.simulate(**_build(finesse_suite.refractive(), frequencies)[0]), reference) > 1e-3
 
 
 def test_swept_carrier_parameter_keeps_working():
@@ -293,8 +293,8 @@ def test_swept_carrier_parameter_keeps_working():
     built = {}
     for legacy in (True, False):
         with _testing.legacy_model() if legacy else warnings.catch_warnings():
-            arrays, *_ = dff.run_build_step(copy.deepcopy(setup), [("m2", "tuning")], tunings)
-        built[legacy] = [np.asarray(v) for v in dff.simulate(**arrays)]
+            arrays, *_ = difo.run_build_step(copy.deepcopy(setup), [("m2", "tuning")], tunings)
+        built[legacy] = [np.asarray(v) for v in difo.simulate(**arrays)]
     assert built[False][0].shape == built[True][0].shape
     np.testing.assert_allclose(built[False][0], built[True][0], rtol=1e-12)  # the carrier does not change
     np.testing.assert_allclose(built[False][2], built[True][2], rtol=1e-6)
@@ -305,12 +305,12 @@ def test_uifo_problem_is_built_with_the_model():
     """``make_uifo_problem``: the three builds carry the corrections, the fast core runs on
     them, and dfbench's own evaluation of the same arrays agrees."""
     pytest.importorskip("dfbench")
-    from differometor_fast import reference as R
+    from difo import reference as R
 
     seed = 1491006541
     with _testing.legacy_model():
-        plain = dff.make_uifo_problem(size=3, topology_seed=seed)
-    problem = dff.make_uifo_problem(size=3, topology_seed=seed)
+        plain = difo.make_uifo_problem(size=3, topology_seed=seed)
+    problem = difo.make_uifo_problem(size=3, topology_seed=seed)
     for name in ("_q_arrays", "_ampl_arrays", "_freq_arrays"):
         assert np.shape(getattr(problem, name)["parameters"])[1] > np.shape(getattr(plain, name)["parameters"])[1]
     # a generic design: at the centre of the bounds every tuning is 0 and the dense solver's
@@ -318,7 +318,7 @@ def test_uifo_problem_is_built_with_the_model():
     low, high = np.asarray(problem.bounds)
     x = jnp.asarray(low + (high - low) * np.random.default_rng(0).uniform(size=problem.n_params))
     (reference, _), reference_gradient = R.value_and_grad_x(problem, R.differometor_eval_core(problem))(x)
-    dff.patch_uifo_problem(problem)
+    difo.patch_uifo_problem(problem)
     (loss, _), gradient = R.value_and_grad_x(problem, problem._eval_core)(x)
     assert abs(loss - reference) < 1e-9 * abs(reference)
     assert np.linalg.norm(gradient - reference_gradient) < 1e-6 * np.linalg.norm(reference_gradient)
@@ -333,7 +333,7 @@ def test_fast_build_false_is_dfbenchs_own_construction():
     from conftest import problem as dfbench_problem
 
     seed = 7
-    own, plain = dff.make_uifo_problem(size=3, topology_seed=seed, fast_build=False), dfbench_problem(seed)
+    own, plain = difo.make_uifo_problem(size=3, topology_seed=seed, fast_build=False), dfbench_problem(seed)
     for name in ("_q_arrays", "_ampl_arrays", "_freq_arrays"):
         for key, value in getattr(plain, name).items():
             if value is not None and key != "linking_function_indices":

@@ -59,10 +59,10 @@ def extract() -> dict:
     """Build aLIGO, run it and keep what the drawing needs: the graph and the edge powers."""
     import numpy as np
 
-    import differometor_fast as df
+    import difo as df
 
     try:
-        from differometor_fast import setups
+        from difo import setups
     except ImportError:  # before the setups were vendored
         from differometor import setups
 

@@ -11,8 +11,8 @@ import numpy as np
 import pytest
 from conftest import TOL_GRAD, TOL_LOSS, points, problem, rel
 
-import differometor_fast as dff
-from differometor_fast import reference as R
+import difo
+from difo import reference as R
 
 pytestmark = pytest.mark.slow
 
@@ -24,7 +24,7 @@ def evaluated(request):
     seed = request.param
     prob = problem(seed)
     fns = {
-        "fast": R.value_and_grad_x(prob, dff.make_eval_core(prob)),
+        "fast": R.value_and_grad_x(prob, difo.make_eval_core(prob)),
         "refin": R.value_and_grad_x(prob, R.refined_eval_core(prob)),
         "ref": R.value_and_grad_x(prob, R.differometor_eval_core(prob)),
     }
@@ -71,7 +71,7 @@ def test_dense_fallback_matches(evaluated):
     if seed != SEEDS[0]:
         pytest.skip("one topology is enough for the fallback")
     prob = problem(seed)
-    f = R.value_and_grad_x(prob, dff.make_eval_core(prob, kind="dense"))
+    f = R.value_and_grad_x(prob, difo.make_eval_core(prob, kind="dense"))
     pts = points(seed, prob)  # same RNG sequence as the fixture, so tags name the same points
     for tag in ("rand0", "edge0"):
         x = pts[tag]
@@ -91,7 +91,7 @@ def test_batched_vmap_matches_per_point(evaluated):
     if seed != SEEDS[0]:
         pytest.skip("one topology is enough")
     prob = problem(seed)
-    core = dff.make_eval_core(prob)
+    core = difo.make_eval_core(prob)
     f = jax.jit(jax.vmap(jax.value_and_grad(R.objective_x(prob, core), has_aux=True)))
     pts = points(seed, prob)
     (lb, ab), gb = jax.device_get(f(np.stack(list(pts.values()))))
@@ -109,7 +109,7 @@ def test_round3_engines_match_refined_reference(evaluated, engine):
     if seed not in (SEEDS[0], 1428616627):
         pytest.skip("round-3 engines: one random and the saturated-finding topology")
     prob = problem(seed)
-    core = dff.make_eval_core(prob, engine=engine)
+    core = difo.make_eval_core(prob, engine=engine)
     f = jax.jit(jax.vmap(jax.value_and_grad(R.objective_x(prob, core), has_aux=True)))
     pts = points(seed, prob)
     (lb, ab), gb = jax.device_get(f(np.stack(list(pts.values()))))

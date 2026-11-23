@@ -23,30 +23,30 @@ def test_fused_matches_jax(name, mode):
         f"""
         import jax, jax.numpy as jnp, numpy as np
         from differometor import setups
-        import differometor_fast as dff
-        from differometor_fast import _profile
+        import difo
+        from difo import _profile
 
         assert _profile.fused_enabled()
         setup, pairs = getattr(setups, {name!r})({mode!r})
         freqs = jnp.logspace(1, 3.7, 23)[None]
-        arrays, *_ = dff.run_build_step(setup, [('f', 'frequency')], freqs, pairs)
-        x = dff.initial_parameters(arrays).real
+        arrays, *_ = difo.run_build_step(setup, [('f', 'frequency')], freqs, pairs)
+        x = difo.initial_parameters(arrays).real
         del arrays['optimized_parameters']
 
         def noise_loss(p):
-            return jnp.mean(jnp.log(dff.simulate(p, **arrays)[2]))
+            return jnp.mean(jnp.log(difo.simulate(p, **arrays)[2]))
 
         def carrier_loss(p):
-            return jnp.sum(jnp.log1p(dff.power_detector(dff.simulate(p, **arrays)[0])))
+            return jnp.sum(jnp.log1p(difo.power_detector(difo.simulate(p, **arrays)[0])))
 
         def run():
-            return (jax.jit(lambda p: dff.simulate(p, **arrays))(x),
+            return (jax.jit(lambda p: difo.simulate(p, **arrays))(x),
                     jax.jit(jax.grad(noise_loss))(x), jax.jit(jax.grad(carrier_loss))(x))
 
         jaxpr = jax.make_jaxpr(jax.grad(noise_loss))(x)
         assert len(jaxpr.jaxpr.eqns) < 150, len(jaxpr.jaxpr.eqns)  # cold-host: ~900
         outs, gn, gc = run()
-        dff.configure(profile='jax')
+        difo.configure(profile='jax')
         assert not _profile.fused_enabled()
         routs, rgn, rgc = run()
         rel = lambda a, b: float(jnp.linalg.norm(a - b) / jnp.linalg.norm(b))
@@ -66,23 +66,23 @@ def test_fused_vmap_and_carrier_sweep_fallback():
         """
         import jax, jax.numpy as jnp, numpy as np
         from differometor import setups
-        import differometor_fast as dff
+        import difo
 
         setup, pairs = setups.voyager('space_modulation')
-        arrays, *_ = dff.run_build_step(setup, [('f', 'frequency')], jnp.array([[30., 300.]]), pairs)
-        x = dff.initial_parameters(arrays).real
+        arrays, *_ = difo.run_build_step(setup, [('f', 'frequency')], jnp.array([[30., 300.]]), pairs)
+        x = difo.initial_parameters(arrays).real
         del arrays['optimized_parameters']
         xs = jnp.stack([x, x * (1 + 1e-6)])
-        loss = lambda p: jnp.sum(jnp.log(dff.simulate(p, **arrays)[2]))
+        loss = lambda p: jnp.sum(jnp.log(difo.simulate(p, **arrays)[2]))
         batched = jax.vmap(jax.grad(loss))(xs)
         single = jax.grad(loss)(xs[1])
         np.testing.assert_allclose(batched[1], single, rtol=1e-12)
 
         # A carrier (tuning) sweep has several carrier rows: the engine solves it.
-        arrays, *_ = dff.run_build_step(setup, [('bs', 'tuning')], jnp.linspace(0., 1., 3)[None], pairs)
-        x = dff.initial_parameters(arrays).real
+        arrays, *_ = difo.run_build_step(setup, [('bs', 'tuning')], jnp.linspace(0., 1., 3)[None], pairs)
+        x = difo.initial_parameters(arrays).real
         del arrays['optimized_parameters']
-        carrier, signal, noise = dff.simulate(x, **arrays)
+        carrier, signal, noise = difo.simulate(x, **arrays)
         assert carrier.shape[1] == 3
         """,
         profile="cold-fused",
@@ -91,7 +91,7 @@ def test_fused_vmap_and_carrier_sweep_fallback():
 
 
 def _native_available():
-    from differometor_fast import _native
+    from difo import _native
 
     return _native.available()
 
@@ -102,19 +102,19 @@ def test_native_carrier_sweep_nested_vmap_matches_jax():
         """
         import jax, jax.numpy as jnp, numpy as np
         from differometor import setups
-        import differometor_fast as dff
-        from differometor_fast import _fused
+        import difo
+        from difo import _fused
 
         setup, pairs = setups.voyager('space_modulation')
-        arrays, *_ = dff.run_build_step(setup, [('bs', 'tuning')], jnp.linspace(0.2, 1., 3)[None], pairs)
-        x = dff.initial_parameters(arrays).real
+        arrays, *_ = difo.run_build_step(setup, [('bs', 'tuning')], jnp.linspace(0.2, 1., 3)[None], pairs)
+        x = difo.initial_parameters(arrays).real
         del arrays['optimized_parameters']
         assert _fused.applicable(arrays)
         assert _fused._context(arrays).carrier_rows == 3
         xs = x * (1 + jnp.arange(4).reshape(2, 2, 1) * 1e-6)
 
         def run(p):
-            carrier, signal, noise = dff.simulate(p, **arrays)
+            carrier, signal, noise = difo.simulate(p, **arrays)
             return jnp.mean(jnp.log(noise)), (carrier, signal, noise)
 
         def batch():
@@ -127,7 +127,7 @@ def test_native_carrier_sweep_nested_vmap_matches_jax():
             for got, want in zip(actual, want_outputs):
                 np.testing.assert_array_equal(got[i, j], want)
             np.testing.assert_allclose(actual_grad[i, j], want_grad, rtol=1e-13, atol=1e-15)
-        dff.configure(profile='jax')
+        difo.configure(profile='jax')
         (expected_loss, expected), expected_grad = batch()
         np.testing.assert_allclose(actual_loss, expected_loss, rtol=1e-9)
         for got, want in zip(actual, expected):
@@ -144,18 +144,18 @@ def test_native_batch_cache_handles_interleaved_forwards_and_pullbacks():
     _fresh(
         """
         import os
-        os.environ['DIFFEROMETOR_FAST_NATIVE_THREADS'] = '2'
+        os.environ['DIFO_NATIVE_THREADS'] = '2'
         import numpy as np
         from differometor import setups
-        import differometor_fast as dff
-        from differometor_fast import _native
+        import difo
+        from difo import _native
 
         setup, pairs = setups.aligo('space_modulation')
-        arrays, *_ = dff.run_build_step(setup, [('f', 'frequency')], np.array([[30., 90., 300.]]), pairs)
+        arrays, *_ = difo.run_build_step(setup, [('f', 'frequency')], np.array([[30., 90., 300.]]), pairs)
         p = np.asarray(arrays['parameters'])[0].real
         xs = p * (1 + 1e-6 * np.arange(5)[:, None])
         reference, ctx = (_native.Context(arrays) for _ in range(2))
-        other_arrays, *_ = dff.run_build_step(setup, [('f', 'frequency')], np.array([[40., 100., 400.]]), pairs)
+        other_arrays, *_ = difo.run_build_step(setup, [('f', 'frequency')], np.array([[40., 100., 400.]]), pairs)
         other = _native.Context(other_arrays)
         outputs, grads = [], []
         for x in xs:
@@ -189,11 +189,11 @@ def test_native_multiple_detectors_and_real_parameter_cotangents():
         """
         import numpy as np
         from differometor import setups
-        import differometor_fast as dff
-        from differometor_fast import _fused, _native
+        import difo
+        from difo import _fused, _native
 
         setup, pairs = setups.aligo('space_modulation')
-        arrays, *_ = dff.run_build_step(setup, [('f', 'frequency')], np.array([[30., 90., 300.]]), pairs)
+        arrays, *_ = difo.run_build_step(setup, [('f', 'frequency')], np.array([[30., 90., 300.]]), pairs)
         p = np.asarray(arrays['parameters'])[0].real
         selector = np.asarray(arrays['noise_selection_vectors'])
         arrays['noise_selection_vectors'] = np.concatenate((selector, 2 * selector))

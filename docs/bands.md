@@ -6,7 +6,7 @@ note covers the 26 frequency grids of the
 (Klimesch & Krenn, EuroHPC EHPC-AIF-2025SC02-114): broadband, cosmology, supernova,
 post_merger, narrow_post_merger, continuous_1..10 and the numeric ranges 4_8 … 4126_5500.
 Each one is 50 points, `float32(logspace(lo, hi, 50))`. The grids and their provenance
-(commit, files, blob SHAs) are in `src/differometor_fast/data/gravitune_grids.json`.
+(commit, files, blob SHAs) are in `src/difo/data/gravitune_grids.json`.
 
 **Result.** All 26 bands are verified on size-3 UIFO with `sensitivity_qamplfreq_noise`:
 
@@ -19,7 +19,7 @@ Each one is 50 points, `float32(logspace(lo, hi, 50))`. The grids and their prov
   (10–100), 4_8, 5_10, 5_29, 5_1379 and 6_1000. On these the registry rejects
   `kind="root"` unless you pass `allow_unverified=True`.
 
-The registry is `differometor_fast.VERIFIED_CONFIGS`. The default configuration (dfbench
+The registry is `difo.VERIFIED_CONFIGS`. The default configuration (dfbench
 broadband grid) and its error messages are unchanged, and a test locks its outputs bit for
 bit (`tests/test_baseline.py`).
 

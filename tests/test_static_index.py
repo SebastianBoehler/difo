@@ -5,7 +5,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from differometor_fast import _static_index as SI
+from difo import _static_index as SI
 
 CASES = [
     ((7, 9), 1, (4,)),

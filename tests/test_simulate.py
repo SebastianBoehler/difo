@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from conftest import points, problem, rel
 
-import differometor_fast as dff
+import difo
 
 SEED = 42
 
@@ -43,7 +43,7 @@ def test_fast_simulate_matches_refined_simulate(setup):
     prob = problem(SEED)
     arrays = {k: v for k, v in getattr(prob, setup).items() if k != "optimized_parameters"}
     x = jnp.asarray(points(SEED, prob, n_rand=1, n_edge=0)["rand0"])
-    fast = jax.device_get(jax.jit(lambda x: dff.fast_simulate(**arrays, optimized_parameters=x))(x))
+    fast = jax.device_get(jax.jit(lambda x: difo.fast_simulate(**arrays, optimized_parameters=x))(x))
     ref = _refined_simulate(arrays, x)
     names = ("carrier", "signal", "noise")
     for name, a, b in zip(names, fast, ref):
@@ -58,7 +58,7 @@ def test_other_sweep_lengths_match_refined_simulate():
     arrays = {k: v for k, v in prob._q_arrays.items() if k != "optimized_parameters"}
     arrays["signal_changing_values"] = np.asarray(arrays["signal_changing_values"])[:, ::5]
     x = jnp.asarray(points(SEED, prob, n_rand=1, n_edge=0)["rand0"])
-    fast = jax.device_get(jax.jit(lambda x: dff.fast_simulate(**arrays, optimized_parameters=x))(x))
+    fast = jax.device_get(jax.jit(lambda x: difo.fast_simulate(**arrays, optimized_parameters=x))(x))
     for name, a, b in zip(("carrier", "signal", "noise"), fast, _refined_simulate(arrays, x)):
         assert a.shape == b.shape, name
         assert rel(np.asarray(a, complex).view(float), np.asarray(b, complex).view(float)) <= 1e-11, name
@@ -71,7 +71,7 @@ def test_traced_index_arrays_rejected():
 
     @jax.jit
     def f(arrays, x):
-        return dff.fast_simulate(**arrays, optimized_parameters=x)
+        return difo.fast_simulate(**arrays, optimized_parameters=x)
 
     with pytest.raises(TypeError, match="concrete"):
         f(arrays, x)

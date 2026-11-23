@@ -17,7 +17,7 @@ Stages (each optional, all on the current JAX backend):
 
 Variants: "differometor", "v1" (the package default: carrier refine 3, core refine 2),
 "v1-norefine" (core refine 0; not exact on weak topologies, an upper bound), "v1-dense"
-(dense fallback), and the round-3 presets of ``differometor_fast._engine3.PRESETS``.
+(dense fallback), and the round-3 presets of ``difo._engine3.PRESETS``.
 
 GPU (H100), whole study, ~1-2 h (add the private design file for the decisive gate):
     XLA_PYTHON_CLIENT_PREALLOCATE=false python scripts/bench_round3.py --out results_round3_gpu.json \
@@ -54,32 +54,32 @@ FOOTPRINT = {
 
 
 def variants_all():
-    from differometor_fast._engine3 import PRESETS
+    from difo._engine3 import PRESETS
 
     return ["differometor", "v1", "v1-norefine", "v1-dense", *FOOTPRINT, *PRESETS]
 
 
 def install(prob, variant):
-    import differometor_fast as dff
+    import difo
 
     if variant == "differometor":
         return prob
     if variant == "v1":
-        return dff.patch_uifo_problem(prob)
+        return difo.patch_uifo_problem(prob)
     if variant == "v1-norefine":
-        return dff.patch_uifo_problem(prob, core_refine=0)
+        return difo.patch_uifo_problem(prob, core_refine=0)
     if variant == "v1-dense":
-        return dff.patch_uifo_problem(prob, "dense")
+        return difo.patch_uifo_problem(prob, "dense")
     if variant in FOOTPRINT:
-        return dff.patch_uifo_problem(prob, **FOOTPRINT[variant])
-    return dff.patch_uifo_problem(prob, engine=variant)
+        return difo.patch_uifo_problem(prob, **FOOTPRINT[variant])
+    return difo.patch_uifo_problem(prob, engine=variant)
 
 
 def vg_fn(prob):
     import jax
     import jax.numpy as jnp
 
-    from differometor_fast.utils import sigmoid_bounding
+    from difo.utils import sigmoid_bounding
 
     b = jnp.asarray(prob.bounds)
     return jax.jit(
@@ -143,8 +143,8 @@ def parity_topology(seed, variants, designs=()):
     import numpy as np
     from dfbench.problems.uifo.uifo_problem import UIFOProblem
 
-    from differometor_fast import reference as R
-    from differometor_fast.utils import sigmoid_bounding
+    from difo import reference as R
+    from difo.utils import sigmoid_bounding
 
     base = UIFOProblem(size=3, topology_seed=seed)
     zs = parity_points(seed, base)
@@ -168,10 +168,10 @@ def parity_topology(seed, variants, designs=()):
         if v == "differometor":
             core = R.differometor_eval_core(base)
         else:
-            import differometor_fast as dff
+            import difo
 
             kw = dict(v1={}, **{"v1-norefine": dict(core_refine=0), "v1-dense": dict(kind="dense")}, **FOOTPRINT).get(v)
-            core = dff.make_eval_core(base, **kw) if kw is not None else dff.make_eval_core(base, engine=v)
+            core = difo.make_eval_core(base, **kw) if kw is not None else difo.make_eval_core(base, engine=v)
         f = jax.jit(jax.vmap(jax.value_and_grad(R.objective_x(base, core), has_aux=True)))
         t = time.perf_counter()
         try:
@@ -327,9 +327,9 @@ def stage_fns(prob, variant):
     import jax
     import jax.numpy as jnp
 
-    from differometor_fast import _engine as E1
-    from differometor_fast import _engine3 as E3
-    from differometor_fast.utils import sigmoid_bounding
+    from difo import _engine as E1
+    from difo import _engine3 as E3
+    from difo.utils import sigmoid_bounding
 
     b = jnp.asarray(prob.bounds)
     arrays = [dict(prob._q_arrays), dict(prob._ampl_arrays), dict(prob._freq_arrays)]
@@ -446,7 +446,7 @@ def wrapper_single(seed, variant, batches, reps, save):
     from dfbench import Objective
     from dfbench.problems.uifo.uifo_problem import UIFOProblem
 
-    from differometor_fast.utils import sigmoid_bounding
+    from difo.utils import sigmoid_bounding
 
     prob = install(UIFOProblem(size=3, topology_seed=seed), variant)
     kw = dict(max_time=None, verbose=0)
@@ -474,7 +474,7 @@ def wrapper_single(seed, variant, batches, reps, save):
         r["logging_ms"] = r["objective_vmap_value_and_grad_aux"]["median_ms"] - r["dfbench_fn_no_logging"]["median_ms"]
         row["batches"][str(bsz)] = r
     # same Objective with dfbench's batched methods compiled as jit(vmap(f))
-    from differometor_fast import jit_objective_vmaps
+    from difo import jit_objective_vmaps
 
     jit_objective_vmaps(obj)
     for bsz in batches:
