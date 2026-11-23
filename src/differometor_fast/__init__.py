@@ -44,6 +44,7 @@ configure(
     eager=_os.environ.get("DIFFEROMETOR_FAST_EAGER"),
     build=_os.environ.get("DIFFEROMETOR_FAST_BUILD"),
     device=_os.environ.get("DIFFEROMETOR_FAST_DEVICE"),
+    physics=_os.environ.get("DIFFEROMETOR_FAST_PHYSICS"),
 )
 
 # Public name -> defining submodule. Everything is imported on first access.
@@ -91,7 +92,7 @@ _EXPORTS = {
         "uifo",
     ),
 }
-_SUBMODULES = {"grids": "grids", "host": "_host"}
+_SUBMODULES = {"grids": "grids", "host": "_host", "physics": "physics", "finesse_reference": "finesse_reference"}
 
 
 def __getattr__(name):
