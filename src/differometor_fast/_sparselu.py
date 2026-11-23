@@ -114,6 +114,10 @@ class LUPlan:
     def host_solves(self):
         return {trans: _host_solve_tables(self, trans) for trans in (0, 1)}
 
+    @cached_property
+    def loop_tables(self):
+        return _make_loop_tables(self)
+
 
 def diag_slots(slot, n):
     return slot[np.arange(n), np.arange(n)]
@@ -342,7 +346,6 @@ def _set(a, idx, v):
 # the zero / one slots (rows) and write to their own scratch slots past the real ones, so
 # every written slot gets the scatter form's arithmetic (plus exact zero terms).
 LOOP_KERNEL_COST = 4096  # padded element-ops one extra segment is worth
-_LOOP_PLANS = {}
 
 
 def _segments(rows, widths, kernel_cost=None):
@@ -426,9 +429,10 @@ def _loop_solve(plan, ops, base):
 
 
 def loop_plan(plan: LUPlan):
-    hit = _LOOP_PLANS.get(id(plan))
-    if hit is not None and hit[0] is plan:
-        return hit[1]
+    return plan.loop_tables
+
+
+def _make_loop_tables(plan: LUPlan):
     fac = _loop_factor(plan)
     sol = {}
     for k, (pre, post) in plan.fsolve.items():
@@ -436,7 +440,6 @@ def loop_plan(plan: LUPlan):
         ops = list(pre) + list(post)
         base = list(offs[:-1])
         sol[k] = (_loop_solve(plan, ops[: len(pre)], base[: len(pre)]), _loop_solve(plan, ops[len(pre) :], base[len(pre) :]))
-    _LOOP_PLANS[id(plan)] = (plan, (fac, sol))
     return fac, sol
 
 

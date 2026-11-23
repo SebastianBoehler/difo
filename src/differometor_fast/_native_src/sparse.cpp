@@ -41,8 +41,8 @@ std::vector<Int> minimum_degree(const Pattern& pattern) {
     return order;
 }
 
-void require_factor(DenseLU& dense, Int n) {
-    if (!dense.factor(n)) throw std::runtime_error("Singular signal matrix");
+void require_factor(DenseLU& dense, Int n, Vec& matrix) {
+    if (!dense.factor(n, matrix)) throw std::runtime_error("Singular signal matrix");
 }
 }
 
@@ -101,7 +101,7 @@ SparseLU::SparseLU(const Pattern& p) : n(p.size), root(n), order(minimum_degree(
     }
 }
 
-void SparseLU::factor(const Pattern& p, Factor& f) const {
+void SparseLU::factor(const Pattern& p, Factor& f, Vec& matrix) const {
     f.full_dense = false;
     f.values.assign(slots, {});
     f.inverse_diagonal.resize(root);
@@ -113,12 +113,12 @@ void SparseLU::factor(const Pattern& p, Factor& f) const {
         // column pivots alone do not justify switching to a dense factorization.
         if (pivot == Cx{} || !std::isfinite(pivot.real()) || !std::isfinite(pivot.imag())) {
             f.full_dense = true;
-            f.dense.values.assign(std::size_t(n) * n, {});
+            matrix.assign(std::size_t(n) * n, {});
             for (std::size_t i = 0; i < p.entries.size(); ++i) {
                 auto [r, c] = p.entries[i];
-                f.dense.values[r * n + c] = f.original[i];
+                matrix[r * n + c] = f.original[i];
             }
-            require_factor(f.dense, n);
+            require_factor(f.dense, n, matrix);
             return;
         }
         Cx inv = f.inverse_diagonal[k] = 1.0 / pivot;
@@ -127,9 +127,9 @@ void SparseLU::factor(const Pattern& p, Factor& f) const {
             f.values[update.slot] -= product(f.values[update.lower], f.values[update.upper]);
     }
     if (root < n) {
-        f.dense.values.resize(root_slots.size());
-        for (std::size_t i = 0; i < root_slots.size(); ++i) f.dense.values[i] = f.values[root_slots[i]];
-        require_factor(f.dense, n - root);
+        matrix.resize(root_slots.size());
+        for (std::size_t i = 0; i < root_slots.size(); ++i) matrix[i] = f.values[root_slots[i]];
+        require_factor(f.dense, n - root, matrix);
     }
 }
 

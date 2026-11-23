@@ -32,12 +32,13 @@ def test_shared_toggle_returns_plain_function():
 
 def test_clear_caches():
     import differometor_fast as dff
-    from differometor_fast import _cache, _shared
+    from differometor_fast import _cache, _fused, _shared
 
     _shared.shared("k", object(), lambda x: x)
     _cache._MEMO["k"] = True
+    _fused._CONTEXTS["k"] = object()
     dff.clear_caches(jax_caches=False)
-    assert not _shared._CACHE and not _cache._MEMO
+    assert not _shared._CACHE and not _cache._MEMO and not _fused._CONTEXTS
 
 
 def test_memo_bool_disk(tmp_path):

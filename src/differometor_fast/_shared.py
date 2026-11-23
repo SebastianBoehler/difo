@@ -18,8 +18,10 @@ import contextlib
 
 import jax
 
+from ._lru import LRU
+
 _STATE = {"enabled": True}
-_CACHE = {}
+_CACHE = LRU(128)
 
 
 def set_shared_traces(enabled: bool) -> bool:

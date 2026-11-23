@@ -17,12 +17,11 @@ struct Pattern {
 // Dense partial pivoting, used for the carrier, the sparse LU root and unstable sparse pivots.
 struct DenseLU {
     Int size = 0;
-    Vec values;
     struct Entry { Int column; Cx value; };
     std::vector<Int> order, offsets;
     std::vector<Entry> off_diagonal;
     Vec diagonal;
-    bool factor(Int n);
+    bool factor(Int n, Vec& matrix);
     void solve(const Cx* b, Cx* x, Cx* work, Trans trans = normal) const;
 };
 
@@ -47,7 +46,7 @@ public:
     };
 
     explicit SparseLU(const Pattern& pattern);
-    void factor(const Pattern& pattern, Factor& f) const;
+    void factor(const Pattern& pattern, Factor& f, Vec& matrix) const;
     void solve(const Pattern& pattern, const Factor& f, const Cx* b, Cx* x,
                Vec& work, Trans trans = normal) const;
 private:
