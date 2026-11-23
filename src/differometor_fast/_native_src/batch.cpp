@@ -18,11 +18,10 @@ void Model::forward(int batch, bool cx, const Cx* p, Cx* carrier, Cx* signal, do
     }
     const int workers = batch_workers(batch);
     if (!workers) return;
-    if (workers > 1) lanes.resize(workers);
-    auto cache = retain ? take_cached_batch(batch, workers) : CachedBatch{};
-    if (retain && !cache.owner) cache = {this, batch, std::vector<std::vector<State>>(workers)};
+    auto cache = retain || workers > 1 ? take_cached_batch(batch, workers) : CachedBatch{};
+    if (retain) cache.slices.resize(workers);
     run_workers(workers, [&](int index) {
-        auto& lane = workers == 1 ? single : lanes[index];
+        auto& lane = workers == 1 ? single : cache.lanes[index];
         const std::size_t start = std::size_t(batch) * index / workers;
         const std::size_t end = std::size_t(batch) * (index + 1) / workers;
         auto* slice = retain ? &cache.slices[index] : nullptr;
@@ -46,7 +45,7 @@ void Model::forward(int batch, bool cx, const Cx* p, Cx* carrier, Cx* signal, do
             }
         }
     });
-    if (retain) store_cached_batch(std::move(cache));
+    if (cache.owner) store_cached_batch(std::move(cache));
 }
 
 void Model::backward(int batch, bool cx, const Cx* p, const Cx* ct_c, const Cx* ct_sig,
@@ -59,13 +58,12 @@ void Model::backward(int batch, bool cx, const Cx* p, const Cx* ct_c, const Cx* 
     }
     const int workers = batch_workers(batch);
     if (!workers) return;
-    if (workers > 1) lanes.resize(workers);
     auto cache = take_cached_batch(batch, workers);
     run_workers(workers, [&](int index) {
-        auto& lane = workers == 1 ? single : lanes[index];
+        auto& lane = workers == 1 ? single : cache.lanes[index];
         const std::size_t start = std::size_t(batch) * index / workers;
         const std::size_t end = std::size_t(batch) * (index + 1) / workers;
-        const auto* slice = cache.owner ? &cache.slices[index] : nullptr;
+        const auto* slice = cache.slices.empty() ? nullptr : &cache.slices[index];
         for (std::size_t i = end; i-- > start;) {
             const auto offset = i - start;
             const auto* params = p + i * np;
@@ -80,6 +78,6 @@ void Model::backward(int batch, bool cx, const Cx* p, const Cx* ct_c, const Cx* 
                     ct_noise + i * nd * sweep_rows, gradient + i * np, cx);
         }
     });
-    if (cache.owner) store_cached_batch(std::move(cache));
+    if (workers > 1 || !cache.slices.empty()) store_cached_batch(std::move(cache));
 }
 }

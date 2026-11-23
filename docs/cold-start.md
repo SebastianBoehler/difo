@@ -444,6 +444,8 @@ The kernel retains forward factors and intermediate solutions for the most recen
 differentiated batch, up to 128 MiB of saved state. The backward pass checks the complete
 parameter row before reuse and recomputes any missing design. Single-design calls
 reuse the context's latest single-design factors.
+Batch scratch buffers belong to the most recent context and are reclaimed when a
+different context runs a parallel batch.
 
 When the shared library is absent, `cold-fused` uses the NumPy callbacks on their
 supported shapes. The device solver handles other shapes. The fused callbacks support
