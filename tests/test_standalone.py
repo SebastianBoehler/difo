@@ -80,3 +80,40 @@ assert not any(name.split('.')[0] in ('differometor', 'dfbench', 'plotly') for n
 """,
         timeout=600,
     )
+
+
+def test_public_names_resolve_without_jax():
+    """JAX is an optional extra: every public name resolves without it (``from difo import *``,
+    ``help(difo)``), and a JAX-only feature says how to install JAX when it is used."""
+    _fresh(
+        """
+import importlib.abc, pydoc, sys
+
+class _Refuse(importlib.abc.MetaPathFinder):
+    def find_spec(self, name, path=None, target=None):
+        if name.split('.')[0] in ('jax', 'jaxlib', 'dfbench'):
+            raise ModuleNotFoundError(f"No module named {name!r}", name=name)
+
+sys.meta_path.insert(0, _Refuse())
+import difo
+for name in difo.__all__:
+    getattr(difo, name)
+from difo import *
+pydoc.render_doc(difo)
+assert difo.KINDS and difo.set_shared_traces(True) and difo.shared_traces_enabled()
+import numpy as np
+setup, pairs = difo.setups.aligo()[:2]
+arrays = difo.run_build_step(setup, [('f', 'frequency')], np.geomspace(5, 5000, 4), pairs)[0]
+assert difo.frequency_grid(difo.grid_ids()[1]).size
+difo.configure(profile='jax')
+for needs_jax in (lambda: difo.simulate(**arrays), lambda: difo.frequency_grid(difo.grid_ids()[0])):
+    try:
+        needs_jax()
+    except ModuleNotFoundError as error:
+        assert 'difo[jax]' in str(error), error
+    else:
+        raise AssertionError('a JAX path ran without JAX')
+assert 'jax' not in sys.modules
+""",
+        timeout=120,
+    )

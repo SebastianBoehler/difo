@@ -132,9 +132,9 @@ def refined(sol, residual, max_steps=MAX_STEPS):
             step, hi, lo, previous, _ = state
             d = sol(residual(b, hi, lo))
             size = jnp.abs(hi)
-            smallest = FLOOR * jnp.max(size)
+            smallest = FLOOR * jnp.max(size, initial=0.0)  # initial: an empty solve (no noise detector)
             moved = jnp.abs(d)
-            change = jnp.max(jnp.where(moved > smallest, moved / jnp.maximum(size, smallest), 0.0))
+            change = jnp.max(jnp.where(moved > smallest, moved / jnp.maximum(size, smallest), 0.0), initial=0.0)
             hi, lo = _accumulate(hi, lo, d)
             done = (change <= EPS) | (change * change <= EPS * previous)
             done |= (step > 0) & (change <= STALLED) & (change > 0.5 * previous)

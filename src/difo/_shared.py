@@ -16,8 +16,7 @@ from __future__ import annotations
 
 import contextlib
 
-import jax
-
+from ._lazy import jax
 from ._lru import LRU
 
 _STATE = {"enabled": True}

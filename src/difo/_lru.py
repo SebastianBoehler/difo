@@ -3,6 +3,21 @@
 from collections import OrderedDict
 from threading import Lock
 
+import numpy as np
+
+
+def frozen(values):
+    """``values`` with every NumPy array made read-only, returned as a tuple.
+
+    The plan caches key build arrays by identity and keep them alive. An in-place edit of a
+    cached array would go unseen and return the old results; read-only, it raises (as a JAX
+    array does). A copy is a new key."""
+    values = tuple(values)
+    for value in values:
+        if isinstance(value, np.ndarray):
+            value.flags.writeable = False
+    return values
+
 
 class LRU:
     def __init__(self, maxsize):

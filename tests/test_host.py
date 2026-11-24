@@ -437,3 +437,36 @@ def test_native_kernel_matches_the_numpy_engine_on_a_frequency_sweep(name, mode,
             assert rel(np.asarray(ours).view(float), np.asarray(theirs).view(float)) < tolerance
     for ours, theirs in zip(results["native", "real"], results["native", "complex"]):
         assert rel(np.real(ours), np.real(theirs)) < tolerance
+
+
+def test_cached_build_arrays_cannot_change_in_place():
+    """The plan caches key build arrays by identity. Without JAX loaded the arrays are NumPy
+    arrays, and an in-place edit (a new frequency sweep written into the same array) used to
+    return the previous sweep's results. Cached arrays are read-only, as JAX arrays are."""
+    _fresh(
+        """
+import sys
+import numpy as np
+import difo
+setup, pairs = difo.setups.aligo()[:2]
+frequencies = np.geomspace(5, 5000, 6)
+arrays = difo.run_build_step(setup, [('f', 'frequency')], frequencies, pairs)[0]
+assert 'jax' not in sys.modules and isinstance(arrays['signal_changing_values'], np.ndarray)
+difo.simulate(**arrays)
+x = np.asarray(difo.initial_parameters(arrays)).real
+difo.simulate_batch(x[None], arrays)
+for name in ('signal_changing_values', 'carrier_changing_values', 'parameters', 'signal_matrix'):
+    try:
+        arrays[name][...] = 0
+    except ValueError:
+        pass
+    else:
+        raise AssertionError(f'{name} changed in place under a cached plan')
+# a copy is a new key: it is planned afresh and is writable
+fresh = {k: (v.copy() if isinstance(v, np.ndarray) else v) for k, v in arrays.items()}
+fresh['signal_changing_values'][...] *= 2
+moved = difo.run_build_step(setup, [('f', 'frequency')], 2 * frequencies, pairs)[0]
+np.testing.assert_array_equal(difo.simulate(**fresh)[2], difo.simulate(**moved)[2])
+""",
+        profile="auto",
+    )

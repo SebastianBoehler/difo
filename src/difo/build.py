@@ -405,9 +405,15 @@ def parameter_linking(
             # Store a placeholder; the real value is computed via the linking function later.
             parameters.append(0)
 
-            # Register the linking function and store the index mapping.
-            LINKING_FUNCTIONS.append(new_parameter[1])
-            linking_function_indices.append(len(LINKING_FUNCTIONS) - 1)
+            # Register the linking function (once per function object: a setup built again
+            # reuses its index, so the registry does not grow with every build) and store
+            # the index mapping.
+            function = new_parameter[1]
+            index = next((i for i, f in enumerate(LINKING_FUNCTIONS) if f is function), None)
+            if index is None:
+                LINKING_FUNCTIONS.append(function)
+                index = len(LINKING_FUNCTIONS) - 1
+            linking_function_indices.append(index)
             indices_to_link.append(len(parameters) - 1)
             linked_names.append(new_parameter[0])
 
@@ -729,6 +735,10 @@ def build(setup: Setup):
             try:
                 port_offset = PORT_DICTS[setup.nodes[data["target"]]["component"]][data["port"]]
             except KeyError:
+                if data["target"] in setup.nodes:
+                    raise ValueError(
+                        _no_port(data["target"], setup.nodes[data["target"]]["component"], data["port"])
+                    ) from None
                 # Space endpoints have a single implicit port.
                 port_offset = 0
 
@@ -1279,6 +1289,8 @@ def build(setup: Setup):
             source_input_index = source_index + source_port_index
             source_output_index = source_index + source_port_index + 1
         except KeyError:
+            if setup.nodes[source]["component"] in PORT_DICTS:
+                raise ValueError(_no_port(source, setup.nodes[source]["component"], data["source_port"])) from None
             # Laser is represented at an output index when connected through a space endpoint.
             source_input_index = source_index - 1
             source_output_index = source_index
@@ -1288,6 +1300,8 @@ def build(setup: Setup):
             target_input_index = target_index + target_port_index
             target_output_index = target_index + target_port_index + 1
         except KeyError:
+            if setup.nodes[target]["component"] in PORT_DICTS:
+                raise ValueError(_no_port(target, setup.nodes[target]["component"], data["target_port"])) from None
             # Detector is represented at an output index when connected through a space endpoint.
             target_input_index = target_index + 1
             target_output_index = target_index
@@ -1600,14 +1614,20 @@ def pairs_to_arrays(
                 optimized_parameter_indices.append(parameter_names.index(f"{optimized_component}_{optimized_parameter}"))
                 optimization_value_indices.append(ix)
             except ValueError:
-                pass
+                raise ValueError(
+                    f"optimization pair ({optimized_component!r}, {optimized_parameter!r}): the setup has no "
+                    f"parameter {optimized_component}_{optimized_parameter}"
+                ) from None
         else:
             for optimized_component, optimized_parameter in optimization_pair:
                 try:
                     optimized_parameter_indices.append(parameter_names.index(f"{optimized_component}_{optimized_parameter}"))
                     optimization_value_indices.append(ix)
                 except ValueError:
-                    pass
+                    raise ValueError(
+                        f"optimization pair ({optimized_component!r}, {optimized_parameter!r}): the setup has no "
+                        f"parameter {optimized_component}_{optimized_parameter}"
+                    ) from None
 
         if optimized_component not in signal_components and optimized_component in parameter_instructions:
             append_information(parameter_instructions, carrier_arrays, optimized_component, carrier_components)
@@ -1801,6 +1821,11 @@ Map from component name to the size of its diagonal submatrix.
 These sizes define how many consecutive indices in the carrier system matrix are reserved
 for each component type.
 """
+
+def _no_port(node, component, port):
+    ports = ", ".join(PORT_DICTS.get(component, ())) or "none"
+    return f"{node!r} ({component}) has no port {port!r}; its ports: {ports}"
+
 
 PORT_DICTS = {
     "mirror": {"left": 0, "right": 2},

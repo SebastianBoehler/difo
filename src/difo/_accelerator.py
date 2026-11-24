@@ -11,7 +11,7 @@ import numpy as np
 
 from . import _hardware
 from ._lazy import jax
-from ._lru import LRU
+from ._lru import LRU, frozen
 
 _PROGRAMS = LRU(16)
 _MIB = 1024**2
@@ -162,6 +162,7 @@ def program(device, arrays, mode):
     key = (device, mode, tuple((name, id(value)) for name, value in sorted(geometry.items())))
     result = _PROGRAMS.get(key)
     if result is None:
+        frozen(geometry.values())
         result = Program(device, geometry, mode)
         _PROGRAMS[key] = result
     return result

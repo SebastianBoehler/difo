@@ -109,7 +109,8 @@ def configure(
 
     eager: automatically uses the native kernel for eligible concrete CPU calls under
         ``default``. ``"host"`` also allows the NumPy host kernel. ``"jax"`` runs the JAX
-        engine eagerly. Calls under ``jit``, ``grad`` or ``vmap`` are unaffected.
+        engine eagerly. ``"auto"`` restores the default. Calls under ``jit``, ``grad`` or
+        ``vmap`` are unaffected.
 
     build: ``"numpy"`` (default) runs the builder with NumPy; ``"jax"`` runs it with eager
         JAX (slower: one small compilation per operation and shape).
@@ -123,7 +124,7 @@ def configure(
     """
     global _eager, _build
     for name, value, choices in (
-        ("eager", eager, ("host", "jax")),
+        ("eager", eager, ("auto", "host", "jax")),
         ("build", build, ("numpy", "jax")),
         ("device", device, ("auto", "cpu", "gpu")),
     ):
@@ -138,7 +139,7 @@ def configure(
     if profile is not None:
         _configure_profile(profile)
     if eager is not None:
-        _eager = eager
+        _eager = None if eager == "auto" else eager
     if build is not None:
         _build = build
     if device is not None and device != _device:

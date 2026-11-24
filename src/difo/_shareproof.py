@@ -20,13 +20,12 @@ numerical guard, so the decision is the guard's in every case.
 
 from __future__ import annotations
 
-import jax
-import jax.numpy as jnp
 import numpy as np
 
 from . import _engine as E
 from . import _schur as SC
 from ._entries import make_entry_plan
+from ._lazy import jax, jnp
 from .utils import sigmoid_bounding
 
 # Arrays that may differ between the setups; everything else setup_state reads must match.

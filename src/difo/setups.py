@@ -116,6 +116,10 @@ class Nodes:
             return self._nodes[node]
         raise KeyError(f"Node '{node}' not found in the setup.")
 
+    def __contains__(self, node: object) -> bool:
+        """``name in setup.nodes``, as for a networkx graph (iteration yields pairs)."""
+        return node in self._nodes
+
 
 class Edges:
     """
@@ -292,6 +296,9 @@ class Setup:
             raise ValueError(
                 f"Node name '{name}' cannot contain underscores. Use '-' instead."
             )
+        if name in self._nodes:
+            # Replacing it would keep the old node's entries in ``parameters``.
+            raise ValueError(f"Node '{name}' is already in the setup.")
 
         # Normalize not_optimizable
         if not_optimizable is None:
@@ -463,6 +470,9 @@ class Setup:
 
         if not_optimizable is None:
             not_optimizable = []
+
+        if (source, target) in self._edges:
+            raise ValueError(f"Space '{source}_{target}' is already in the setup.")
 
         # Merge and validate properties
         properties = {**self.default_properties["space"], **(properties or {})}
