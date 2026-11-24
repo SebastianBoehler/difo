@@ -1,5 +1,7 @@
 """NumPy optical objectives and their output cotangents for ``difo.value_and_grad``."""
 
+from math import prod
+
 import numpy as np
 
 from .components import EPSILON_0C
@@ -7,7 +9,8 @@ from .components import EPSILON_0C
 
 def mean_log_noise(carrier, signal, noise):
     """Mean natural log of quantum noise over all sweep points and noise detectors."""
-    flat = noise.reshape(carrier.shape[:-2] + (-1,))
+    batch = carrier.shape[:-2]
+    flat = noise.reshape(batch + (prod(noise.shape[len(batch) :]),))
     value = np.log(flat).mean(axis=-1)
     return value, (np.zeros_like(carrier), np.zeros_like(signal), 1 / flat.shape[-1] / noise)
 
@@ -51,7 +54,9 @@ class MeanLogSensitivity:
         transfer = demodulated[..., 0, :]
         if len(ports) == 2:
             transfer = transfer - demodulated[..., 1, :]
-        spectrum = noise.reshape(carrier.shape[:-2] + (-1, transfer.shape[-1]))
+        batch = carrier.shape[:-2]
+        points = transfer.shape[-1]
+        spectrum = noise.reshape(batch + (prod(noise.shape[len(batch) :]) // points, points))
         return fields, upper, lower, transfer, spectrum, ports
 
     def value(self, carrier, signal, noise):

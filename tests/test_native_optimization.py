@@ -47,6 +47,11 @@ for i, x in enumerate(designs[0]):
     np.testing.assert_allclose(values[0, i], value, rtol=1e-12)
     np.testing.assert_allclose(gradients[0, i], grad, rtol=1e-12, atol=1e-12)
 
+empty = designs[:, :0]
+for objective in (difo.losses.mean_log_noise, difo.losses.MeanLogSensitivity(0)):
+    values, gradients = difo.value_and_grad(objective, empty, arrays)
+    assert values.shape == (1, 0) and gradients.shape == empty.shape
+
 assert "jax" not in sys.modules
 for _ in range(2):
     try:
