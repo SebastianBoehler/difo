@@ -26,7 +26,8 @@ Plain `simulate` calls use the native CPU kernel when available. Small concrete 
 also use that kernel. Larger batches can use JAX on a GPU. The crossover estimate uses
 the design count, sweep length, signal matrix size, and number of optical entries. It
 targets repeated calls. The first GPU call with a new model or chunk shape compiles a
-device program.
+device program. On A100, `MeanLogSensitivity` uses a higher GPU crossover because its
+CPU implementation fuses the solve and adjoint.
 
 `simulate_batch`, `vjp`, and `value_and_grad` accept NumPy inputs and return NumPy
 outputs on either device. `mean_log_noise` can run with the solve and gradient in a single
@@ -53,6 +54,7 @@ difo.configure(device="auto", threads="auto", chunk_size="auto")
 ```
 
 `difo.info()` prints and returns the hardware, process settings, and last concrete solve.
+It reports the worker limit. The native kernel can use fewer workers for a small solve.
 The usable GPU count can be unknown until difo queries a GPU-capable JAX backend. CPU
 calls can run with only the core install.
 

@@ -65,11 +65,18 @@ def gpu_devices(*, probe=False):
     return ()
 
 
-def _gpu_crossover(kind, threads, work, batch):
+def _gpu_crossover(kind, threads, work, batch, sensitivity):
     # Reference: 16-core EPYC 7302 and A100, aLIGO at 100 and 1,000 frequencies.
     # GPU launch/transfer overhead dominates short calls. Consumer GPUs have
     # substantially lower FP64 throughput for the package's complex128 solves.
     kind = kind.lower()
+    if sensitivity and "a100" in kind:
+        # The native readout fuses the adjoint. On A100 the generic GPU VJP
+        # pays for a second solve and optical output transfers. Larger
+        # signal matrices also increase the device workspace.
+        if batch == 1:
+            return max(650_000, 2_500 * work.signal)
+        return max(6_000_000, 200 * work.signal**2) * threads / 16
     rtx2080 = "2080 ti" in kind or "2080ti" in kind
     fast_fp64 = any(name in kind for name in ("a100", "h100", "h200", "mi2", "mi3", "b100", "b200", "v100"))
     if batch < 8 and (rtx2080 or fast_fp64):
@@ -78,11 +85,12 @@ def _gpu_crossover(kind, threads, work, batch):
     if rtx2080 and threads >= 8:
         return float("inf")
     if fast_fp64:
-        return 650_000 * threads / 16
+        # A100's 16-design holdout moved the log-noise crossover earlier.
+        return (435_000 if "a100" in kind else 650_000) * threads / 16
     return 2_600_000 * threads / 16
 
 
-def choose(work, batch, *, native):
+def choose(work, batch, *, native, sensitivity=False):
     """Return the GPU device for a concrete solve, or None for the CPU."""
     if _profile.gpu_device() is not None:
         return _profile.gpu_device()
@@ -92,14 +100,16 @@ def choose(work, batch, *, native):
         if native:
             return None
         return next(iter(gpu_devices()), None)
-    if native and batch * work.operations < 200_000:
+    load = batch * work.operations
+    if native and load < 200_000:
         return None
     devices = gpu_devices()
     if not devices:
         return None
     threads = _hardware.threads()
     eligible = [
-        d for d in devices if not native or batch * work.operations >= _gpu_crossover(d.device_kind, threads, work, batch)
+        d for d in devices
+        if not native or load >= _gpu_crossover(d.device_kind, threads, work, batch, sensitivity)
     ]
     if not eligible:
         return None

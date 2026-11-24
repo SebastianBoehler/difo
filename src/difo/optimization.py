@@ -18,17 +18,19 @@ def _batch_outputs(outputs):
 
 
 class _Batch:
-    def __init__(self, x, arrays, *, gradient=False, full_outputs=False):
+    def __init__(self, x, arrays, *, gradient=False, full_outputs=False, sensitivity=False):
         self.shape = x.shape[:-1]
         self.count = prod(self.shape)
         self.x = x.reshape(self.count, x.shape[-1])
         self.arrays = arrays
         self.work = _autotune.Work.from_arrays(arrays)
         native = _profile.profile() != "jax" and _native.available() and _native.supports(arrays)
-        self.device = _autotune.choose(self.work, self.count, native=native)
+        self.device = _autotune.choose(self.work, self.count, native=native, sensitivity=sensitivity)
         self.native = native and self.device is None
         self.backend = self.device
-        self.size = _autotune.cpu_chunk(self.work, self.count, gradient=gradient, full_outputs=full_outputs)
+        self.size = _autotune.cpu_chunk(
+            self.work, self.count, gradient=gradient, full_outputs=full_outputs or (sensitivity and not self.native)
+        )
         if not self.native and self.backend is None:
             if _profile.profile() != "jax":
                 raise RuntimeError("Batched simulation requires the difo native kernel or a JAX GPU backend")
@@ -191,6 +193,10 @@ def vjp(x, arrays):
     else:
         batch = _Batch(x, arrays, gradient=True, full_outputs=True)
         outputs, pullback = batch.vjp()
+    return _checked_vjp(outputs, pullback)
+
+
+def _checked_vjp(outputs, pullback):
     shapes = tuple(output.shape for output in outputs)
 
     def apply(cotangents):
@@ -214,11 +220,15 @@ def value_and_grad(loss, x, arrays):
         raise ValueError("vjp expects floating-point or complex parameters")
     if x.ndim > 1 and loss is mean_log_noise:
         return _Batch(x, arrays, gradient=True).log_noise_and_grad()
+    optical = None
     if type(loss) is MeanLogSensitivity and _native.available() and _native.supports(arrays):
-        result = _Batch(x, arrays, gradient=True).sensitivity_and_grad(loss)
+        batch = _Batch(x, arrays, gradient=True, sensitivity=True)
+        result = batch.sensitivity_and_grad(loss)
         if result is not None:
             return result
-    outputs, pullback = vjp(x, arrays)
+        if not batch.native:
+            optical = _checked_vjp(*batch.vjp())
+    outputs, pullback = vjp(x, arrays) if optical is None else optical
     value, cotangents = loss(*outputs)
     value = np.asarray(value)
     if value.shape != x.shape[:-1] or value.dtype.kind not in "fiu":
