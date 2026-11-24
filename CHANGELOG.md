@@ -18,7 +18,7 @@ First release planned for PyPI.
   builder, the utilities and the plot of differometor 0.0.5 are part of this package
   (`difo.setups`, `.components`, `.build`, `.utils`, `.plot`; MIT, attribution in
   `NOTICE`), under the same names and with the same signatures: migrating is changing the
-  import. `import difo` works with differometor uninstalled and takes 0.01 s.
+  import. `import difo` works with differometor uninstalled.
   Plotly is needed for `visualize_setup` only. differometor remains a test dependency (the
   regression tests compare with it) and a dependency of the optional dfbench integration.
 - `difo.simulate` exports `simulate`, `run`, `run_build_step`,
@@ -89,7 +89,7 @@ First release planned for PyPI.
   the host in NumPy, without tracing or compiling: Voyager with 100 frequencies takes 4.5 ms
   per call instead of 373 ms, and 0.05 s from process start instead of 6.1 s.
   `configure(eager="jax")` restores the eager JAX engine. [Host route](docs/host.md)
-- `import difo` no longer imports JAX or Plotly (0.01 s instead of 0.17 s). JAX loads on the first use of a JAX path. Without JAX in
+- `import difo` no longer imports JAX or Plotly. JAX loads on the first use of a JAX path. Without JAX in
   the process the results are NumPy arrays.
 - `difo.host`: `simulate` and `simulate_with_pullback`, the JAX-free API of the
   host engine.
