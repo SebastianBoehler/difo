@@ -57,16 +57,16 @@ values, gradients = jax.vmap(loss)(jnp.stack([x0, 1.001 * x0]))
 
 | | difo | differometor 0.0.5 | Finesse 3.0.2 |
 |---|---:|---:|---:|
-| Time to first result | 45.3 ms | 1.38 s | 586 ms |
-| Warm evaluation | 1.05 ms | 8.38 ms | 10 ms |
-| Value and gradient | 2.38 ms | 13.3 ms | 508 ms |
-| Batch evaluations, designs/s | 7,967 | 94.1 | 805 |
-| Peak RSS during gradient | 43 MiB | 638 MiB | 172 MiB |
+| Time to first result | 57.7 ms | 1.36 s | 639 ms |
+| Warm evaluation | 948 µs | 8.34 ms | 10.2 ms |
+| Value and gradient | 860 µs | 13.1 ms | 501 ms |
+| Batch evaluations, designs/s | 9,831 | 95.4 | 800 |
+| Peak RSS during gradient | 44 MiB | 642 MiB | 174 MiB |
 | Core install size | 21 MiB | 398 MiB | 243 MiB |
 | Largest sensitivity error vs. extended precision | 2e-13 | 7e-11 | 2e-12 |
-| Gradient error vs. extended precision | 7e-16 | 2e-10 | 7e-1 (finite differences) |
+| Gradient error vs. extended precision | 7e-16 | 2e-10 | 7e-1 |
 
-aLIGO strain, 100 frequencies, Apple M4 Max CPU. Batch size 128, accuracy grid 9 frequencies. Finesse gradients use finite differences. [Method and full results](docs/benchmarks.md); accuracy of every engine on every case: [docs/accuracy.md](docs/accuracy.md#solver-accuracy-of-every-engine).
+aLIGO strain on an Apple M4 Max CPU. Timing uses 100 frequencies and batches of 128. Accuracy uses nine frequencies. Finesse gradients use forward differences. [Full benchmarks](docs/benchmarks.md) · [Engine accuracy](docs/accuracy.md#solver-accuracy-of-every-engine)
 
 ## Features
 
@@ -74,7 +74,6 @@ aLIGO strain, 100 frequencies, Apple M4 Max CPU. Batch size 128, accuracy grid 9
 - Reverse-mode gradients from one adjoint pass; `jit`, `grad` and `vmap` compose as usual.
 - A native C++ kernel that runs batches on all cores, and a sparse JAX engine for GPUs.
 - Every solve refined on a double-double residual to the correctly rounded solution, and a model compared with Finesse 3 entry by entry.
-- `import difo` takes about 30 ms and does not load JAX until you use it.
 - aLIGO, Voyager and a generator for grid topologies are included.
 
 ## Documentation
