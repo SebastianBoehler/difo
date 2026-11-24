@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import warnings
+from functools import cache
 from importlib.util import find_spec
 
 from ._lazy import jax, loaded, ready
@@ -26,13 +27,18 @@ _gpu = None
 _legacy_model = False  # tests only: see _testing.legacy_model
 
 
+@cache
+def _accelerator_plugins():
+    return find_spec("jax_plugins") is not None or find_spec("libtpu") is not None
+
+
 def _cpu_compiler_flags() -> bool:
     # Backend optimization level is process-wide. Leave it alone when JAX may
     # select an accelerator. JAX_PLATFORMS=cpu also works on accelerator hosts.
     platforms = jax.config.jax_platforms or jax.config.values.get("jax_platform_name")
     if platforms:
         return platforms == "cpu"
-    return not (find_spec("jax_plugins") or find_spec("libtpu") or os.environ.get("PJRT_NAMES_AND_LIBRARY_PATHS"))
+    return not (_accelerator_plugins() or os.environ.get("PJRT_NAMES_AND_LIBRARY_PATHS"))
 
 
 def _available_cpus() -> int:
@@ -199,7 +205,7 @@ def _cpu_backend() -> bool:
         platforms = os.environ.get("JAX_PLATFORMS") or os.environ.get("JAX_PLATFORM_NAME")
         if platforms:
             return platforms.split(",")[0].strip() == "cpu"
-        if not (find_spec("jax_plugins") or find_spec("libtpu") or os.environ.get("PJRT_NAMES_AND_LIBRARY_PATHS")):
+        if not (_accelerator_plugins() or os.environ.get("PJRT_NAMES_AND_LIBRARY_PATHS")):
             return True
     selected = jax.config.jax_default_device
     return (selected.platform if selected is not None else jax.default_backend()) == "cpu"

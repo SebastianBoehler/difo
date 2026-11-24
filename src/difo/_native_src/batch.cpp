@@ -1,6 +1,7 @@
 #include "model.h"
 #include "workers.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace difo {
@@ -8,6 +9,7 @@ namespace {
 // Keep only the most recent batch, with an equal memory allowance per worker.
 constexpr std::size_t cache_budget = 128 * 1024 * 1024;
 constexpr std::size_t sweep_budget = 32 * 1024 * 1024;
+constexpr std::size_t sweep_work_per_worker = 2 * 1024 * 1024;
 }
 
 void Model::forward(int batch, bool cx, const Cx* p, Cx* carrier, Cx* signal, double* noise,
@@ -15,7 +17,11 @@ void Model::forward(int batch, bool cx, const Cx* p, Cx* carrier, Cx* signal, do
     const std::lock_guard<std::mutex> lock(mutex);
     const auto sweep_size = sweep_state_bytes();
     if (batch == 1) {
-        const int workers = bounded && !retain ? sweep_workers() : 1;
+        // Small sweeps take less CPU time in one lane. Each extra lane pays
+        // for dispatch, carrier factorization and invariant entry setup.
+        const auto work = sweep_size / sweep_work_per_worker;
+        const int workers = bounded && !retain && work > 1
+            ? static_cast<int>(std::min<std::size_t>(sweep_workers(), work)) : 1;
         if (bounded && (sweep_size > sweep_budget || workers > 1)) {
             stream_single(p, cx, carrier, signal, noise, workers);
         } else {
