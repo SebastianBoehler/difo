@@ -187,9 +187,13 @@ class _Link:
         return np.asarray(state(jax.numpy.asarray(cotangent))[0])
 
 
-def check_parameters(x, optimized_value_indices):
-    """Raise ValueError unless the last axis of ``x`` holds one value per optimized value."""
-    size = int(np.max(optimized_value_indices, initial=-1)) + 1
+def parameter_count(optimized_value_indices):
+    """The length of ``optimized_parameters`` for these ``optimized_value_indices``."""
+    return int(optimized_value_indices.max()) + 1 if optimized_value_indices.size else 0
+
+
+def check_parameters(x, size):
+    """Raise ValueError unless the last axis of ``x`` holds ``size`` values."""
     shape = np.shape(x)
     if not shape or shape[-1] != size:
         raise ValueError(f"optimized_parameters has shape {shape}; this build takes {size} values on its last axis")
@@ -206,6 +210,7 @@ class Front:
         self.base = np.asarray(a["parameters"]).astype(np.complex128)[0]
         self.opi = np.asarray(a["optimized_parameter_indices"]).ravel()
         self.ovi = np.asarray(a["optimized_value_indices"]).ravel()
+        self.size = parameter_count(self.ovi)
         self.li = np.asarray(a["linked_indices"]).ravel()
         self.itl = np.asarray(a["indices_to_link"]).ravel()
         indices = np.asarray(a["linking_function_indices"]).ravel()
@@ -216,7 +221,7 @@ class Front:
     def row(self, x):
         """The complete parameter row for optimized values ``x``, and the linking state."""
         x = np.asarray(x)
-        check_parameters(x, self.ovi)
+        check_parameters(x, self.size)
         row = np.broadcast_to(self.base, x.shape[:-1] + self.base.shape).copy()
         row[..., self.opi] = x[..., self.ovi]
         states = []

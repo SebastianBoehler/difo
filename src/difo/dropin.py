@@ -277,9 +277,9 @@ def simulate(
     if x is None:
         x = initial_parameters(arrays)
     if not _lazy.is_tracer(arrays["optimized_value_indices"]):
-        from ._host import check_parameters
+        from ._host import check_parameters, parameter_count
 
-        check_parameters(x, np.asarray(arrays["optimized_value_indices"]))
+        check_parameters(x, parameter_count(np.asarray(arrays["optimized_value_indices"])))
     if _traced(arrays):
         warnings.warn(
             "difo.simulate got traced index arrays and used the dense solver; "
