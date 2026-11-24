@@ -20,7 +20,7 @@ from functools import partial
 import numpy as np
 
 from . import _entries, _fused
-from ._lru import LRU
+from ._lru import LRU, frozen
 
 _FRONTS = LRU(16)
 
@@ -264,7 +264,7 @@ def front(arrays) -> Front:
             made = None
             failure = Unsupported(f"{type(exc).__name__}: {exc}")
             failure.__cause__ = exc
-        hit = _FRONTS[key] = (made, tuple(arrays.values()))  # keep the ids alive
+        hit = _FRONTS[key] = (made, frozen(arrays.values()))  # keep the ids alive
         if made is None:
             raise failure
     if hit[0] is None:

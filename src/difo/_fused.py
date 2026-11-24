@@ -23,7 +23,7 @@ from . import _compensated as K
 from . import _host_entries as H
 from . import _sparselu as SL
 from ._entries import make_entry_plan
-from ._lru import LRU
+from ._lru import LRU, frozen
 from ._native_plan import winners
 from .components import F0, H_PLANCK, UNIT_VACUUM
 
@@ -383,7 +383,7 @@ def _context(a):
     key = tuple((name, id(value)) for name, value in sorted(a.items()))
     hit = _CONTEXTS.get(key)
     if hit is None:
-        hit = _CONTEXTS[key] = (Context(a), tuple(a.values()))  # keep ids alive
+        hit = _CONTEXTS[key] = (Context(a), frozen(a.values()))  # keep ids alive
     return hit[0]
 
 
