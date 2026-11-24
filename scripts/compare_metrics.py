@@ -42,7 +42,7 @@ def cell(rows, tool, batch, reps, batch_reps):
 
     out = dict(
         processes={kind: len(found) for kind, found in good.items() if kinds[kind]},
-        errors={kind: found[0]["error"] for kind in kinds if (found := [r for r in kinds[kind] if "error" in r])},
+        errors={kind: found[-1]["error"] for kind in kinds if (found := [r for r in kinds[kind] if "error" in r])},
         parameters=med([r.get("parameters") for r in rows]),
         load1=med([r.get("load1") for r in rows]),
     )
@@ -216,7 +216,8 @@ class Report:
         if not reason:
             return "n/a"
         if "memory cap" in reason:
-            return f"> {self.data['method']['rss_cap_gb']:g} GiB"
+            cap = reason.split(" GB memory cap")[0].removeprefix("exceeded the ")
+            return f"> {cap} GiB"
         if "timeout" in reason:
             return f"> {self.data['method']['timeout_s'] / 60:.0f} min"
         return "failed"

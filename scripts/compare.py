@@ -229,6 +229,7 @@ def worker(args, tool, mode, *options, threads="all", timeout=None, rss_cap_gb=N
         load1=round(load, 2),
         wall_s=round(time.time() - started, 2),
         watched_rss_gb=round(state["peak"], 2),
+        rss_cap_gb=rss_cap_gb,
         started_at=datetime.datetime.fromtimestamp(started).astimezone().isoformat(timespec="seconds"),
     )
     return row
