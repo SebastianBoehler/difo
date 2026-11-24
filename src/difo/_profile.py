@@ -13,9 +13,9 @@ from importlib.util import find_spec
 from ._lazy import jax, loaded, ready
 
 _ASYNC_DISPATCH = "jax_cpu_enable_async_dispatch"
-_PROFILES = ("default", "jax", "cold", "cold-host", "cold-fused")
+_PROFILES = ("auto", "default", "jax", "cold", "cold-host", "cold-fused")
 _profile = "default"
-_requested = "default"
+_requested = "auto"
 _host_entries = False
 _fused = False
 _synchronous_cpu_configured = False
@@ -27,18 +27,19 @@ _gpu = None
 _legacy_model = False  # tests only: see _testing.legacy_model
 
 
-@cache
-def _accelerator_plugins():
-    return find_spec("jax_plugins") is not None or find_spec("libtpu") is not None
-
-
 def _cpu_compiler_flags() -> bool:
     # Backend optimization level is process-wide. Leave it alone when JAX may
     # select an accelerator. JAX_PLATFORMS=cpu also works on accelerator hosts.
     platforms = jax.config.jax_platforms or jax.config.values.get("jax_platform_name")
     if platforms:
         return platforms == "cpu"
-    return not (_accelerator_plugins() or os.environ.get("PJRT_NAMES_AND_LIBRARY_PATHS"))
+    return not _accelerator_plugins()
+
+
+@cache
+def _accelerator_plugins():
+    return bool(find_spec("jax_plugins") or find_spec("jax_metal") or find_spec("libtpu")
+                or os.environ.get("PJRT_NAMES_AND_LIBRARY_PATHS"))
 
 
 def _available_cpus() -> int:
@@ -79,11 +80,15 @@ def configure(
     eager: str | None = None,
     build: str | None = None,
     device: str | None = None,
+    threads: int | str | None = None,
+    chunk_size: int | str | None = None,
 ) -> None:
     """Process-wide options; ``None`` keeps a setting.
 
-    profile: ``default``, ``jax``, ``cold``, ``cold-host`` or ``cold-fused`` for future traces.
+    profile: ``auto`` (default), ``default``, ``jax``, ``cold``, ``cold-host`` or
+        ``cold-fused`` for future traces.
 
+        ``auto`` chooses a device for concrete calls and preserves JAX transform placement.
         ``default`` uses the native CPU engine when available and the JAX engine otherwise.
         ``jax`` selects the JAX engine for all calls.
 
@@ -108,8 +113,11 @@ def configure(
     device: ``"auto"`` (default), ``"cpu"`` or ``"gpu"``. ``"gpu"`` keeps every ``simulate``
         call in JAX (no host route, no host callbacks) and places the inputs on the first GPU;
         without a GPU backend it warns once and behaves like ``"auto"``. See docs/gpu.md.
+
+    threads and chunk_size: positive integer overrides for native workers and concrete
+        batch size. ``"auto"`` restores hardware-based sizing. ``None`` keeps the setting.
     """
-    global _eager, _build, _device
+    global _eager, _build
     for name, value, choices in (
         ("eager", eager, ("host", "jax")),
         ("build", build, ("numpy", "jax")),
@@ -117,6 +125,12 @@ def configure(
     ):
         if value is not None and value not in choices:
             raise ValueError(f"{name} must be one of {choices}, got {value!r}")
+    workers = threads is not None or chunk_size is not None
+    if workers:
+        from . import _hardware
+
+        threads = _hardware.positive_setting("threads", threads)
+        chunk_size = _hardware.positive_setting("chunk_size", chunk_size)
     if profile is not None:
         _configure_profile(profile)
     if eager is not None:
@@ -125,6 +139,16 @@ def configure(
         _build = build
     if device is not None and device != _device:
         _configure_device(device)
+    if workers:
+        _hardware.configure(threads, chunk_size)
+
+
+def profile():
+    return _requested
+
+
+def automatic_device():
+    return _device == "auto" and _requested == "auto" and _eager is None
 
 
 def _configure_profile(profile: str) -> None:
@@ -173,15 +197,15 @@ def _configure_device(device: str) -> None:
     global _device, _gpu
     _gpu = None
     if device == "auto":
-        if _device != "auto":
+        if loaded() and _device != "auto":
             jax.config.update("jax_default_device", None)
     elif device == "cpu":
-        jax.config.update("jax_default_device", jax.devices("cpu")[0])
+        if loaded():
+            jax.config.update("jax_default_device", jax.devices("cpu")[0])
     else:
-        try:
-            devices = jax.devices("gpu")
-        except RuntimeError:  # JAX raises when no GPU backend is installed or visible
-            devices = []
+        from ._autotune import gpu_devices
+
+        devices = gpu_devices(probe=True)
         if devices:
             _gpu = devices[0]
             jax.config.update("jax_default_device", _gpu)
@@ -189,7 +213,7 @@ def _configure_device(device: str) -> None:
             warnings.warn(
                 "difo: device='gpu' was requested, but JAX has no GPU backend "
                 "(install a CUDA build of jax, e.g. pip install 'jax[cuda12]'). Running as device='auto' on "
-                f"{jax.default_backend()}.",
+                "the CPU when available.",
                 stacklevel=3,
             )
             if _device != "auto":
@@ -201,11 +225,13 @@ def _configure_device(device: str) -> None:
 def _cpu_backend() -> bool:
     if _gpu is not None:
         return False
+    if _device == "cpu":
+        return True
     if not loaded():
         platforms = os.environ.get("JAX_PLATFORMS") or os.environ.get("JAX_PLATFORM_NAME")
         if platforms:
             return platforms.split(",")[0].strip() == "cpu"
-        if not (_accelerator_plugins() or os.environ.get("PJRT_NAMES_AND_LIBRARY_PATHS")):
+        if not _accelerator_plugins():
             return True
     selected = jax.config.jax_default_device
     return (selected.platform if selected is not None else jax.default_backend()) == "cpu"
@@ -213,11 +239,11 @@ def _cpu_backend() -> bool:
 
 def eager_host() -> bool:
     """Whether the profile allows concrete calls to use the CPU host route."""
-    return _eager != "jax" and _requested != "jax" and _cpu_backend()
+    return _eager != "jax" and _requested != "jax" and (automatic_device() or _cpu_backend())
 
 
 def default_profile() -> bool:
-    return _requested == "default"
+    return _requested in ("auto", "default")
 
 
 def eager_requires_native() -> bool:

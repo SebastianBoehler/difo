@@ -1,21 +1,13 @@
 """Concrete NumPy API for optical optimization."""
 
 from functools import partial
+from math import prod
 from operator import index
 
 import numpy as np
 
-from . import _host
-from .losses import MeanLogSensitivity
-
-
-def _batch_forward(x, arrays, retain):
-    front = _host.front(arrays)
-    if front.context._native is None:
-        raise RuntimeError("Batched simulation requires the difo native kernel")
-    row, states = front.row(x)
-    outputs, row = _host._forward(front.context, row, not np.iscomplexobj(x), retain=retain)
-    return outputs, front, row, states
+from . import _autotune, _host, _native, _profile
+from .losses import MeanLogSensitivity, mean_log_noise
 
 
 def _batch_outputs(outputs):
@@ -25,17 +17,161 @@ def _batch_outputs(outputs):
     return carrier, signal, noise.squeeze(axis=axes)
 
 
+class _Batch:
+    def __init__(self, x, arrays, *, gradient=False, full_outputs=False):
+        self.shape = x.shape[:-1]
+        self.count = prod(self.shape)
+        self.x = x.reshape(self.count, x.shape[-1])
+        self.arrays = arrays
+        self.work = _autotune.Work.from_arrays(arrays)
+        native = _profile.profile() != "jax" and _native.available() and _native.supports(arrays)
+        self.device = _autotune.choose(self.work, self.count, native=native)
+        self.native = native and self.device is None
+        self.backend = self.device
+        self.size = _autotune.cpu_chunk(self.work, self.count, gradient=gradient, full_outputs=full_outputs)
+        if not self.native and self.backend is None:
+            if _profile.profile() != "jax":
+                raise RuntimeError("Batched simulation requires the difo native kernel or a JAX GPU backend")
+            from ._lazy import jax
+
+            self.backend = jax.local_devices(backend="cpu")[0]
+
+    def _assemble(self, size, function):
+        result = None
+        for start in range(0, max(1, self.count), size):
+            stop = min(self.count, start + size)
+            part = function(slice(start, stop))
+            if start == 0 and stop == self.count:
+                return tuple(v.reshape(self.shape + v.shape[1:]) for v in part)
+            if result is None:
+                result = tuple(np.empty((self.count, *v.shape[1:]), dtype=v.dtype) for v in part)
+            for dest, value in zip(result, part):
+                dest[start:stop] = value
+        return tuple(v.reshape(self.shape + v.shape[1:]) for v in result)
+
+    def _record(self, size):
+        _autotune.record(self.device, self.count, size, self.work, engine="native" if self.native else "jax")
+
+    def jax(self, mode, *args):
+        from ._accelerator import program
+
+        call = program(self.backend, self.arrays, mode)
+        inputs = (self.x, *args)
+        if not self.count or self.device is None:
+            size = min(self.count, self.size)
+            compiled = call.compile(size, inputs)[0]
+        else:
+            size, compiled = call.chunk(inputs)
+
+        def run(s):
+            values = call.run(compiled, size, [v[s] for v in inputs])
+            return (values,) if mode == "pullback" else values
+
+        while True:
+            try:
+                output = self._assemble(max(1, size), run)
+            except RuntimeError as error:
+                smaller = call.shrink(error, size, inputs) if self.device is not None else None
+                if smaller is None:
+                    raise
+                size, compiled = smaller
+            else:
+                break
+        self._record(size)
+        return output
+
+    def _native_forward(self, x, retain):
+        front = _host.front(self.arrays)
+        row, states = front.row(x)
+        outputs, row = _host._forward(front.context, row, not np.iscomplexobj(x), retain=retain)
+
+        def pullback(cotangents):
+            return front.transpose(x, states, front.context._native.backward(row, *cotangents, bounded=True))
+
+        return _batch_outputs(outputs), pullback
+
+    def forward(self):
+        if not self.native:
+            return self.jax("forward")
+        result = self._assemble(self.size, lambda s: self._native_forward(self.x[s], False)[0])
+        self._record(self.size)
+        return result
+
+    def vjp(self):
+        chunks = {}
+
+        def native_forward(s):
+            value, chunks[s.start] = self._native_forward(self.x[s], self.size >= self.count)
+            return value
+
+        if self.native:
+            outputs = self._assemble(self.size, native_forward)
+            self._record(self.size)
+        else:
+            outputs = self.forward()
+
+        def pullback(cotangents):
+            flat = [v.reshape((self.count, *v.shape[len(self.shape) :])) for v in cotangents]
+            if not self.native:
+                flat = [v.astype(out.dtype, copy=False) for v, out in zip(flat, outputs)]
+                return self.jax("pullback", *flat)[0]
+            return self._assemble(self.size, lambda s: (chunks[s.start](tuple(v[s] for v in flat)),))[0]
+
+        return outputs, pullback
+
+    def log_noise_and_grad(self):
+        if not self.native:
+            return self.jax("gradient")
+
+        def gradient(s):
+            outputs, pullback = self._native_forward(self.x[s], True)
+            value, cotangents = mean_log_noise(*outputs)
+            return value, pullback(cotangents)
+
+        return self._native_chunks(gradient)
+
+    def sensitivity_and_grad(self, loss):
+        if not self.native or isinstance(loss.noise_detector, (bool, np.bool_)):
+            return None
+        front = _host.front(self.arrays)
+        native = front.context._native
+        try:
+            detector = index(loss.noise_detector)
+            ports = tuple(map(index, loss.ports))
+        except TypeError:
+            return None
+        if not (
+            1 <= len(ports) <= 2 and all(-native.nc <= i < native.nc for i in ports) and -native.D <= detector < native.D
+        ):
+            return None
+        first = ports[0] % native.nc
+        second = ports[1] % native.nc if len(ports) == 2 else -1
+        solve = partial(native.sensitivity, first=first, second=second, detector=detector % native.D)
+
+        def gradient(s):
+            x = self.x[s]
+            row, states = front.row(x)
+            (value, gradient), _ = _host._solve_row(solve, row, not np.iscomplexobj(x))
+            return value, front.transpose(x, states, gradient)
+
+        return self._native_chunks(gradient)
+
+    def _native_chunks(self, function):
+        result = self._assemble(self.size, function)
+        self._record(self.size)
+        return result
+
+
 def simulate_batch(x, arrays):
     """Simulate concrete designs shaped ``(..., parameters)`` with at least one batch axis.
 
-    Each output has the batch dimensions followed by the shape of that output from
-    ``simulate``. Pass the same build arrays for all designs. Requires the native kernel.
+    Each NumPy output has the batch dimensions followed by the shape of the corresponding
+    output from ``simulate``. Pass the same build arrays for all designs.
     """
     x = np.asarray(x)
     if x.ndim < 2:
         raise ValueError("simulate_batch expects at least one batch dimension and a parameter axis")
-    outputs, *_ = _batch_forward(x, arrays, retain=False)
-    return _batch_outputs(outputs)
+    return _Batch(x, arrays, full_outputs=True).forward()
 
 
 def vjp(x, arrays):
@@ -45,18 +181,16 @@ def vjp(x, arrays):
     and returns their vector–Jacobian product with respect to the designs.
     Complex cotangents pair with the output differential as ``Re(sum(ct * delta))``.
     """
-    x = np.asarray(x)
+    x = np.array(x)
     if x.ndim == 0 or x.dtype.kind not in "fc":
         raise ValueError("vjp expects floating-point or complex parameters")
-    if x.ndim == 1:
+    if x.ndim == 1 and _profile.eager_host():
         outputs, pullback = _host.simulate_with_pullback(x, arrays)
+        engine = "native" if _native.available() and _native.supports(arrays) else "numpy"
+        _autotune.record(None, 1, 1, engine=engine)
     else:
-        native_outputs, front, row, states = _batch_forward(x, arrays, retain=True)
-        outputs = _batch_outputs(native_outputs)
-
-        def pullback(cotangents):
-            return front.transpose(x, states, front.context._native.backward(row, *cotangents, bounded=True))
-
+        batch = _Batch(x, arrays, gradient=True, full_outputs=True)
+        outputs, pullback = batch.vjp()
     shapes = tuple(output.shape for output in outputs)
 
     def apply(cotangents):
@@ -76,8 +210,12 @@ def value_and_grad(loss, x, arrays):
     independently and returns one value per design.
     """
     x = np.asarray(x)
-    if type(loss) is MeanLogSensitivity and x.ndim and x.dtype.kind in "fc":
-        result = _sensitivity(loss, x, arrays)
+    if x.ndim == 0 or x.dtype.kind not in "fc":
+        raise ValueError("vjp expects floating-point or complex parameters")
+    if x.ndim > 1 and loss is mean_log_noise:
+        return _Batch(x, arrays, gradient=True).log_noise_and_grad()
+    if type(loss) is MeanLogSensitivity and _native.available() and _native.supports(arrays):
+        result = _Batch(x, arrays, gradient=True).sensitivity_and_grad(loss)
         if result is not None:
             return result
     outputs, pullback = vjp(x, arrays)
@@ -86,25 +224,3 @@ def value_and_grad(loss, x, arrays):
     if value.shape != x.shape[:-1] or value.dtype.kind not in "fiu":
         raise ValueError("The loss must return one real value per design")
     return value, pullback(cotangents)
-
-
-def _sensitivity(loss, x, arrays):
-    front = _host.front(arrays)
-    native = front.context._native
-    if native is None or isinstance(loss.noise_detector, (bool, np.bool_)):
-        return None
-    try:
-        detector = index(loss.noise_detector)
-        ports = tuple(map(index, loss.ports))
-    except TypeError:
-        return None
-    if not (
-        1 <= len(ports) <= 2 and all(-native.nc <= i < native.nc for i in ports) and -native.D <= detector < native.D
-    ):
-        return None
-    first = ports[0] % native.nc
-    second = ports[1] % native.nc if len(ports) == 2 else -1
-    row, states = front.row(x)
-    solve = partial(native.sensitivity, first=first, second=second, detector=detector % native.D)
-    (value, gradient), _ = _host._solve_row(solve, row, not np.iscomplexobj(x))
-    return value, front.transpose(x, states, gradient)

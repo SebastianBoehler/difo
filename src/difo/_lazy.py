@@ -33,6 +33,10 @@ def ready() -> None:
 
     _arraylib.on_jax()
     _READY = True
+    from . import _profile
+
+    if _profile.device() == "cpu":
+        jax.config.update("jax_default_device", jax.local_devices(backend="cpu")[0])
 
 
 def loaded() -> bool:

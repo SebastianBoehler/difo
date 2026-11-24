@@ -41,7 +41,7 @@ else:
     # JAX reads this when it is imported, by this package or by anyone else.
     _os.environ["JAX_ENABLE_X64"] = "true"
 configure(
-    profile=_os.environ.get("DIFO_PROFILE", "default"),
+    profile=_os.environ.get("DIFO_PROFILE", "auto"),
     eager=_os.environ.get("DIFO_EAGER"),
     build=_os.environ.get("DIFO_BUILD"),
     device=_os.environ.get("DIFO_DEVICE"),
@@ -49,6 +49,7 @@ configure(
 
 # Public name -> defining submodule. Everything is imported on first access.
 _EXPORTS = {
+    "info": "_autotune",
     **dict.fromkeys(("cache_dir", "clear_caches", "enable_compilation_cache", "enable_startup_caches"), "_cache"),
     **dict.fromkeys(("CARRIER_REFINE", "CORE_REFINE", "KINDS"), "_engine"),
     **dict.fromkeys(("joint_entries_enabled", "set_joint_entries"), "_joint"),
@@ -189,6 +190,7 @@ __all__ = [
     "grid_ids",
     "grids",
     "host",
+    "info",
     "joint_entries_enabled",
     "level_mode",
     "jit_objective_vmaps",

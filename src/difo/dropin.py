@@ -263,10 +263,16 @@ def simulate(
 
         return _dense.simulate(optimized_parameters=x, **arrays)
     if _host_route(x, arrays):
-        from . import _host
+        from . import _autotune, _host, _native
 
         try:
-            return _lazy.as_arrays(_host.simulate(x, arrays))
+            result = _host.simulate(x, arrays)
+            engine = "native" if _native.available() and _native.supports(arrays) else "numpy"
+            _autotune.record(None, 1, 1, engine=engine)
+            if _profile.automatic_device() and _lazy.loaded():
+                with jax.default_device(jax.local_devices(backend="cpu")[0]):
+                    return _lazy.as_arrays(result)
+            return _lazy.as_arrays(result)
         except Exception as exc:  # noqa: BLE001
             if not _lazy.loaded() and find_spec("jax") is None:
                 raise
@@ -286,7 +292,13 @@ def simulate(
             return _fused.fused_simulate(x, arrays, differentiable=default)
     from .simulate import fast_simulate
 
-    return fast_simulate(optimized_parameters=x, **arrays, **_OPTIONS)
+    result = fast_simulate(optimized_parameters=x, **arrays, **_OPTIONS)
+    if not _lazy.is_tracer(result[0]):
+        from . import _autotune
+
+        device = next((d for d in result[0].devices() if d.platform in ("gpu", "cuda", "rocm")), None)
+        _autotune.record(device, 1, 1)
+    return result
 
 
 def run_simulation_step(simulation_arrays: dict, jit_simulation: bool = False, timeit: bool = False):

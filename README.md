@@ -16,6 +16,7 @@ pip install difo
 
 Python 3.11–3.13. The core install uses NumPy and builds the C++ kernel when a compiler is available.
 Install `difo[jax]` for JAX transforms, GPU support, or the JAX engine on systems without a native kernel.
+Automatic device and batch settings are described in [Options](docs/options.md).
 Until the first PyPI release:
 `pip install "difo @ git+https://github.com/SebastianBoehler/difo"`.
 

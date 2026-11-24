@@ -171,6 +171,7 @@ def clear_caches(jax_caches=True):
     Cores built earlier keep their own plans. On-disk caches are kept."""
     _MEMO.clear()
     for name, attr in (
+        ("_accelerator", "_PROGRAMS"),
         ("_engine", "_LU_PLANS"),
         ("_engine3", "_PLANS"),
         ("_fused", "_CONTEXTS"),

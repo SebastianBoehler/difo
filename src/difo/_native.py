@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import _hardware
 from ._native_plan import Plan
 
 logger = logging.getLogger(__name__)
@@ -92,6 +93,8 @@ def _bind(path):
     lib.difo_run_backward.restype = C.c_int
     lib.difo_sensitivity.argtypes = [_Ptr, _Int, C.c_bool, _Ptr, _Int, _Int, _Int, _Ptr, _Ptr]
     lib.difo_sensitivity.restype = C.c_int
+    lib.difo_set_worker_limit.argtypes = [_Int]
+    lib.difo_set_worker_limit.restype = None
     return lib
 
 
@@ -168,6 +171,8 @@ class Context:
         batch = math.prod(p.shape[:-1])
         if batch > np.iinfo(np.int32).max:
             raise ValueError("Optical parameter batch exceeds the native kernel's index range")
+        # A single design can also run across several frequency workers.
+        self.lib.difo_set_worker_limit(_hardware.threads())
         return p, np.ascontiguousarray(p, dtype=np.complex128), batch
 
     def forward(self, p0, *, retain=False, bounded=False):
