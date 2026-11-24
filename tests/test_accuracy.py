@@ -99,6 +99,20 @@ def test_engine_against_recorded_truth(key, engine):
 LIVE = ["aligo-am@9", "voyager-am@9", "michelson@9", "uifo3-saturated@9"]
 
 
+def test_jax_compensated_residual_survives_compilation():
+    jax = pytest.importorskip("jax")
+    from difo._compensated_jax import Pattern
+
+    offset = 2.0**-27
+    pattern = Pattern([0, 0, 1, 1], [0, 1, 0, 1], 2)
+    values = np.array([1.0 + offset, -1.0, 1j * (1.0 + offset), -1j])
+    x = np.array([1.0 - offset, 1.0], dtype=complex)
+    # Each row cancels to -(offset ** 2) before the residual negates it.
+    # Rounding the large product first would erase that term.
+    actual = jax.jit(pattern.residual)(values, np.zeros_like(x), x)
+    np.testing.assert_array_equal(actual, offset**2 * np.array([1.0, 1j]))
+
+
 @pytest.mark.skipif(find_spec("scipy") is None, reason="the live truth solves with SciPy")
 @pytest.mark.parametrize("key", LIVE)
 def test_numpy_engine_matches_live_truth(key):
