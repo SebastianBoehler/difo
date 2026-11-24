@@ -6,8 +6,8 @@
 > complex indexing. The CPU per-call numbers below are the earlier default; the superseded code
 > paths were removed (git history before the 2026-10-24 cleanup commit).
 
-For first evaluation of the public START Hack UIFO workload with the persistent cache
-disabled, see the separate [CPU cold-start profile](cold-start.md).
+For first evaluation with the persistent cache disabled, see the separate
+[CPU cold-start profile](cold-start.md).
 
 Goal: make difo pleasant on a laptop (startup, memory) and cheaper per call on a
 GPU, without moving a single bit of the default results. Everything below either is

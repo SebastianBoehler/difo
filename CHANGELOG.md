@@ -77,8 +77,8 @@ First release planned for PyPI.
   extra still pins dfbench 0.3.3.
 - Code formatted with ruff; CI and a trusted-publishing workflow.
 - Opt in to the CPU cold-start profile with `configure(profile="cold")` or
-  `DIFO_PROFILE=cold`. The official single-core START Hack UIFO first run
-  fell from 18.83 s to 3.49 s. Warm evaluation rose from 70 ms to 281 ms.
+  `DIFO_PROFILE=cold`. A single-core UIFO 3×3 first run fell from 18.83 s
+  to 3.49 s. Warm evaluation rose from 70 ms to 281 ms.
   [Benchmark and configuration](docs/cold-start.md)
 
 - `difo.finesse_reference`: translate a `Setup` into a `finesse.Model`, solve it

@@ -37,7 +37,7 @@ Points per band:
 * **Topologies with random and saturated points** (`rand0`, `rand1`, `edge0`): 1491006541,
   1428616627 (differometor's saturated-point finding) and 2140138500 (the weak topology).
   The 4 hardest bands (4_8, 5_10, 5_29, cosmology) also ran 42 and 2026 (non-homodyne).
-* **15 real deep designs** from the Learn2Design challenge: the 6 designs of 2140138500
+* **15 real deep designs**: the 6 designs of 2140138500
   plus the deepest design of 3 other topologies (8 on the 4 hardest bands). They were
   optimised on broadband, so on other bands they serve as physically extreme,
   near-resonant points rather than as optima. Their vectors are not shipped.

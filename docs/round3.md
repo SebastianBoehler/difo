@@ -191,7 +191,7 @@ fusions, while loops and custom calls) and the Objective-overhead probe. Each (v
 batch) runs in its own subprocess. Results are written after every row, and reruns resume.
 
 GPU compiles take 90–140 s per variant and shape, so split the job and start with the
-promising subset. Use the challenge repo's design file, filtered to the weak topology, as
+promising subset. Use a design file, filtered to the weak topology, as
 the decisive gate. Keep that file private: it is read, not copied.
 
 ```bash
