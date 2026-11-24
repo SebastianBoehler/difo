@@ -204,7 +204,11 @@ def _host_route(x, arrays) -> bool:
             return False
     from . import _host
 
-    return _host.applicable(arrays, native_only=_profile.eager_requires_native())
+    native_only = _profile.eager_requires_native()
+    if _host.applicable(arrays, native_only=native_only):
+        return True
+    # A core install can still solve supported setups when the kernel was not built.
+    return native_only and find_spec("jax") is None and _host.applicable(arrays)
 
 
 # run_build_step names the built arrays after these parameters, in this order
