@@ -89,7 +89,7 @@ def _gpu_crossover(kind, threads, work, batch, *, gradient, sensitivity):
         # A long sweep can expose parallel work even for a single design.
         return max(200_000, (320 if fast_fp64 else 450) * work.signal)
     if fast_fp64:
-        return (1_000_000 if a100 else 650_000) * threads / 16
+        return (800_000 if a100 else 650_000) * threads / 16
     return 2_600_000 * threads / 16
 
 

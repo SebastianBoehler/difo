@@ -26,10 +26,10 @@ Plain `simulate` calls use the native CPU kernel when available. Small concrete 
 also use that kernel. Larger batches can use JAX on a GPU. The crossover estimate uses
 the design count, sweep length, signal matrix size, and number of optical entries. It
 targets repeated calls. The first GPU call with a new model or chunk shape compiles a
-device program. With 16 CPU workers, both tested NVIDIA cards favored the native kernel
-for forward sweeps and batched `MeanLogSensitivity`. The A100 favored the GPU for
-larger mean-log-noise gradients. The RTX 2080 Ti favored the GPU for a sufficiently
-long mean-log-noise gradient on one design.
+device program. The 16-worker calibration favored the native kernel for forward sweeps
+and batched `MeanLogSensitivity`. The A100 favored the GPU for larger mean-log-noise
+gradients. The RTX 2080 Ti favored the GPU for a sufficiently long mean-log-noise gradient
+on one design. A second A100 allocation had slower native runtimes and different crossovers.
 
 `simulate_batch`, `vjp`, and `value_and_grad` accept NumPy inputs and return NumPy
 outputs on either device. `mean_log_noise` can run with the solve and gradient in a single
