@@ -11,7 +11,7 @@ class Model {
         DenseLU lu;
     };
     struct Signal {
-        Vec pre, solution, mvals, weights, covariance;
+        Vec pre, solution, mvals, weights;
         std::vector<double> noise;
         SparseLU::Factor factor;
     };

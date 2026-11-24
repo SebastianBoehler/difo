@@ -24,7 +24,7 @@ std::size_t Model::State::bytes() const {
     for (const auto& c : carriers) total += difo::bytes(c.p, c.values, c.solution, c.selectors) + factor_bytes(c.lu);
     for (const auto& s : signals) {
         const auto& f = s.factor;
-        total += difo::bytes(s.pre, s.solution, s.mvals, s.weights, s.covariance,
+        total += difo::bytes(s.pre, s.solution, s.mvals, s.weights,
                             s.noise, f.original, f.values, f.inverse_diagonal) + factor_bytes(f.dense);
     }
     return total;

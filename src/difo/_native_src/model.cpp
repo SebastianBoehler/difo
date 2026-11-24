@@ -143,24 +143,24 @@ void Model::run_signal(const State& state, Workspace& scratch, Signal& st,
     noise_entries.evaluate(programs, p.data(), cx, st.mvals, tape, share_entries ? &state.noise_const : nullptr,
                            false, &scratch.noise_parts);
     st.weights.resize(std::size_t(nd) * ns);
-    st.covariance.resize(std::size_t(nd) * ns);
     st.noise.resize(nd);
     for (Int d = 0; d < nd; ++d) {
         const Cx* sel = cst.selectors.data() + d * ns;
         Cx* w = st.weights.data() + d * ns;
-        Cx* cv = st.covariance.data() + d * ns;
         signal_lu.solve(s, st.factor, sel, w, scratch.work, hermitian);
         m.multiply(st.mvals, w, b.data());
-        signal_lu.solve(s, st.factor, b.data(), cv, scratch.work);
+        // sel^H S^-1 M w = w^H M w for w = S^-H sel.
+        // Contract at the sources so the power needs no second signal solve.
         double power = 0;
-        for (Int i = 0; i < ns; ++i) power += (cv[i] * std::conj(sel[i])).real();
+        for (Int i = 0; i < ns; ++i)
+            power += w[i].real() * b[i].real() + w[i].imag() * b[i].imag();
         st.noise[d] = std::sqrt(2 * noise_scale * power);
     }
 }
 
 std::size_t Model::sweep_state_bytes() const {
     const std::size_t signal_bytes = sizeof(Signal) + signal_lu.factor_bytes()
-        + (placements.size() / 2 + ns + noise_base.size() + 2 * std::size_t(nd) * ns) * sizeof(Cx)
+        + (placements.size() / 2 + ns + noise_base.size() + std::size_t(nd) * ns) * sizeof(Cx)
         + nd * sizeof(double);
     const std::size_t carrier_bytes = sizeof(Carrier)
         + (np + a.entries.size() + nc + std::size_t(nd) * ns) * sizeof(Cx)

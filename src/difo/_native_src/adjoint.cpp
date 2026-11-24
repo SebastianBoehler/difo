@@ -5,8 +5,7 @@
 namespace difo {
 void Model::reverse_signal(const State& state, Workspace& w, const Signal& st, const Carrier& cst,
                            const Cx* ct_sig, const double* ct_noise, Cx* c_bar, Int stride) const {
-    // Transposes follow JAX's bilinear cotangent convention. The noise forward
-    // solves use S^H, so their adjoints use S^T and conj(S), respectively.
+    // Transposes follow JAX's bilinear cotangent convention.
     w.rhs.resize(ns);
     w.x.resize(ns);
     w.y.resize(ns);
@@ -19,25 +18,20 @@ void Model::reverse_signal(const State& state, Workspace& w, const Signal& st, c
     for (Int d = 0; d < nd; ++d) {
         const double t = st.noise[d] > 0 ? ct_noise[d * stride] * noise_scale / st.noise[d] : 0;
         if (t == 0) continue;
-        const Cx* sel = cst.selectors.data() + d * ns;
-        const Cx* cv = st.covariance.data() + d * ns;
         const Cx* weights = st.weights.data() + d * ns;
         Cx* sel_grad = s_bar.data() + d * ns;
+        // Re(w^H M w) depends on the Hermitian part of M, even for complex
+        // designs that produce a non-Hermitian source matrix.
+        m.multiply(st.mvals, weights, w.rhs.data());
+        m.multiply(st.mvals, weights, mu.data(), hermitian);
         for (Int i = 0; i < ns; ++i) {
-            w.rhs[i] = t * std::conj(sel[i]);
-            sel_grad[i] = t * std::conj(cv[i]);
+            w.rhs[i] = t * (w.rhs[i] + mu[i]);
+            lam[i] = std::conj(weights[i]);
         }
-        signal_lu.solve(s, st.factor, w.rhs.data(), lam.data(), w.work, transpose);
-        s.add_outer(w.matrix_ct, lam.data(), cv, -1);
-        m.add_outer(w.noise_ct, lam.data(), weights, 1);
-        m.multiply(st.mvals, lam.data(), w.rhs.data(), transpose);
-        for (Cx& v : w.rhs) v = std::conj(v);
+        m.add_outer(w.noise_ct, lam.data(), weights, t);
         signal_lu.solve(s, st.factor, w.rhs.data(), mu.data(), w.work);
-        for (Int i = 0; i < ns; ++i) {
-            mu[i] = std::conj(mu[i]);
-            sel_grad[i] += mu[i];
-        }
-        s.add_outer(w.matrix_ct, weights, mu.data(), -1, true);
+        for (Int i = 0; i < ns; ++i) sel_grad[i] = std::conj(mu[i]);
+        s.add_outer(w.matrix_ct, lam.data(), mu.data(), -1);
     }
     for (Int i = 0; i < ns; ++i) w.rhs[i] = ct_sig[i * stride];
     if (std::any_of(w.rhs.begin(), w.rhs.end(), [](Cx v) { return v != Cx{}; })) {
