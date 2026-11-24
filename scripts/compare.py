@@ -9,7 +9,7 @@
 ``DIR`` holds the environments and the raw rows (``raw/<tool>.jsonl``, one line per process), so a
 run can be interrupted and continued, and one tool can be measured again without the others
 (``run --tools difo --label <commit>`` after a change of this package).  The driver itself needs
-only the standard library; ``uv`` creates the environments.
+NumPy for the case definitions. ``uv`` creates the environments.
 
 What is measured, per tool, case, grid (100 and 1000 points) and thread setting (1 / all):
 
@@ -22,9 +22,8 @@ batch    128 designs: ``jit(vmap(...))`` forward and value_and_grad; Finesse: a 
          pool (all-threads setting only).
 
 Every phase records wall time, CPU time of the process and its peak RSS.  Cold numbers are the
-median over ``--reps`` fresh processes (``--slow-reps`` for a session longer than ``--slow``
-seconds); warm numbers are the median of at least five calls in each process, then the median
-over the processes.  See docs/comparison.md for the method.
+median across fresh processes. Warm numbers are the median of at least five calls in each
+process, then the median across processes.  See docs/benchmarks.md for the method.
 """
 
 from __future__ import annotations
@@ -35,7 +34,6 @@ import fcntl
 import json
 import os
 import platform
-import statistics
 import subprocess
 import sys
 import threading
@@ -56,6 +54,7 @@ LOCK = "/tmp/feyer-bench.lock"
 # package's kernel follows the XLA and OpenMP ones).  macOS has no CPU affinity, so the CPU
 # seconds next to every wall time show what a process really used.
 ONE_THREAD = {
+    "DIFO_NATIVE_THREADS": "1",
     "OMP_NUM_THREADS": "1",
     "OPENBLAS_NUM_THREADS": "1",
     "MKL_NUM_THREADS": "1",
@@ -132,17 +131,21 @@ def envs(args):
     check = sh(env_python(root, "finesse"), "-c", "import finesse")
     if check.returncode:
         missing = check.stderr.strip().splitlines()[-1]
+        if "No module named 'IPython'" not in missing:
+            raise SystemExit(check.stderr)
         out["finesse"] = dict(
             install="finesse==3.0.2 ipython",
             declared=dict(out["finesse"], import_error=missing),
         )
-        sh("uv", "pip", "install", "--python", env_python(root, "finesse"), "ipython")
+        sh("uv", "pip", "install", "--python", env_python(root, "finesse"), "ipython", check=True)
         out["finesse"].update(footprint(root, "finesse"))
     make_env(root, "tools", [*SPECS["finesse"], "ipython", *difo], args.fresh)
     with open(os.path.join(root, "envs.json"), "w") as handle:
         json.dump(out, handle, indent=1)
     for name, row in out.items():
-        print(f"{name:13s} {row['site_packages_mb']:7.0f} MB  {row['distributions']:3d} distributions  ({row['install']})")
+        print(
+            f"{name:13s} {row['site_packages_mb']:7.0f} MB  {row['distributions']:3d} distributions  ({row['install']})"
+        )
 
 
 # --------------------------------------------------------------------------------------
@@ -154,8 +157,6 @@ def tool_env(args, tool, threads="all"):
     env = {k: v for k, v in os.environ.items() if k not in ONE_THREAD and k != "PYTHONPATH"}
     if threads == "1":
         env.update(ONE_THREAD)
-    if tool in ("difo", "tools") and args.difo_src:
-        env["PYTHONPATH"] = os.path.abspath(args.difo_src)
     return env_python(root, tool), env
 
 
@@ -208,8 +209,12 @@ def worker(args, tool, mode, *options, threads="all", timeout=None, rss_cap_gb=N
                 phases.update(json.loads(line[5:]))
         tail = "".join(errors).strip().splitlines()[-1:] or ["no output"]
         row = dict(error=state["reason"] or tail[0][:300], phases=phases)
-    if isinstance(row, dict):
-        row.update(load1=round(load, 2), wall_s=round(time.time() - started, 2), watched_rss_gb=round(state["peak"], 2))
+    row.update(
+        load1=round(load, 2),
+        wall_s=round(time.time() - started, 2),
+        watched_rss_gb=round(state["peak"], 2),
+        started_at=datetime.datetime.fromtimestamp(started).astimezone().isoformat(timespec="seconds"),
+    )
     return row
 
 
@@ -275,7 +280,11 @@ def read_raw(root, tool):
 
 def labels(args):
     """What identifies the measured code of each tool: this package's commit, or the version."""
-    return dict(difo=args.label or git_head(args.difo_src or REPO), differometor="0.0.5", finesse="3.0.2")
+    return dict(difo=args.label or git_head(args.difo), differometor="0.0.5", finesse="3.0.2")
+
+
+def hit_limit(row):
+    return row["error"].startswith(("exceeded the ", "timeout after "))
 
 
 def run(args):
@@ -284,29 +293,29 @@ def run(args):
     root = os.path.abspath(args.root)
     os.makedirs(os.path.join(root, "raw"), exist_ok=True)
     label = labels(args)
-    done, slow = {}, set()
+    done, capped = {}, set()
     for tool in args.tools:
-        info = worker(args, tool, "probe")  # also warms the import caches of the environment
+        info = worker(args, tool, "probe", locked=not args.no_lock)  # also warms the import caches of the environment
         info.update(label=label[tool], machine=machine(), date=datetime.datetime.now().isoformat(timespec="seconds"))
         with open(os.path.join(root, f"probe-{tool}.json"), "w") as handle:
             json.dump(info, handle, indent=1)
         print(tool, json.dumps(info), flush=True)
         if "error" in info:
             raise SystemExit(f"{tool}: the environment does not work")
+        if tool == "difo" and (info.get("native_kernel") is not True or "differometor" in info):
+            raise SystemExit("difo: expected the standalone wheel with its native kernel")
         for row in read_raw(root, tool):
             if row["label"] == label[tool]:
                 key = (tool, row["case"], row["points"], row["threads"], row["kind"])
-                done[key] = done.get(key, 0) + 1
-                if row.get("wall_s", 0) > args.slow:
-                    slow.add(key)
+                if "error" not in row:
+                    done[key] = done.get(key, 0) + 1
+                elif hit_limit(row):
+                    capped.add(key)
     cells = [
-        (case, points, threads)
-        for points in args.points
-        for case in args.cases or C.CASES
-        for threads in args.threads
+        (case, points, threads) for points in args.points for case in args.cases or C.CASES for threads in args.threads
     ]
     for case, points, threads in cells:
-        for rep in range(args.reps):
+        for rep in range(max(args.reps, args.batch_reps)):
             for tool in args.tools:
                 for kind in KINDS[tool]:
                     if kind not in args.kinds or (kind == "batch" and points not in args.batch_points):
@@ -315,9 +324,7 @@ def run(args):
                         continue
                     key = (tool, case, points, threads, kind)
                     wanted = args.batch_reps if kind == "batch" else args.reps
-                    if key in slow:  # a long session: fewer processes, each still with its warm repeats
-                        wanted = min(wanted, args.slow_reps)
-                    if done.get(key, 0) >= wanted or rep >= wanted:
+                    if key in capped or done.get(key, 0) >= wanted or rep >= wanted:
                         continue
                     options = ["--case", case, "--points", points, "--kind", kind, "--batch", args.batch]
                     options += ["--reps", args.warm_reps, "--budget", args.budget]
@@ -338,15 +345,16 @@ def run(args):
                     row.update(tool=tool, label=label[tool], case=case, points=points, threads=threads, kind=kind)
                     with open(raw_path(root, tool), "a") as handle:
                         handle.write(json.dumps(row) + "\n")
-                    done[key] = done.get(key, 0) + 1
-                    if row["wall_s"] > args.slow:
-                        slow.add(key)
                     brief = row.get("error") or ", ".join(
                         f"{name} {phase['wall_s']:.3g}s" for name, phase in row["phases"].items()
                     )
                     print(f"{tool:12s} {case:14s} {points:5d} {threads:>3s} {kind:5s} #{rep}: {brief}", flush=True)
-                    if "error" in row:
-                        done[key] = wanted  # what does not fit or fails will do so the next time
+                    if "error" not in row:
+                        done[key] = done.get(key, 0) + 1
+                    elif hit_limit(row):
+                        capped.add(key)
+                    else:
+                        raise SystemExit(f"{tool} {case} {points} {threads} {kind}: {row['error']}")
 
 
 def accuracy(args):
@@ -363,21 +371,23 @@ def accuracy(args):
     for case in args.cases or [c for c in C.CASES if not c.endswith("-tuning")]:
         entry = out.setdefault(case, {})
         common = ["--case", case, "--points", args.accuracy_points]
-        if not os.path.exists(os.path.join(folder, f"truth-{case}.npz")):
-            target = os.path.join(folder, f"truth-{case}.npz")
-            row = worker(args, "tools", "truth", *common, "--out", target, locked=not args.no_lock)
-            entry["truth"] = row
+        target = os.path.join(folder, f"truth-{case}.npz")
+        row = worker(args, "tools", "truth", *common, "--out", target, locked=not args.no_lock)
+        if "error" in row:
+            raise SystemExit(f"{case}: reference solver failed: {row['error']}")
+        entry["truth"] = row
         for tool in args.tools:
             options = [*common, "--out", os.path.join(folder, f"{tool}-{case}.npz")]
             if tool == "finesse":
                 options += ["--recipes", os.path.join(root, "recipes")]
             row = worker(args, tool, "outputs", *options, locked=not args.no_lock)
             if "error" in row:
-                entry[tool] = dict(error=row["error"])
+                raise SystemExit(f"{case}: {tool} outputs failed: {row['error']}")
         judged = worker(args, "tools", "judge", "--case", case, "--folder", folder, "--tools", *args.tools)
+        if "error" in judged or any(tool not in judged for tool in args.tools):
+            raise SystemExit(f"{case}: accuracy comparison failed: {judged}")
         for tool in args.tools:
-            if tool in judged:
-                entry[tool] = dict(judged[tool], label=label[tool])
+            entry[tool] = dict(judged[tool], label=label[tool])
         print(case, json.dumps({k: v for k, v in entry.items() if k != "truth"}), flush=True)
         with open(path, "w") as handle:
             json.dump(out, handle, indent=1)
@@ -388,7 +398,6 @@ def main():
     parser.add_argument("command", choices=("envs", "prepare", "run", "accuracy", "report"))
     parser.add_argument("--root", default=".compare", help="folder of the environments and the raw rows")
     parser.add_argument("--difo", default=REPO, help="envs: what to install as this package (a checkout or a wheel)")
-    parser.add_argument("--difo-src", default="", help="run this package from a source folder (PYTHONPATH)")
     parser.add_argument("--fresh", action="store_true", help="envs: delete and recreate existing environments")
     parser.add_argument("--label", default="", help="name of this package's measured state (default: its commit)")
     parser.add_argument("--tools", nargs="+", default=list(TOOLS), choices=TOOLS)
@@ -398,9 +407,7 @@ def main():
     parser.add_argument("--kinds", nargs="+", default=["eager", "jit", "batch"])
     parser.add_argument("--threads", nargs="+", default=["1", "all"], choices=("1", "all"))
     parser.add_argument("--reps", type=int, default=5, help="fresh processes per eager and jit cell")
-    parser.add_argument("--batch-reps", type=int, default=2, help="fresh processes per batch cell")
-    parser.add_argument("--slow", type=float, default=120.0, help="a session longer than this many seconds ...")
-    parser.add_argument("--slow-reps", type=int, default=2, help="... runs in this many fresh processes only")
+    parser.add_argument("--batch-reps", type=int, default=5, help="fresh processes per batch cell")
     parser.add_argument("--warm-reps", type=int, default=5, help="least number of warm calls in a process")
     parser.add_argument("--budget", type=float, default=2.0, help="seconds of further warm calls (up to 25)")
     parser.add_argument(

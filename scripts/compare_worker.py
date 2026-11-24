@@ -9,7 +9,7 @@
     judge    deviations of every tool's ``outputs`` from ``truth``
     probe    versions and capabilities of the environment
 
-The three tools (``--tool``): ``difo`` (this package, whatever it is called in the environment),
+The three tools (``--tool``): ``difo`` (this package),
 ``differometor`` and ``finesse``.  Everything a tool is asked to do goes through its public API.
 """
 
@@ -21,7 +21,6 @@ T0 = time.perf_counter()  # the clock of "import -> first result" starts here
 
 import argparse  # noqa: E402
 import importlib  # noqa: E402
-import importlib.util  # noqa: E402
 import json  # noqa: E402
 import os  # noqa: E402
 import resource  # noqa: E402
@@ -29,22 +28,6 @@ import sys  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 RSS_UNIT = 1 if sys.platform == "darwin" else 1024  # ru_maxrss: bytes on macOS, kB on Linux
-
-
-def package():
-    """The import name of this package in the running environment."""
-    for name in ("difo", "differometor_fast"):
-        if importlib.util.find_spec(name):
-            return name
-    raise ImportError("neither difo nor differometor_fast is installed")
-
-
-def submodule(root, name):
-    """``root.name`` when the package ships it (the standalone layout), else differometor's."""
-    try:
-        return importlib.import_module(f"{root}.{name}")
-    except ImportError:
-        return importlib.import_module(f"differometor.{name}")
 
 
 class Marks:
@@ -105,8 +88,8 @@ def load(tool, jax_first):
         import differometor as df
         from differometor import setups
     else:
-        df = importlib.import_module(package())
-        setups = submodule(df.__name__, "setups")
+        import difo as df
+        from difo import setups
     return df, setups
 
 
@@ -148,11 +131,10 @@ def reader(df, xp, arrays, ports):
 
 
 def session(args):
-    import compare_cases as C
-
     marks = Marks()
     df, setups = load(args.tool, jax_first=args.kind != "eager")
     marks("import")
+    import compare_cases as C
     import numpy as np
 
     arrays, ports, x0, props = built(df, setups, args.case, args.points)
@@ -200,13 +182,11 @@ def session(args):
             row["grad"] = repeat(lambda x: ready(value_and_grad(x)), X, *timing)
             marks("grad", result=row["grad"])
         else:
-            batches = [
-                jnp.asarray(C.designs(x0, props, args.batch, seed=10 + k)) for k in range(min(args.max_reps, 8))
-            ]
-            forward = jax.jit(jax.vmap(lambda x: read(x)[3]))
+            batches = [jnp.asarray(C.designs(x0, props, args.batch, seed=10 + k)) for k in range(min(args.max_reps, 8))]
+            forward = jax.jit(jax.vmap(loss))
             out = ready(forward(batches[0]))
             marks("batch_first")
-            row["batch_loss"] = log_mean(out[0])
+            row["batch_loss"] = float(out[0])
             row["batch"] = repeat(lambda x: ready(forward(x)), batches[1:], *timing)
             marks("batch", result=row["batch"])
             value_and_grad = jax.jit(jax.vmap(jax.value_and_grad(loss)))
@@ -275,7 +255,9 @@ def from_recipe(R, tied=False):
         elif kind in ("mirror", "beamsplitter"):
             loss, reflectivity = e["loss"], e["reflectivity"]
             surface = dict(R=(1 - loss) * reflectivity, T=(1 - loss) * (1 - reflectivity), L=loss, phi=e["tuning"])
-            element = C.Mirror(name, **surface) if kind == "mirror" else C.Beamsplitter(name, alpha=e["alpha"], **surface)
+            element = (
+                C.Mirror(name, **surface) if kind == "mirror" else C.Beamsplitter(name, alpha=e["alpha"], **surface)
+            )
             if tied:
                 element.T = 1 - element.R.ref - element.L.ref
         elif kind == "directional_beamsplitter":
@@ -308,9 +290,7 @@ class Knobs:
     def __init__(self, model, R):
         self.model, self.R = model, R
         self.entries = {e["key"]: dict(e) for e in R["elements"] + R["spaces"] + R["masses"]}
-        self.unmapped = [
-            g for g, group in enumerate(R["pairs"]) if not all(self._known(c, p) for c, p in group)
-        ]
+        self.unmapped = [g for g, group in enumerate(R["pairs"]) if not all(self._known(c, p) for c, p in group)]
 
     def _known(self, component, prop):
         entry = self.entries.get(component)
@@ -453,11 +433,10 @@ def finesse_loss(read):
 
 
 def finesse_session(args):
-    import compare_cases as C
-
     marks = Marks()
     finesse_import()
     marks("import")
+    import compare_cases as C
     import numpy as np
 
     R = load_recipe(args)
@@ -554,7 +533,7 @@ def finesse_outputs(args):
 # The tools environment: Finesse plus this package (``finesse_reference``)
 # --------------------------------------------------------------------------------------
 def reference_module():
-    return importlib.import_module(f"{package()}.finesse_reference")
+    return importlib.import_module("difo.finesse_reference")
 
 
 def make_recipe(FR, setup, pairs, case):
@@ -575,9 +554,7 @@ def make_recipe(FR, setup, pairs, case):
         elif kind == "squeezer":
             entry.update(db=value(key, "db"), angle=value(key, "angle"))
         elif kind in ("mirror", "beamsplitter"):
-            entry.update(
-                loss=value(key, "loss"), reflectivity=value(key, "reflectivity"), tuning=value(key, "tuning")
-            )
+            entry.update(loss=value(key, "loss"), reflectivity=value(key, "reflectivity"), tuning=value(key, "tuning"))
             if kind == "beamsplitter":
                 entry["alpha"] = value(key, "alpha")
         elif kind not in ("directional_beamsplitter", "nothing"):
@@ -631,7 +608,9 @@ def make_recipe(FR, setup, pairs, case):
             target = data["target"]
             entry = dict(key=key, name=name(key), amplitude=value(key, "amplitude"), phase=value(key, "phase"))
             if target in nodes and nodes[target]["component"] == "laser":
-                entry["node"] = f"{finesse_name[target]}." + {"amplitude": "amp", "frequency": "frq"}[data["target_property"]]
+                entry["node"] = (
+                    f"{finesse_name[target]}." + {"amplitude": "amp", "frequency": "frq"}[data["target_property"]]
+                )
                 linked = data.get("properties", {}).get("amplitude")
                 if isinstance(linked, (tuple, list)) and linked[0] == f"{target}_power":
                     entry["sqrt_of"] = target
@@ -656,7 +635,9 @@ def make_recipe(FR, setup, pairs, case):
         elif kind == "qnoised" and not data.get("auxiliary"):
             noise.append(["qnoised", key, readout_node(key)])
         elif kind == "qhd":
-            noise.append(["qhd", key, readout_node(data["detector1"]), readout_node(data["detector2"]), value(key, "phase")])
+            noise.append(
+                ["qhd", key, readout_node(data["detector1"]), readout_node(data["detector2"]), value(key, "phase")]
+            )
     groups = C.flat(pairs)
     (changing, _), (first, last) = C.sweep(case, 2), C.CASES[case][3]
     if changing[0][1] == "frequency":
@@ -687,9 +668,9 @@ def recipe(args):
     FR = reference_module()
     import compare_cases as C
 
-    root = package()
-    setups = submodule(root, "setups")
-    df = importlib.import_module(root)
+    import difo as df
+    from difo import setups
+
     setup, pairs = C.make(args.case, setups)
     R = make_recipe(FR, setup, pairs, args.case)
     finesse_import()
@@ -714,7 +695,8 @@ def truth(args):
     FR = reference_module()
     import compare_cases as C
 
-    setups = submodule(package(), "setups")
+    from difo import setups
+
     setup, _ = C.make(args.case, setups)
     _, values = C.sweep(args.case, args.points)
     reference = FR.reference(setup, values[0])
@@ -760,20 +742,22 @@ def probe(args):
     row = dict(python=platform.python_version(), numpy=numpy.__version__, executable=sys.executable)
     from importlib import metadata
 
-    for name in ("jax", "jaxlib", "scipy", "finesse", "differometor", "difo", "differometor-fast"):
+    for name in ("jax", "jaxlib", "scipy", "finesse", "differometor", "difo"):
         try:
             row[name] = metadata.version(name)
         except metadata.PackageNotFoundError:
             pass
     if args.tool == "difo":
-        root = package()
-        module = importlib.import_module(root)
-        row.update(package=root, version=getattr(module, "__version__", None), jax_on_import="jax" in sys.modules)
-        try:
-            row["native_kernel"] = bool(importlib.import_module(f"{root}._native").available())
-        except Exception as error:  # noqa: BLE001
-            row["native_kernel"] = f"{type(error).__name__}: {error}"
-        row["module_file"] = module.__file__
+        import difo
+        from difo import _native
+
+        row.update(
+            package="difo",
+            version=difo.__version__,
+            jax_on_import="jax" in sys.modules,
+            native_kernel=_native.available(),
+            module_file=difo.__file__,
+        )
     if args.tool in ("difo", "differometor"):
         import jax
 
