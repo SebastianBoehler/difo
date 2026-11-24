@@ -26,7 +26,7 @@ class _Batch:
         self.work = _autotune.Work.from_arrays(arrays)
         # The same test _fused.Context uses to plan on the native kernel, so they never disagree.
         native = _profile.profile() != "jax" and _fused._native_supported(arrays)
-        self.device = _autotune.choose(self.work, self.count, native=native, sensitivity=sensitivity)
+        self.device = _autotune.choose(self.work, self.count, native=native, gradient=gradient, sensitivity=sensitivity)
         self.native = native and self.device is None
         self.backend = self.device
         self.size = _autotune.cpu_chunk(

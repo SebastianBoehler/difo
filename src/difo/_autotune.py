@@ -65,32 +65,32 @@ def gpu_devices(*, probe=False):
     return ()
 
 
-def _gpu_crossover(kind, threads, work, batch, sensitivity):
-    # Reference: 16-core EPYC 7302 and A100, aLIGO at 100 and 1,000 frequencies.
-    # GPU launch/transfer overhead dominates short calls. Consumer GPUs have
-    # substantially lower FP64 throughput for the package's complex128 solves.
+def _gpu_crossover(kind, threads, work, batch, *, gradient, sensitivity):
+    # Calibrated with compensated refinement on Galvani, using 16 CPU workers.
     kind = kind.lower()
-    if sensitivity and "a100" in kind:
-        # The native readout fuses the adjoint. On A100 the generic GPU VJP
-        # pays for a second solve and optical output transfers. Larger
-        # signal matrices also increase the device workspace.
+    a100 = "a100" in kind
+    rtx2080 = "2080 ti" in kind or "2080ti" in kind
+    if rtx2080 and threads >= 8:
+        # Consumer FP64 throughput loses to the native worker pool.
+        return float("inf")
+    if a100 and threads >= 16 and (not gradient or (sensitivity and batch > 1)):
+        # Forward sweeps parallelize across frequencies on the CPU. Batched
+        # sensitivity also favors native, which fuses the solve and adjoint.
+        return float("inf")
+    if sensitivity and a100:
         if batch == 1:
             return max(650_000, 2_500 * work.signal)
         return max(6_000_000, 200 * work.signal**2) * threads / 16
-    rtx2080 = "2080 ti" in kind or "2080ti" in kind
     fast_fp64 = any(name in kind for name in ("a100", "h100", "h200", "mi2", "mi3", "b100", "b200", "v100"))
     if batch < 8 and (rtx2080 or fast_fp64):
         # A long sweep can expose parallel work even for a single design.
         return max(200_000, (320 if fast_fp64 else 450) * work.signal)
-    if rtx2080 and threads >= 8:
-        return float("inf")
     if fast_fp64:
-        # A100's 16-design holdout moved the log-noise crossover earlier.
-        return (435_000 if "a100" in kind else 650_000) * threads / 16
+        return (1_000_000 if a100 else 650_000) * threads / 16
     return 2_600_000 * threads / 16
 
 
-def choose(work, batch, *, native, sensitivity=False):
+def choose(work, batch, *, native, gradient, sensitivity):
     """Return the GPU device for a concrete solve, or None for the CPU."""
     if _profile.gpu_device() is not None:
         return _profile.gpu_device()
@@ -108,7 +108,10 @@ def choose(work, batch, *, native, sensitivity=False):
         return None
     threads = _hardware.threads()
     eligible = [
-        d for d in devices if not native or load >= _gpu_crossover(d.device_kind, threads, work, batch, sensitivity)
+        d
+        for d in devices
+        if not native
+        or load >= _gpu_crossover(d.device_kind, threads, work, batch, gradient=gradient, sensitivity=sensitivity)
     ]
     if not eligible:
         return None
