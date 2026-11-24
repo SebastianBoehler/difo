@@ -309,7 +309,7 @@ def run(args):
     root = os.path.abspath(args.root)
     os.makedirs(os.path.join(root, "raw"), exist_ok=True)
     label = labels(args)
-    done, capped = {}, set()
+    done, capped, failed = {}, set(), set()
     for tool in args.tools:
         info = worker(args, tool, "probe", locked=not args.no_lock)  # also warms the import caches of the environment
         info.update(label=label[tool], machine=machine(), date=datetime.datetime.now().isoformat(timespec="seconds"))
@@ -340,7 +340,7 @@ def run(args):
                         continue
                     key = (tool, case, points, threads, kind)
                     wanted = args.batch_reps if kind == "batch" else args.reps
-                    if key in capped or done.get(key, 0) >= wanted or rep >= wanted:
+                    if key in capped or key in failed or done.get(key, 0) >= wanted or rep >= wanted:
                         continue
                     options = ["--case", case, "--points", points, "--kind", kind, "--batch", args.batch]
                     options += ["--reps", args.warm_reps, "--budget", args.budget]
@@ -370,7 +370,9 @@ def run(args):
                     elif hit_limit(row):
                         capped.add(key)
                     else:
-                        raise SystemExit(f"{tool} {case} {points} {threads} {kind}: {row['error']}")
+                        failed.add(key)
+    if failed:
+        raise SystemExit(f"{len(failed)} sessions failed. See the raw rows for details. A resumed run retries them.")
 
 
 def accuracy(args):
