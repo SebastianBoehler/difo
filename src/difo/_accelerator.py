@@ -22,7 +22,9 @@ def _nvidia_smi(_interval):
     try:
         report = subprocess.check_output(
             ["nvidia-smi", "--query-gpu=index,uuid,memory.total,memory.free", "--format=csv,noheader,nounits"],
-            text=True, stderr=subprocess.DEVNULL, timeout=2,
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=2,
         )
         return tuple(tuple(field.strip() for field in line.split(",")) for line in report.splitlines())
     except (OSError, subprocess.SubprocessError):
@@ -60,8 +62,13 @@ def _used_bytes(compiled):
         return None
     if stats is None:
         return None
-    return max(1, stats.temp_size_in_bytes + stats.argument_size_in_bytes + stats.output_size_in_bytes
-               - stats.alias_size_in_bytes)
+    return max(
+        1,
+        stats.temp_size_in_bytes
+        + stats.argument_size_in_bytes
+        + stats.output_size_in_bytes
+        - stats.alias_size_in_bytes,
+    )
 
 
 class Program:
@@ -77,9 +84,11 @@ class Program:
             return fast_simulate(optimized_parameters=x, **arrays)
 
         if mode == "gradient":
+
             def function(x):
                 return jax.value_and_grad(lambda p: jax.numpy.log(solve(p)[2]).mean())(x)
         elif mode == "pullback":
+
             def function(x, *cts):
                 return jax.vjp(solve, x)[1](cts)[0]
         else:
@@ -90,10 +99,7 @@ class Program:
         key = (size, self.signature(inputs))
         hit = self.compiled.get(key)
         if hit is None:
-            args = [
-                jax.ShapeDtypeStruct((size, *v.shape[1:]), v.dtype, sharding=self.sharding)
-                for v in inputs
-            ]
+            args = [jax.ShapeDtypeStruct((size, *v.shape[1:]), v.dtype, sharding=self.sharding) for v in inputs]
             compiled = self.jitted.lower(*args).compile()
             hit = compiled, _used_bytes(compiled)
             self.compiled[key] = hit

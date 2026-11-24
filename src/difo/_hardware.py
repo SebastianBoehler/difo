@@ -185,8 +185,8 @@ def _system_available(_interval):
 def available_ram():
     limits = [v for v in (_system_available(int(monotonic())), total_ram()) if v is not None]
     kind, paths = _groups("memory")
-    files = ("memory.max", "memory.current") if kind == "cgroup2" else (
-        "memory.limit_in_bytes", "memory.usage_in_bytes"
+    files = (
+        ("memory.max", "memory.current") if kind == "cgroup2" else ("memory.limit_in_bytes", "memory.usage_in_bytes")
     )
     for path in paths:
         maximum, used = (_read(path / name) for name in files)

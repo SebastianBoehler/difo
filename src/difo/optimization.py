@@ -144,7 +144,9 @@ class _Batch:
         except TypeError:
             return None
         if not (
-            1 <= len(ports) <= 2 and all(-native.nc <= i < native.nc for i in ports) and -native.D <= detector < native.D
+            1 <= len(ports) <= 2
+            and all(-native.nc <= i < native.nc for i in ports)
+            and -native.D <= detector < native.D
         ):
             return None
         first = ports[0] % native.nc

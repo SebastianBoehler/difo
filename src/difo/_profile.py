@@ -38,8 +38,12 @@ def _cpu_compiler_flags() -> bool:
 
 @cache
 def _accelerator_plugins():
-    return bool(find_spec("jax_plugins") or find_spec("jax_metal") or find_spec("libtpu")
-                or os.environ.get("PJRT_NAMES_AND_LIBRARY_PATHS"))
+    return bool(
+        find_spec("jax_plugins")
+        or find_spec("jax_metal")
+        or find_spec("libtpu")
+        or os.environ.get("PJRT_NAMES_AND_LIBRARY_PATHS")
+    )
 
 
 def _available_cpus() -> int:

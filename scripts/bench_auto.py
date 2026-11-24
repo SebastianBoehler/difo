@@ -21,9 +21,7 @@ def build(name, points):
         setup, pairs, *_ = difo.setups.uifo(size=3, random=True, random_seed=2)
     else:
         setup, pairs = getattr(difo.setups, name)("space_modulation")
-    arrays, *_ = difo.run_build_step(
-        setup, [("f", "frequency")], np.geomspace(20, 5000, points), pairs
-    )
+    arrays, *_ = difo.run_build_step(setup, [("f", "frequency")], np.geomspace(20, 5000, points), pairs)
     x = np.asarray(difo.initial_parameters(arrays)).real
     arrays.pop("optimized_parameters")
     return x, arrays
@@ -43,7 +41,7 @@ def measure(modes, function, repeats):
         observations[mode] = {"first_s": time.perf_counter() - start, **quiet_info()["last_call"]}
     samples = {mode: [] for mode in modes}
     for cycle in range(repeats):
-        for mode in modes[::(-1 if cycle % 2 else 1)]:
+        for mode in modes[:: (-1 if cycle % 2 else 1)]:
             difo.configure(device=mode)
             start = time.perf_counter()
             outputs[mode] = function()
@@ -81,11 +79,20 @@ def main():
                 observations, outputs = measure(modes, function, args.repeats)
                 best = min(modes[:-1], key=lambda mode: observations[mode]["warm_s"])
                 errors = {mode: [relative(v, r) for v, r in zip(outputs[mode], outputs["cpu"])] for mode in modes}
-                print(json.dumps({
-                    "setup": name, "points": points, "batch": batch, "best": best,
-                    "ratio": observations["auto"]["warm_s"] / observations[best]["warm_s"],
-                    "relative_errors": errors, "observations": observations,
-                }), flush=True)
+                print(
+                    json.dumps(
+                        {
+                            "setup": name,
+                            "points": points,
+                            "batch": batch,
+                            "best": best,
+                            "ratio": observations["auto"]["warm_s"] / observations[best]["warm_s"],
+                            "relative_errors": errors,
+                            "observations": observations,
+                        }
+                    ),
+                    flush=True,
+                )
 
 
 if __name__ == "__main__":

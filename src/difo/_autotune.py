@@ -108,8 +108,7 @@ def choose(work, batch, *, native, sensitivity=False):
         return None
     threads = _hardware.threads()
     eligible = [
-        d for d in devices
-        if not native or load >= _gpu_crossover(d.device_kind, threads, work, batch, sensitivity)
+        d for d in devices if not native or load >= _gpu_crossover(d.device_kind, threads, work, batch, sensitivity)
     ]
     if not eligible:
         return None
@@ -141,15 +140,17 @@ def cpu_chunk(work, batch, *, full_outputs=False, gradient=False):
 
 
 def record(device, batch, chunk, work=None, *, engine="jax"):
-    _last.set({
-        "device": "gpu" if device is not None else "cpu",
-        "engine": engine,
-        "gpu_id": None if device is None else device.id,
-        "batch": batch,
-        "chunk_size": chunk,
-        "sweep_points": None if work is None else work.rows,
-        "threads": min(_hardware.threads(), _hardware.cpu().logical) if engine == "native" else None,
-    })
+    _last.set(
+        {
+            "device": "gpu" if device is not None else "cpu",
+            "engine": engine,
+            "gpu_id": None if device is None else device.id,
+            "batch": batch,
+            "chunk_size": chunk,
+            "sweep_points": None if work is None else work.rows,
+            "threads": min(_hardware.threads(), _hardware.cpu().logical) if engine == "native" else None,
+        }
+    )
 
 
 def info():
