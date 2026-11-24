@@ -24,7 +24,9 @@ with the differometor package, which the `test` and `dev` extras install;
 * `test_standalone.py`: the simulator with differometor, dfbench and Plotly not importable.
 * `test_simulate.py`: `fast_simulate` vs the refined dense solver on the
   space-, amplitude- and frequency-modulation setups of a UIFO (carrier, signal, noise ≤ 1e-11).
-* `test_objective_swap.py`: the Objective-swap check above.
+* `test_objective_swap.py`: the Objective-swap check above. The `jit_vmaps` objective runs in a
+  child process: with the module's two objectives it would exceed Linux's per-process mapping
+  limit ([performance.md](performance.md#code-mappings-on-linux-vmmax_map_count)).
 * `test_baseline.py`: the default configuration's loss, gradient and violations are
   locked bit for bit on 3 topologies × 2 points (`scripts/record_baseline.py`).
 * `test_grids.py`, `test_bands.py`: the grids, `GridUIFOProblem`, the registry guard and
