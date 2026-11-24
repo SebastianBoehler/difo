@@ -5,8 +5,10 @@ callbacks, which removes nearly all trace, lowering and compile time on CPU. The
 kernel also supports carrier sweeps. The NumPy kernel handles one carrier row and any
 number of signal rows. Both use the same model:
 
-* carrier: dense ``A c = b`` with iterative refinement;
-* signal: static-pattern sparse LU with iterative refinement;
+* carrier: dense ``A c = b``;
+* signal: static-pattern sparse LU;
+* every solve refined on a double-double residual until each component has settled
+  (``_compensated``; the native kernel runs the same algorithm);
 * noise: ``W = S^-H s``, ``cov = S^-1 (M W)``, ``noise = sqrt(2 K sum Re(cov conj(s)))``.
 
 The reverse pass is the adjoint of each step (JAX's linear-transpose convention for complex
@@ -17,6 +19,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from . import _compensated as K
 from . import _host_entries as H
 from . import _sparselu as SL
 from ._entries import make_entry_plan
@@ -25,7 +28,7 @@ from ._native_plan import winners
 from .components import F0, H_PLANCK, UNIT_VACUUM
 
 _K = UNIT_VACUUM * H_PLANCK * F0 * 0.25
-_CARRIER_REFINE = 3
+_MAX_REFINE = 10  # refinement steps at most (each solve stops once settled)
 
 
 def _native_supported(a):
@@ -105,6 +108,8 @@ class _SparseLU:
         self.plan = SL.make_lu_plan(pattern.n, pattern.rows, pattern.cols)
         self.order = self.plan.order
         self.back = np.argsort(self.order)
+        n = pattern.n
+        self.rows = (K.Rows(pattern.rows, pattern.cols, n), K.Rows(pattern.cols, pattern.rows, n))
 
     def factor(self, vals):
         v = np.concatenate([vals, np.zeros((vals.shape[0], 1)), np.ones((vals.shape[0], 1))], axis=1)
@@ -117,25 +122,27 @@ class _SparseLU:
         x = SL._np_solve(self.plan, trans, coefs[min(trans, 1)], d, rinv, x)
         return x[:, : self.p.n, 0][:, self.back]
 
-    def solve(self, f, b, trans=0, refine=1):
-        """A x = b (0), A^T x = b (1), A^H x = b (2) for b (R, n), with ``refine`` steps."""
-        vals = f[0]
-        mv = {
-            0: lambda x: self.p.matvec(vals, x),
-            1: lambda x: self.p.rmatvec(vals, x),
-            2: lambda x: np.conj(self.p.rmatvec(vals, np.conj(x))),
-        }[trans]
-        x = self._solve(f, b, trans)
-        for _ in range(refine):
-            x = x + self._solve(f, b - mv(x), trans)
-        return x
+    def solve(self, f, b, trans=0):
+        """A x = b (0), A^T x = b (1), A^H x = b (2) for b (R, n), refined on a compensated
+        residual until settled (``_compensated.refine``)."""
+        rows = self.rows[min(trans, 1)]
+        prepared = rows.prepare(f[0], conj=trans == 2)
+
+        def residual(rhs, hi, lo):
+            return rows.residual(prepared, rhs, hi, lo)
+
+        return K.refine(lambda r: self._solve(f, r, trans), residual, b, _MAX_REFINE)[0]
 
 
-def _dense_solve(a, b, refine):
-    x = np.linalg.solve(a, b)
-    for _ in range(refine):
-        x = x + np.linalg.solve(a, b - a @ x)
-    return x
+def _dense_solve(a, b, rows):
+    """``a x = b`` (dense ``a``, ``rows``: the ``K.Rows`` of its nonzeros), refined on a
+    compensated residual until settled."""
+    prepared = rows.prepare(a[rows.rows, rows.cols])
+
+    def residual(rhs, hi, lo):
+        return rows.residual(prepared, rhs, hi, lo)
+
+    return K.refine(lambda r: np.linalg.solve(a, r), residual, b, _MAX_REFINE)[0]
 
 
 class Context:
@@ -164,6 +171,12 @@ class Context:
         self.cm = cm
         self.nc = cm.shape[0]
         self.car = _Entries(a, "carrier", "carrier_matrix_indices", cm.shape, self.cci)
+        nc = self.nc
+        static = cm[:, :nc] != 0
+        inside = self.car.cols < nc
+        static[self.car.rows[inside], self.car.cols[inside]] = True
+        r, c = np.nonzero(static)
+        self.carrier_pattern = (K.Rows(r, c, nc), K.Rows(c, r, nc))
         sm = np.asarray(a["signal_matrix"]).astype(np.complex128)
         self.sig = _Entries(a, "signal", "signal_matrix_indices", sm.shape, self.sci)
         nm = np.asarray(a["noise_matrix"]).astype(np.complex128)
@@ -209,6 +222,13 @@ class Context:
         self._last = None
 
     # ------------------------------------------------------------------ forward
+    def _carrier_solve(self, A, b, trans=0):
+        return _dense_solve(A.T if trans else A, b, self.carrier_pattern[1 if trans else 0])
+
+    @staticmethod
+    def _noise_sum(cov, s):
+        return np.sum(np.real(cov * np.conj(s)), axis=1)
+
     def _run(self, p0):
         p0 = np.asarray(p0)
         key = p0.tobytes()
@@ -220,7 +240,7 @@ class Context:
         ac = self.cm.copy()
         ac[self.car.rows, self.car.cols] = self.car.eval(pc)[0]
         A, b = ac[:, :-1], ac[:, -1]
-        c = _dense_solve(A, b, _CARRIER_REFINE)
+        c = self._carrier_solve(A, b)
 
         ps = np.repeat(pc, self.R, axis=0)
         ps[:, self.sci] = self.scv
@@ -252,7 +272,7 @@ class Context:
             cv = self.lu.solve(f, self.M.matvec(mvals, w))
             W.append(w)
             cov.append(cv)
-            noise.append(np.sqrt(2 * np.sum(np.real(cv * np.conj(s[d])), axis=1) * _K))
+            noise.append(np.sqrt(2 * self._noise_sum(cv, s[d]) * _K))
         noise = np.stack(noise) if noise else np.empty((0, self.R), np.float64)
         st.update(
             pc=pc,
@@ -333,7 +353,7 @@ class Context:
         sel_bar[:, n : 2 * n] = x_bar * c
         c_bar += np.sum(x_bar * sel[:, n : 2 * n], axis=0)
 
-        lam_c = np.linalg.solve(st["A"].T, c_bar)
+        lam_c = self._carrier_solve(st["A"], c_bar, trans=1)
         ac_bar = np.concatenate([-np.outer(lam_c, c), lam_c[:, None]], axis=1)
         pc_bar = pc_bar + self.car.vjp(st["pc"], ac_bar[self.car.rows, self.car.cols][None])
         pc_bar[0, self.cci] = 0
