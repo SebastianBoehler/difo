@@ -47,7 +47,7 @@ Model::Model(const ModelSpec& spec)
       noise_base(spec.noise_base.copy()), selectors(spec.selectors.copy()),
       a(nc, matrix_positions(spec.carrier_positions, carrier_matrix), nc + 1),
       s(ns, matrix_positions(spec.signal_positions, signal_matrix), ns + 1),
-      m(ns, spec.noise_positions.copy(), ns), signal_lu(s) {
+      m(ns, spec.noise_positions.copy(), ns), carrier_lu(a), signal_lu(s) {
     if (nc_rows < 1 || ns_rows < 1 || (nc_rows > 1 && ns_rows > 1) || ns < 2 * nc)
         throw std::invalid_argument("Incompatible carrier and signal sweep shapes");
     for (std::size_t i = 0; i < spec.programs.size; ++i) programs.emplace_back(spec.programs.data[i]);
@@ -73,19 +73,17 @@ void Model::run_carrier(const State& state, Workspace& scratch, Carrier& st,
     auto& ac = scratch.entries;
     ac = carrier_base;
     carrier_entries.evaluate(programs, st.p.data(), cx, ac, scratch.tape);
-    auto& matrix = scratch.dense_matrix;
-    matrix.assign(std::size_t(nc) * nc, {});
-    st.values.resize(a.entries.size());
+    st.factor.original.resize(a.entries.size());
     for (std::size_t i = 0; i < a.entries.size(); ++i) {
         auto [r, c] = a.entries[i];
-        matrix[r * nc + c] = st.values[i] = ac[r * (nc + 1) + c];
+        st.factor.original[i] = ac[r * (nc + 1) + c];
     }
-    if (!st.lu.factor(nc, matrix)) throw std::runtime_error("Singular carrier matrix");
+    carrier_lu.factor(a, st.factor, scratch.dense_matrix);
     auto& rhs = scratch.rhs;
     rhs.resize(nc);
     for (Int i = 0; i < nc; ++i) rhs[i] = ac[i * (nc + 1) + nc];
     st.solution.resize(nc);
-    solve_carrier(scratch, st, rhs.data(), st.solution.data());
+    carrier_lu.solve(a, st.factor, rhs.data(), st.solution.data(), scratch.work);
 
     st.selectors = state.phased_selectors;
     for (Int d = 0; d < nd; ++d) {
@@ -95,16 +93,6 @@ void Model::run_carrier(const State& state, Workspace& scratch, Carrier& st,
             sel[nc + i] = std::conj(sel[nc + i] * st.solution[i]);
         }
     }
-}
-
-void Model::solve_carrier(Workspace& scratch, const Carrier& st, const Cx* rhs, Cx* x, Trans trans) const {
-    scratch.work.resize(nc);
-    scratch.residual.resize(nc);
-    scratch.y.resize(nc);
-    st.lu.solve(rhs, x, scratch.work.data(), trans);
-    a.residual(st.values, x, rhs, scratch.residual.data(), trans);
-    st.lu.solve(scratch.residual.data(), scratch.y.data(), scratch.work.data(), trans);
-    for (Int i = 0; i < nc; ++i) x[i] += scratch.y[i];
 }
 
 void Model::signal_parameters(Vec& p, const Carrier& cst, Int row, bool cx) const {
@@ -162,9 +150,8 @@ std::size_t Model::sweep_state_bytes() const {
     const std::size_t signal_bytes = sizeof(Signal) + signal_lu.factor_bytes()
         + (placements.size() / 2 + ns + noise_base.size() + std::size_t(nd) * ns) * sizeof(Cx)
         + nd * sizeof(double);
-    const std::size_t carrier_bytes = sizeof(Carrier)
-        + (np + a.entries.size() + nc + std::size_t(nd) * ns) * sizeof(Cx)
-        + (nc + 1) * std::size_t(nc) * sizeof(DenseLU::Entry) / 2;
+    const std::size_t carrier_bytes = sizeof(Carrier) + carrier_lu.factor_bytes()
+        + (np + nc + std::size_t(nd) * ns) * sizeof(Cx);
     return signal_bytes * sweep_rows + carrier_bytes * nc_rows;
 }
 

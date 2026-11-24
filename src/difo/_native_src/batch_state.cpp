@@ -10,8 +10,10 @@ std::size_t bytes(const Vectors&... vectors) {
     return (0 + ... + (vectors.capacity() * sizeof(typename Vectors::value_type)));
 }
 
-std::size_t factor_bytes(const DenseLU& f) {
-    return bytes(f.order, f.offsets, f.off_diagonal, f.diagonal);
+std::size_t factor_bytes(const SparseLU::Factor& f) {
+    const auto& dense = f.dense;
+    return bytes(f.original, f.values, f.inverse_diagonal, dense.order, dense.offsets,
+                 dense.off_diagonal, dense.diagonal);
 }
 }
 
@@ -21,12 +23,9 @@ bool Model::State::matches(const Cx* p, Int size, bool cx) const {
 
 std::size_t Model::State::bytes() const {
     std::size_t total = difo::bytes(carriers, signals, key, phased_selectors, phase_values, signal_const, noise_const);
-    for (const auto& c : carriers) total += difo::bytes(c.p, c.values, c.solution, c.selectors) + factor_bytes(c.lu);
-    for (const auto& s : signals) {
-        const auto& f = s.factor;
-        total += difo::bytes(s.pre, s.solution, s.mvals, s.weights,
-                            s.noise, f.original, f.values, f.inverse_diagonal) + factor_bytes(f.dense);
-    }
+    for (const auto& c : carriers) total += difo::bytes(c.p, c.solution, c.selectors) + factor_bytes(c.factor);
+    for (const auto& s : signals)
+        total += difo::bytes(s.pre, s.solution, s.mvals, s.weights, s.noise) + factor_bytes(s.factor);
     return total;
 }
 

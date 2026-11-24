@@ -42,7 +42,7 @@ std::vector<Int> minimum_degree(const Pattern& pattern) {
 }
 
 void require_factor(DenseLU& dense, Int n, Vec& matrix) {
-    if (!dense.factor(n, matrix)) throw std::runtime_error("Singular signal matrix");
+    if (!dense.factor(n, matrix)) throw std::runtime_error("Singular optical system");
 }
 }
 

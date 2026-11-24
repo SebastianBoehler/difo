@@ -7,8 +7,8 @@
 namespace difo {
 class Model {
     struct Carrier {
-        Vec p, values, solution, selectors;
-        DenseLU lu;
+        Vec p, solution, selectors;
+        SparseLU::Factor factor;
     };
     struct Signal {
         Vec pre, solution, mvals, weights;
@@ -17,7 +17,7 @@ class Model {
     };
     struct Workspace {
         Tape tape;
-        Vec rhs, x, y, residual, work, grad_row, parameters, entries, dense_matrix;
+        Vec rhs, x, y, work, grad_row, parameters, entries, dense_matrix;
         Vec carrier_ct, signal_ct, matrix_ct, noise_ct, selector_ct;
         Vec signal_const_ct, noise_const_ct, carrier_bar, carrier_grad;
         Vec loss_signal;
@@ -67,7 +67,7 @@ class Model {
     std::vector<Int> signal_rhs, carrier_matrix, signal_matrix;
     Vec carrier_values, signal_values, carrier_base, signal_base, noise_base, selectors;
     Pattern a, s, m;
-    SparseLU signal_lu;
+    SparseLU carrier_lu, signal_lu;
     std::vector<unsigned char> signal_conj;
     Lane single;
     Vec streamed_carrier_output, streamed_signal_output;
@@ -84,8 +84,6 @@ class Model {
                      const Cx* p, Int row, bool cx) const;
     void run_signal(const State& state, Workspace& scratch, Signal& st,
                     const Carrier& carrier, Int row, bool cx) const;
-    void solve_carrier(Workspace& scratch, const Carrier& st, const Cx* rhs, Cx* x,
-                       Trans trans = normal) const;
     void reverse(const State& st, Workspace& w, const Cx* ct_c, const Cx* ct_sig,
                  const double* ct_noise, Cx* p_bar, bool cx, const Cx* stream = nullptr,
                  Readout* readout = nullptr) const;

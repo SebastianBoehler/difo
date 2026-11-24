@@ -66,7 +66,7 @@ void Model::reverse_signal(const State& state, Workspace& w, const Signal& st, c
 
 void Model::reverse_carrier(Workspace& w, const Carrier& st, const Cx* c_bar, Cx* p_bar, bool cx) const {
     w.x.resize(nc);
-    solve_carrier(w, st, c_bar, w.x.data(), transpose);
+    carrier_lu.solve(a, st.factor, c_bar, w.x.data(), w.work, transpose);
     w.carrier_ct.resize(std::size_t(nc) * (nc + 1));
     for (Int i = 0; i < nc; ++i) {
         Cx* v = w.carrier_ct.data() + i * (nc + 1);
