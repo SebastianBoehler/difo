@@ -178,6 +178,8 @@ def session(args):
             value_and_grad = jax.jit(jax.value_and_grad(loss))
             value, gradient = ready(value_and_grad(jnp.asarray(x0)))
             marks("grad_first")
+            if not (np.isfinite(value) and np.isfinite(gradient).all()):
+                raise ValueError(f"{args.case}: value and gradient must be finite at the starting design")
             row.update(grad_loss=float(value), grad_norm=float(jnp.linalg.norm(gradient)))
             row["grad"] = repeat(lambda x: ready(value_and_grad(x)), X, *timing)
             marks("grad", result=row["grad"])
@@ -190,8 +192,10 @@ def session(args):
             row["batch"] = repeat(lambda x: ready(forward(x)), batches[1:], *timing)
             marks("batch", result=row["batch"])
             value_and_grad = jax.jit(jax.vmap(jax.value_and_grad(loss)))
-            ready(value_and_grad(batches[0]))
+            values, gradients = ready(value_and_grad(batches[0]))
             marks("batch_grad_first")
+            if not (np.isfinite(values).all() and np.isfinite(gradients).all()):
+                raise ValueError(f"{args.case}: batched values and gradients must be finite")
             row["batch_grad"] = repeat(lambda x: ready(value_and_grad(x)), batches[1:], *timing)
             marks("batch_grad", result=row["batch_grad"])
         row["device"] = str(jax.devices()[0])
@@ -471,6 +475,8 @@ def finesse_session(args):
                 x[group] = steps[group]
                 gradient[group] = (finesse_loss(call(x)) - base) / (steps[group] - x0[group])
             knobs.apply(x0)
+            if not (np.isfinite(base) and np.isfinite(gradient).all()):
+                raise ValueError(f"{args.case}: finite-difference values and gradients must be finite")
             row["fd_grad"] = dict(
                 s=time.perf_counter() - wall,
                 cpu_s=time.process_time() - cpu,
@@ -790,7 +796,7 @@ def main():
         row = finesse_session(args) if args.tool == "finesse" else session(args)
     else:
         row = globals()[args.mode](args)
-    print("ROW " + json.dumps(row), flush=True)
+    print("ROW " + json.dumps(row, allow_nan=False), flush=True)
 
 
 if __name__ == "__main__":

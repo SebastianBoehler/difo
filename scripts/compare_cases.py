@@ -85,8 +85,9 @@ def michelson(setups):
     S = setups.Setup()
     S.add("laser", "l0", power=20, phase=0)
     S.add("beamsplitter", "bs", reflectivity=0.5, loss=0, alpha=45)
-    S.add("mirror", "mx", reflectivity=0.99999, loss=1e-5, tuning=0)
-    S.add("mirror", "my", reflectivity=0.99999, loss=1e-5, tuning=89.0)
+    # Keep transmission positive so the optimized loss and reflectivity have finite derivatives.
+    S.add("mirror", "mx", reflectivity=0.99998, loss=1e-5, tuning=0)
+    S.add("mirror", "my", reflectivity=0.99998, loss=1e-5, tuning=89.0)
     S.add("free_mass", "mxsus", mass=10, target="mx")
     S.add("free_mass", "mysus", mass=10, target="my")
     S.space("l0", "bs", length=1)
