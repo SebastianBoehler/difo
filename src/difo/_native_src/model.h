@@ -40,7 +40,7 @@ class Model {
         Workspace scratch;
     };
     struct Readout {
-        Int first, second, detector;
+        Int first, second, detector, start, end;
         double sum = 0;
 
         void cotangents(Workspace& w, const Signal& signal, const Carrier& carrier,
@@ -78,8 +78,10 @@ class Model {
     void prepare(State& state, const Cx* p) const;
     void prepare_entries(State& state, Workspace& w, const Carrier& carrier, bool cx) const;
     void run(State& state, Workspace& scratch, const Cx* p, bool cx) const;
-    void stream(Lane& lane, const Cx* p, bool cx, Cx* carrier, Cx* signal, double* noise) const;
-    void stream_single(const Cx* p, bool cx, Cx* carrier, Cx* signal, double* noise);
+    void stream(Lane& lane, const Cx* p, bool cx, Cx* carrier, Cx* signal, double* noise,
+                Int start, Int end) const;
+    void stream_single(const Cx* p, bool cx, Cx* carrier, Cx* signal, double* noise, int workers);
+    int sweep_workers() const;
     void run_carrier(const State& state, Workspace& scratch, Carrier& st,
                      const Cx* p, Int row, bool cx) const;
     void run_signal(const State& state, Workspace& scratch, Signal& st,
@@ -87,7 +89,7 @@ class Model {
     void reverse(const State& st, Workspace& w, const Cx* ct_c, const Cx* ct_sig,
                  const double* ct_noise, Cx* p_bar, bool cx, const Cx* stream = nullptr,
                  Readout* readout = nullptr) const;
-    void prepare_stream(Lane& lane, const Cx* p, bool cx) const;
+    void prepare_stream(Lane& lane, const Cx* p, bool cx, Int start) const;
     void reverse_stream(Lane& lane, const Cx* p, const Cx* ct_c, const Cx* ct_sig,
                         const double* ct_noise, Cx* p_bar, bool cx) const;
     void reverse_carrier(Workspace& w, const Carrier& st, const Cx* c_bar, Cx* p_bar, bool cx) const;
@@ -97,6 +99,7 @@ class Model {
     void copy_outputs(const State& state, Cx* carrier, Cx* signal, double* noise) const;
     void copy_carrier(const Carrier& carrier, Int row, Cx* out) const;
     void copy_signal(const Signal& signal, Int row, Cx* out, double* noise) const;
+    double run_sensitivity(Lane& lane, const Cx* p, bool cx, Readout readout, Cx* gradient) const;
 
 public:
     explicit Model(const ModelSpec& spec);

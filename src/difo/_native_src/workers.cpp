@@ -47,6 +47,13 @@ int physical_workers() {
 #elif defined(__APPLE__)
     int cores = 0;
     std::size_t size = sizeof(cores);
+#if defined(__aarch64__)
+    // Sparse solves have uneven costs and share the memory subsystem. Use
+    // the performance cores by default on heterogeneous Apple Silicon.
+    if (sysctlbyname("hw.perflevel0.physicalcpu", &cores, &size, nullptr, 0) == 0 && cores > 0)
+        return cores;
+    size = sizeof(cores);
+#endif
     if (sysctlbyname("hw.physicalcpu", &cores, &size, nullptr, 0) == 0 && cores > 0) return cores;
 #endif
     return available_workers();

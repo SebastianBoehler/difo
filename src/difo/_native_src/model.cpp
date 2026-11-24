@@ -1,4 +1,5 @@
 #include "model.h"
+#include "workers.h"
 
 #include <algorithm>
 #include <stdexcept>
@@ -214,24 +215,32 @@ void Model::copy_signal(const Signal& signal, Int row, Cx* out, double* noise) c
     for (Int d = 0; d < nd; ++d) noise[d * sweep_rows + row] = signal.noise[d];
 }
 
-void Model::stream(Lane& lane, const Cx* p, bool cx, Cx* carrier, Cx* signal, double* noise) const {
+void Model::stream(Lane& lane, const Cx* p, bool cx, Cx* carrier, Cx* signal, double* noise,
+                   Int start, Int end) const {
     auto& [state, w] = lane;
     prepare(state, p);
     state.carriers.resize(1);
     state.signals.resize(1);
     auto& c = state.carriers[0];
-    for (Int row = 0; row < sweep_rows; ++row) {
-        if (row == 0 || nc_rows > 1) {
-            run_carrier(state, w, c, p, row, cx);
-            copy_carrier(c, row, carrier);
+    for (Int row = start; row < end; ++row) {
+        if (row == start || nc_rows > 1) {
+            const Int cidx = nc_rows == 1 ? 0 : row;
+            run_carrier(state, w, c, p, cidx, cx);
+            if (row == 0 || nc_rows > 1) copy_carrier(c, cidx, carrier);
         }
-        if (row == 0) prepare_entries(state, w, c, cx);
+        if (row == start) prepare_entries(state, w, c, cx);
         run_signal(state, w, state.signals[0], c, row, cx);
         copy_signal(state.signals[0], row, signal, noise);
     }
 }
 
-void Model::stream_single(const Cx* p, bool cx, Cx* carrier, Cx* signal, double* noise) {
+int Model::sweep_workers() const {
+    // Long sweeps amortize dispatch, but share bandwidth and repeat the
+    // carrier and invariant entry work on each worker.
+    return batch_workers(std::clamp(sweep_rows / 32, 1, 4));
+}
+
+void Model::stream_single(const Cx* p, bool cx, Cx* carrier, Cx* signal, double* noise, int workers) {
     auto& lane = single;
     if (!lane.state.complete && lane.state.matches(p, np, cx)) {
         std::copy(streamed_carrier_output.begin(), streamed_carrier_output.end(), carrier);
@@ -239,7 +248,19 @@ void Model::stream_single(const Cx* p, bool cx, Cx* carrier, Cx* signal, double*
         std::copy(streamed_noise_output.begin(), streamed_noise_output.end(), noise);
         return;
     }
-    stream(lane, p, cx, carrier, signal, noise);
+    lane.state.valid = false;
+    lane.state.complete = false;
+    if (workers == 1) {
+        stream(lane, p, cx, carrier, signal, noise, 0, sweep_rows);
+    } else {
+        auto cache = take_cached_batch(1, workers);
+        run_workers(workers, [&](int index) {
+            const Int start = std::int64_t(sweep_rows) * index / workers;
+            const Int end = std::int64_t(sweep_rows) * (index + 1) / workers;
+            stream(cache.lanes[index], p, cx, carrier, signal, noise, start, end);
+        });
+        store_cached_batch(std::move(cache));
+    }
     streamed_carrier_output.assign(carrier, carrier + std::size_t(nc) * nc_rows);
     streamed_signal_output.assign(signal, signal + std::size_t(ns) * sweep_rows);
     streamed_noise_output.assign(noise, noise + std::size_t(nd) * sweep_rows);

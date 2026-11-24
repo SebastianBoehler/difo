@@ -15,8 +15,9 @@ void Model::forward(int batch, bool cx, const Cx* p, Cx* carrier, Cx* signal, do
     const std::lock_guard<std::mutex> lock(mutex);
     const auto sweep_size = sweep_state_bytes();
     if (batch == 1) {
-        if (bounded && sweep_size > sweep_budget) {
-            stream_single(p, cx, carrier, signal, noise);
+        const int workers = bounded && !retain ? sweep_workers() : 1;
+        if (bounded && (sweep_size > sweep_budget || workers > 1)) {
+            stream_single(p, cx, carrier, signal, noise, workers);
         } else {
             run(single.state, single.scratch, p, cx);
             copy_outputs(single.state, carrier, signal, noise);
@@ -37,7 +38,7 @@ void Model::forward(int batch, bool cx, const Cx* p, Cx* carrier, Cx* signal, do
         for (std::size_t i = start; i < end; ++i) {
             if (streaming) {
                 stream(lane, p + i * np, cx, carrier + i * nc * nc_rows,
-                       signal + i * ns * sweep_rows, noise + i * nd * sweep_rows);
+                       signal + i * ns * sweep_rows, noise + i * nd * sweep_rows, 0, sweep_rows);
                 continue;
             }
             const auto offset = i - start;

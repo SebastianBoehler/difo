@@ -2,7 +2,9 @@
 #include "arithmetic.h"
 #include "workers.h"
 
+#include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <stdexcept>
 
 namespace difo {
@@ -32,12 +34,37 @@ void Model::Readout::cotangents(Workspace& w, const Signal& signal, const Carrie
     if (second >= 0) apply(second, -bar);
 }
 
+double Model::run_sensitivity(Lane& lane, const Cx* p, bool cx, Readout readout, Cx* gradient) const {
+    prepare_stream(lane, p, cx, readout.start);
+    reverse(lane.state, lane.scratch, nullptr, nullptr, nullptr, gradient, cx, p, &readout);
+    return readout.sum;
+}
+
 void Model::sensitivity(int batch, bool cx, const Cx* p, Int first, Int second, Int detector,
                         double* values, Cx* gradients) {
     if (first < 0 || first >= nc || second < -1 || second >= nc || detector < 0 || detector >= nd)
         throw std::out_of_range("Invalid mean log sensitivity readout");
     if (batch == 0) return;
     const std::lock_guard<std::mutex> lock(mutex);
+    const int sweep_lanes = batch == 1 ? sweep_workers() : 1;
+    if (sweep_lanes > 1) {
+        auto cache = take_cached_batch(1, sweep_lanes);
+        std::vector<double> sums(sweep_lanes);
+        Vec partials(std::size_t(sweep_lanes) * np);
+        run_workers(sweep_lanes, [&](int index) {
+            const Int start = std::int64_t(sweep_rows) * index / sweep_lanes;
+            const Int end = std::int64_t(sweep_rows) * (index + 1) / sweep_lanes;
+            sums[index] = run_sensitivity(cache.lanes[index], p, cx, {first, second, detector, start, end},
+                                          partials.data() + index * np);
+        });
+        std::fill_n(gradients, np, Cx{});
+        *values = std::accumulate(sums.begin(), sums.end(), 0.0) / sweep_rows;
+        for (int i = 0; i < sweep_lanes; ++i) {
+            for (Int j = 0; j < np; ++j) gradients[j] += partials[i * np + j];
+        }
+        store_cached_batch(std::move(cache));
+        return;
+    }
     const int workers = batch_workers(batch);
     auto cache = workers > 1 ? take_cached_batch(batch, workers) : CachedBatch{};
     run_workers(workers, [&](int index) {
@@ -46,10 +73,8 @@ void Model::sensitivity(int batch, bool cx, const Cx* p, Int first, Int second, 
         const std::size_t end = std::size_t(batch) * (index + 1) / workers;
         for (std::size_t i = start; i < end; ++i) {
             const Cx* row = p + i * np;
-            Readout readout{first, second, detector};
-            prepare_stream(lane, row, cx);
-            reverse(lane.state, lane.scratch, nullptr, nullptr, nullptr, gradients + i * np, cx, row, &readout);
-            values[i] = readout.sum / sweep_rows;
+            values[i] = run_sensitivity(lane, row, cx, {first, second, detector, 0, sweep_rows},
+                                        gradients + i * np) / sweep_rows;
         }
     });
     if (cache.owner) store_cached_batch(std::move(cache));
