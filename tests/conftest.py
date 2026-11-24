@@ -66,6 +66,20 @@ if hasattr(os, 'sched_setaffinity'):
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def pytest_report_header(config):
+    """Linux caps a process at vm.max_map_count mappings, and XLA:CPU keeps three per compiled
+    kernel for the life of the process: the whole suite in one process exceeds the default 65530
+    (docs/testing.md). Worker processes (pytest-xdist ``-n``) each get their own budget."""
+    try:
+        with open("/proc/sys/vm/max_map_count") as f:
+            limit = int(f.read())
+    except (OSError, ValueError):
+        return None
+    if limit < 262144 and not getattr(config.option, "numprocesses", None):
+        return f"vm.max_map_count={limit}: run the full suite with -n 4; one process aborts in LLVM (docs/testing.md)"
+    return None
+
+
 def pytest_configure(config):
     # A build whose model corrections fail must fail the test, not warn.
     config.addinivalue_line("filterwarnings", "error::difo.physics.ModelWarning")

@@ -130,6 +130,27 @@ dfbench's construction, differometor's code); patch +0.4 GB cold, +0 warm; trace
 compile +0.8 GB cold, executable load +1.05 GB warm. A laptop with 8 GB runs batch 8
 comfortably; the XLA temp memory is a minor part.
 
+### Code mappings on Linux (`vm.max_map_count`)
+
+A Linux process may hold at most `vm.max_map_count` memory mappings (default 65,530). XLA:CPU
+(jax 0.9.0.1) loads every kernel of a compiled program as its own object, with three mappings
+(r-x, r--, rw-). Code compiled through `jax.jit` stays mapped for the life of the process:
+deleting the function and `jax.clear_caches()` do not unmap it (an AOT `Compiled` object does
+when it is deleted). Each UIFO program counts against that limit:
+
+| program (topology 1491006541, CPU) | kernels | mappings, x86 | mappings, aarch64 |
+|---|---:|---:|---:|
+| `value_and_grad`, batch 1 | ~3,050 | 9,479 | 9,147 |
+| `jit(vmap(value_and_grad))`, batch 2 | | 9,199–9,617 | 9,265 |
+| `value`, batch 1 | | 4,908 | 4,908 |
+
+That is about seven gradient programs per process. Past the limit, LLVM aborts the process while
+compiling ("allocateMappedMemory failed with error: Cannot allocate memory", "LLVM ERROR: Unable
+to allocate section memory!"), whatever the free RAM: on Galvani the abort came at 65,165
+mappings and 4.1 GB RSS of a 48 GB job. macOS has no such limit. A long-running process that
+compiles many objectives, batch sizes or option variants should spread them over processes,
+or the limit can be raised (`sysctl -w vm.max_map_count=262144`, root).
+
 ### Evaluated and not adopted
 
 | idea | result |
@@ -138,6 +159,7 @@ comfortably; the XLA temp memory is a minor part.
 | `--xla_llvm_disable_expensive_passes` | same bits, no compile gain |
 | single-threaded XLA CPU (`xla1`) | same bits, no latency gain at batch 1 or 8 on 14 cores |
 | refinement steps as `fori_loop` | HLO −13 %, compile not faster, gradient moves by 7e-17: rejected |
+| fewer kernels per program (initial solve inside the compensated refinement loop; float64 refinement as a loop) | −31 % kernels and mappings, compile −17–36 %; the first keeps the bits, the second moves Mac gradients by ≤ 5e-15; per call on x86 (Xeon 6226R, interleaved A/B) +21 % / +34 % (batch 1 / 8) for the first, +5 % for the second: rejected. The first iteration's residual is computed and discarded, since `vmap` turns `lax.cond` into `select` |
 | AOT export (`jax.export`) | serialisation needs `flatbuffers` (not a dependency), `Exported` does not pickle, and dfbench's `vmap(jit)` Objective cannot call an exported module under `vmap`; the warm cache already removes compile, leaving the 5.8 s trace |
 | float32 factor or inverse paths | round 3: complex64 LU goes NaN at the weak topology 2140138500, c64 inverse loses ~800× in gradient accuracy; not reopened |
 | streamed / lazy frequency rows | temp memory is 0.17 GB at batch 1; peak RSS is build and compile, so streaming would not lower it |

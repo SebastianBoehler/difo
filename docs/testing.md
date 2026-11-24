@@ -7,6 +7,14 @@ pytest -m "not slow"      # ~10 min
 ruff check . && ruff format --check .
 ```
 
+On Linux, run the full suite in worker processes (`pytest -n 4`, pytest-xdist). XLA:CPU keeps
+three memory mappings per compiled kernel for the life of the process, and Linux caps a process
+at `vm.max_map_count` (default 65,530). The whole suite in one process reaches that about 66 % in
+(`test_native_optimization.py`) and LLVM aborts with "Unable to allocate section memory", on
+`2444ff8` and with the child-process fix alike (Galvani jobs 3163205, 3163206). With `-n 4` it passes (job 3163136). pytest prints
+a reminder in its header on such hosts. macOS has no such limit. Details:
+[performance.md](performance.md#code-mappings-on-linux-vmmax_map_count).
+
 Without dfbench (`pip install -e ".[jax,test]"`) the integration tests skip. The regression tests compare
 with the differometor package, which the `test` and `dev` extras install;
 `tests/test_standalone.py` runs the simulator with every import of it refused.
@@ -24,7 +32,9 @@ with the differometor package, which the `test` and `dev` extras install;
 * `test_standalone.py`: the simulator with differometor, dfbench and Plotly not importable.
 * `test_simulate.py`: `fast_simulate` vs the refined dense solver on the
   space-, amplitude- and frequency-modulation setups of a UIFO (carrier, signal, noise ≤ 1e-11).
-* `test_objective_swap.py`: the Objective-swap check above.
+* `test_objective_swap.py`: the Objective-swap check above. The `jit_vmaps` objective runs in a
+  child process: with the module's two objectives it would exceed Linux's per-process mapping
+  limit ([performance.md](performance.md#code-mappings-on-linux-vmmax_map_count)).
 * `test_baseline.py`: the default configuration's loss, gradient and violations are
   locked bit for bit on 3 topologies × 2 points (`scripts/record_baseline.py`).
 * `test_grids.py`, `test_bands.py`: the grids, `GridUIFOProblem`, the registry guard and
