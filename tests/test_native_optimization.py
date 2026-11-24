@@ -1,0 +1,133 @@
+"""Native NumPy optimization, including a process that cannot import JAX."""
+
+import numpy as np
+import pytest
+from conftest import fresh
+
+import difo
+from difo import _native
+
+pytestmark = pytest.mark.skipif(not _native.available(), reason="needs the native kernel")
+
+
+def test_numpy_optimization_without_jax():
+    fresh(
+        """
+import sys
+from importlib.abc import MetaPathFinder
+
+class RefuseJax(MetaPathFinder):
+    def find_spec(self, name, path=None, target=None):
+        if name == "jax" or name.startswith("jax."):
+            raise ModuleNotFoundError(name=name)
+
+sys.meta_path.insert(0, RefuseJax())
+import numpy as np
+import difo
+
+setup, pairs = difo.setups.aligo("amplitude_modulation")
+arrays, *_ = difo.run_build_step(setup, [("f", "frequency")], np.array([100.0]), pairs)
+x = difo.initial_parameters(arrays).real
+arrays.pop("optimized_parameters")
+designs = np.stack((x, x * (1 + 1e-5)))[None, ...]
+
+def loss(c, s, n):
+    return np.log(n), (np.zeros_like(c), np.zeros_like(s), 1 / n)
+
+batched = difo.simulate_batch(designs, arrays)
+values, gradients = difo.value_and_grad(loss, designs, arrays)
+outputs, pullback = difo.vjp(designs, arrays)
+np.testing.assert_allclose(pullback(loss(*outputs)[1]), gradients)
+np.testing.assert_allclose(difo.value_and_grad(difo.losses.mean_log_noise, designs, arrays)[1], gradients)
+assert values.shape == (1, 2) and gradients.shape == designs.shape
+for i, x in enumerate(designs[0]):
+    for actual, expected in zip(batched, difo.simulate(x, **arrays)):
+        np.testing.assert_allclose(actual[0, i], expected, rtol=1e-12)
+    value, grad = difo.value_and_grad(loss, x, arrays)
+    np.testing.assert_allclose(values[0, i], value, rtol=1e-12)
+    np.testing.assert_allclose(gradients[0, i], grad, rtol=1e-12, atol=1e-12)
+
+assert "jax" not in sys.modules
+for _ in range(2):
+    try:
+        difo.configure(profile="cold")
+    except ModuleNotFoundError as exc:
+        assert exc.name == "jax" and "difo[jax]" in str(exc), str(exc)
+    else:
+        raise AssertionError("Expected the missing JAX extra to be reported")
+""",
+    )
+
+
+def test_native_batch_gradient_matches_jax():
+    jax = pytest.importorskip("jax")
+    setup, pairs = difo.setups.voyager()
+    arrays, *_ = difo.run_build_step(setup, [("f", "frequency")], np.geomspace(20, 5000, 51), pairs)
+    x = np.asarray(difo.initial_parameters(arrays)).real
+    arrays.pop("optimized_parameters")
+    designs = np.stack((x, x * (1 + 1e-6)))
+
+    def loss(carrier, signal, noise):
+        value = np.log(noise).mean(axis=-1)
+        return value, (np.zeros_like(carrier), np.zeros_like(signal), 1.0 / noise / noise.shape[-1])
+
+    def jax_loss(x):
+        return jax.numpy.log(difo.simulate(x, **arrays)[2]).mean()
+
+    value, gradient = difo.value_and_grad(loss, designs, arrays)
+    ref_value, ref_grad = jax.jit(jax.vmap(jax.value_and_grad(jax_loss)))(designs)
+    np.testing.assert_allclose(value, ref_value, rtol=1e-10)
+    np.testing.assert_allclose(gradient, ref_grad, rtol=1e-8, atol=1e-8)
+
+
+def test_long_frequency_sweep_gradients_match_short_sweep():
+    setup, pairs, *_ = difo.setups.uifo(size=4, random=True, random_seed=2)
+    frequencies = np.geomspace(20, 5000, 1000)
+
+    def run(frequencies):
+        arrays, *_ = difo.run_build_step(setup, [("f", "frequency")], frequencies, pairs)
+        x = np.asarray(difo.initial_parameters(arrays)).real
+        arrays.pop("optimized_parameters")
+
+        def loss(c, s, n):
+            ct = np.zeros_like(n)
+            ct[..., 0] = 1 / n[..., 0]
+            return np.log(n[..., 0]).sum(), (np.zeros_like(c), np.zeros_like(s), ct)
+
+        return difo.value_and_grad(loss, x, arrays)
+
+    short_value, short_gradient = run(frequencies[:2])
+    long_value, long_gradient = run(frequencies)
+    np.testing.assert_allclose(long_value, short_value, rtol=1e-12)
+    np.testing.assert_allclose(long_gradient, short_gradient, rtol=1e-10, atol=1e-10)
+
+
+@pytest.mark.parametrize("carrier_points", [1, 7])
+@pytest.mark.parametrize(
+    "loss",
+    [
+        difo.losses.mean_log_noise,
+        difo.losses.mean_power(-1),
+        difo.losses.MeanLogSensitivity(-1, noise_detector=1),
+        difo.losses.MeanLogSensitivity([-2, -1]),
+    ],
+)
+def test_output_cotangents_match_directional_derivative(loss, carrier_points):
+    rng = np.random.default_rng(145)
+
+    def complex_normal(shape):
+        return rng.normal(size=shape) + 1j * rng.normal(size=shape)
+
+    carrier = complex_normal((2, 3, carrier_points))
+    signal = complex_normal((2, 7, 7))
+    noise = rng.uniform(1, 2, (2, 2, 7))
+    outputs = (carrier, signal, noise)
+    directions = (complex_normal(carrier.shape), complex_normal(signal.shape), rng.normal(size=noise.shape))
+    value, cotangents = loss(*outputs)
+    if hasattr(loss, "value"):
+        np.testing.assert_array_equal(loss.value(*outputs), value)
+    analytic = sum((ct * direction).real.reshape(2, -1).sum(axis=-1) for ct, direction in zip(cotangents, directions))
+    step = 1e-6
+    high = loss(*(v + step * d for v, d in zip(outputs, directions)))[0]
+    low = loss(*(v - step * d for v, d in zip(outputs, directions)))[0]
+    np.testing.assert_allclose(analytic, (high - low) / (2 * step), rtol=1e-7, atol=1e-11)

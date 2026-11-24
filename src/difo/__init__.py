@@ -56,6 +56,7 @@ _EXPORTS = {
     **dict.fromkeys(("level_mode", "set_level_mode"), "_sparselu"),
     **dict.fromkeys(("frequency_grid", "grid_ids", "make_uifo_problem"), "grids"),
     "fast_simulate": "simulate",
+    **dict.fromkeys(("simulate_batch", "value_and_grad", "vjp"), "optimization"),
     **dict.fromkeys(
         (
             "Setup",
@@ -93,7 +94,7 @@ _EXPORTS = {
     ),
 }
 _SUBMODULES = {
-    **{name: name for name in ("build", "components", "grids", "physics", "plot", "setups", "utils")},
+    **{name: name for name in ("build", "components", "grids", "losses", "physics", "plot", "setups", "utils")},
     "finesse_reference": "finesse_reference",
     "host": "_host",
 }
@@ -147,6 +148,7 @@ __all__ = [
     "Setup",
     "build",
     "components",
+    "losses",
     "physics",
     "plot",
     "setups",
@@ -158,6 +160,9 @@ __all__ = [
     "run_simulation_step",
     "signal_detector",
     "simulate",
+    "simulate_batch",
+    "value_and_grad",
+    "vjp",
     "visualize_setup",
     # controls
     "differometor_patched",

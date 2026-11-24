@@ -53,10 +53,9 @@ half-saturated design. `tests/test_host.py` checks 1e-9 for outputs and 1e-8 for
 
 ## The package imports without JAX
 
-`import difo` used to import JAX (0.13–0.22 s), differometor's package
-initializer and Plotly. It now imports NumPy and three differometor modules, about 30 ms in
-total. JAX is imported when a JAX path is first used: a traced call, a cold profile, the
-dfbench integration, `enable_startup_caches`, or `configure(device=...)`.
+`pip install difo` installs NumPy and the native kernel. Install `difo[jax]` for JAX
+transforms or the JAX engine. The package loads JAX on demand, for example when a cold profile
+or `enable_startup_caches` needs it.
 
 What stays the same:
 
@@ -103,8 +102,56 @@ carrier, signal, noise = df.host.simulate(x, arrays)
 gradient = pullback((np.zeros_like(carrier), np.zeros_like(signal), 1 / noise / noise.size))
 ```
 
-`pullback` takes one cotangent per output and returns the cotangent of `x`, with JAX's
-convention for complex values, so it equals `jax.vjp(simulate, x)[1](cotangents)[0]`.
+`difo.value_and_grad(loss, x, arrays)` runs the forward simulation and calls a NumPy loss
+function you supply. The loss takes the three optical outputs and returns the loss value
+and its cotangents with respect to those outputs.
+
+```python
+def noise_loss(carrier, signal, noise):
+    return np.log(noise).mean(axis=-1), (
+        np.zeros_like(carrier),
+        np.zeros_like(signal),
+        1 / noise / noise.shape[-1],
+    )
+
+value, gradient = df.value_and_grad(noise_loss, x, arrays)
+
+designs = np.stack([x, another_design])
+carriers, signals, noises = df.simulate_batch(designs, arrays)
+values, gradients = df.value_and_grad(noise_loss, designs, arrays)
+```
+
+This example uses one noise detector and a frequency sweep with more than one point.
+`df.losses.mean_log_noise` handles multiple noise detectors and a single-point sweep.
+For batched inputs, both functions preserve the leading design dimensions. The loss returns
+one real value per design and cotangent arrays of the same shapes as the optical outputs.
+Batched calls require the native kernel. For long sweeps the native adjoint can recompute
+frequency rows on demand to limit memory.
+
+`outputs, pullback = df.vjp(x, arrays)` also supports single and batched designs.
+The pullback pairs complex cotangents with the output differential as
+`real(sum(cotangent * delta))`. This is the same convention as `jax.vjp`.
+
+### Optimize with SciPy
+
+Install SciPy separately. Pass `jac=True` so the optimizer uses the adjoint gradient.
+
+```python
+from scipy.optimize import minimize
+
+objective = df.losses.MeanLogSensitivity(np.asarray(ports).ravel())
+result = minimize(
+    lambda x: df.value_and_grad(objective, x, arrays),
+    x,
+    jac=True,
+    method="L-BFGS-B",
+    bounds=parameter_bounds,
+)
+```
+
+Set `parameter_bounds` to one physical interval per optimized parameter.
+`MeanLogSensitivity` accepts one detector port or two ports for balanced readout.
+`df.losses.mean_power(port)` returns the mean optical power at a carrier port.
 `df.power_detector` and `df.signal_detector` are differometor's functions and compute in
 NumPy while JAX is not imported.
 

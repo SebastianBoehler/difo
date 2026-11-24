@@ -27,6 +27,9 @@ First release planned for PyPI.
   (it needs the package installed) and also routes `differometor.run_build_step` through this
   package. With both packages in one process they share one registry of linking functions,
   so setups and build arrays of either run on the engines here.
+- The core install uses NumPy and the native kernel. Install `difo[jax]` for JAX transforms,
+  GPU execution, and the JAX engine. The core exposes `simulate_batch`, `vjp` and
+  `value_and_grad` with NumPy loss functions. See [the NumPy API](docs/host.md).
 
 ### Behaviour change: the model is Finesse 3's, and results differ from differometor's
 

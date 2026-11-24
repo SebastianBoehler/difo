@@ -15,6 +15,7 @@ is evaluated and transposed by JAX (imported at that point).
 from __future__ import annotations
 
 import sys
+from functools import partial
 
 import numpy as np
 
@@ -136,6 +137,9 @@ class _Dual:
 
 def _numpy_function(function):
     """The NumPy namesake of a ``jax.numpy`` function (``jnp.sqrt`` -> ``np.sqrt``), else itself."""
+    numpy = getattr(function, "__numpy__", None)
+    if numpy is not None:
+        return numpy
     jnp = sys.modules.get("jax.numpy")
     name = getattr(function, "__name__", None)
     if (
@@ -166,9 +170,12 @@ class _Link:
                 return value, np.broadcast_to(np.asarray(slope, np.complex128), values.shape)
             except Exception:  # noqa: BLE001  (not arithmetic and NumPy ufuncs: JAX below)
                 self.host = None
-        import jax
+        from ._lazy import jax
 
-        out, pullback = jax.vjp(jax.vmap(self.function), jax.numpy.asarray(values))
+        def evaluate(inputs):
+            return jax.vmap(self.function)(inputs.ravel()).reshape(inputs.shape)
+
+        out, pullback = jax.vjp(evaluate, jax.numpy.asarray(values))
         return np.asarray(out, np.complex128), pullback
 
     @staticmethod
@@ -200,30 +207,32 @@ class Front:
 
     def row(self, x):
         """The complete parameter row for optimized values ``x``, and the linking state."""
-        row = self.base.copy()
-        row[self.opi] = np.asarray(x)[self.ovi]
+        x = np.asarray(x)
+        row = np.broadcast_to(self.base, x.shape[:-1] + self.base.shape).copy()
+        row[..., self.opi] = x[..., self.ovi]
         states = []
         if self.li.size:
-            inputs, outputs = row[self.li], np.empty(self.li.size, np.complex128)
+            inputs = row[..., self.li]
+            outputs = np.empty_like(inputs)
             for link in self.links:
-                outputs[link.positions], state = link.evaluate(inputs[link.positions])
+                outputs[..., link.positions], state = link.evaluate(inputs[..., link.positions])
                 states.append(state)
-            row[self.itl] = outputs
+            row[..., self.itl] = outputs
         return row, states
 
     def transpose(self, x, states, row_bar):
         """Cotangent of ``x`` from the cotangent of the parameter row."""
         row_bar = np.array(row_bar, np.complex128)
         if self.li.size:
-            out_bar = row_bar[self.itl]
-            row_bar[self.itl] = 0
-            in_bar = np.empty(self.li.size, np.complex128)
+            out_bar = row_bar[..., self.itl]
+            row_bar[..., self.itl] = 0
+            in_bar = np.empty_like(out_bar)
             for link, state in zip(self.links, states):
-                in_bar[link.positions] = link.transpose(state, out_bar[link.positions])
-            np.add.at(row_bar, self.li, in_bar)
+                in_bar[..., link.positions] = link.transpose(state, out_bar[..., link.positions])
+            np.add.at(row_bar, (..., self.li), in_bar)
         x = np.asarray(x)
         x_bar = np.zeros(x.shape, np.complex128)
-        np.add.at(x_bar, self.ovi, row_bar[self.opi])
+        np.add.at(x_bar, (..., self.ovi), row_bar[..., self.opi])
         # The cotangent has the type of ``x`` (the real part for a real ``x``), as in JAX.
         return (x_bar if np.iscomplexobj(x) else x_bar.real).astype(x.dtype)
 
@@ -273,22 +282,25 @@ def _outputs(result):
     return carrier, signal, np.squeeze(noise)
 
 
-def _forward(context, row, real):
+def _forward(context, row, real, *, retain=False):
     """``(outputs, row as passed)``. A row without imaginary parts is passed as float64 when
     ``real``: the engines then evaluate the real component formulas in real arithmetic
     (square roots, projections, sines) instead of complex. A formula that leaves the reals
     (the projection of a totally reflected beam, the root of a reflectivity above one) gives
     NaN or a singular system there, and the complex row runs."""
+    solve = context.forward
+    if context._native is not None:
+        solve = partial(context._native.forward, retain=retain, bounded=True)
     if real and not row.imag.any():
         real_row = np.ascontiguousarray(row.real)
         try:
             with np.errstate(all="ignore"):
-                outputs = context.forward(real_row)
+                outputs = solve(real_row)
         except Exception:  # noqa: BLE001  (the complex row decides)
             outputs = None
         if outputs is not None and not any(np.isnan(value).any() for value in outputs):
             return outputs, real_row
-    return context.forward(row), row
+    return solve(row), row
 
 
 def simulate(x, arrays):
@@ -309,11 +321,12 @@ def simulate_with_pullback(x, arrays):
     row, states = f.row(x)
     ctx = f.context
     # A real ``x`` only reads the real part of the row's cotangent.
-    (carrier, signal, noise), row = _forward(ctx, row, not np.iscomplexobj(x))
+    (carrier, signal, noise), row = _forward(ctx, row, not np.iscomplexobj(x), retain=True)
 
     def pullback(cotangents):
         carrier_bar, signal_bar, noise_bar = cotangents
-        row_bar = ctx.backward(
+        backward = ctx.backward if ctx._native is None else partial(ctx._native.backward, bounded=True)
+        row_bar = backward(
             row,
             np.asarray(carrier_bar).reshape(carrier.shape),
             np.asarray(signal_bar).reshape(signal.shape),
