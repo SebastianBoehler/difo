@@ -34,6 +34,11 @@ def fast_simulate(
 
     kind: "root" (sparse LU with a dense pivoted root block, default) or "dense" (dense
     partially pivoted LU of the Schur system; slower, the fallback for weak topologies).
+    carrier_refine: > 0 refines the carrier solve on a double-double residual until every
+    component has settled; 0 is differometor's unrefined solve.
+    core_refine: 2 (default) refines the signal and noise solves of the full system on a
+    double-double residual until settled; 1 refines each Schur-core solve once in float64
+    (about twice as fast on the JAX engine, ~1e-12 relative); 0 does not refine.
     allow_unverified: accepted for compatibility and ignored. Earlier versions accepted only
     one carrier row and 50 signal rows; every sweep shape is now covered by the parity tests
     (``tests/test_dropin.py``).

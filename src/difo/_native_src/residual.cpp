@@ -10,7 +10,7 @@ namespace {
 // splitting otherwise (baseline x86-64; a library fma would be a slow software routine).
 // Both need IEEE double arithmetic without contraction (the build uses -ffp-contract=off).
 inline double product_error(double a, double b, double p) {
-#if defined(__FMA__) || defined(__aarch64__) || defined(__ARM_FEATURE_FMA)
+#if (defined(__FMA__) || defined(__aarch64__) || defined(__ARM_FEATURE_FMA)) && !defined(DIFO_NO_FMA)
     return std::fma(a, b, -p);
 #else
     constexpr double split = 134217729.0;  // 2^27 + 1

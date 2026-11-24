@@ -39,6 +39,8 @@ class SchurPlan:
     ek: tuple  # (u_idx, e (full), k (K numbering))
     b_static: np.ndarray
     b_dyn: tuple  # (w_idx, row)
+    u_rows: np.ndarray  # positions of u in the full A (static nonzeros, then dynamic entries)
+    u_cols: np.ndarray
 
 
 def make_plan(static_aug, d_rows, d_cols):
@@ -97,6 +99,8 @@ def make_plan(static_aug, d_rows, d_cols):
         (j_ek, u_rows[j_ek], kpos[u_cols[j_ek]]),
         st[:, n],
         (b_sel, d_rows[b_sel]),
+        u_rows,
+        u_cols,
     )
 
 
