@@ -6,7 +6,6 @@
 namespace difo {
 namespace {
 constexpr double radians = 3.14159265358979323846 / 180;
-constexpr int carrier_refinement = 3;
 
 std::vector<Int> positions(Buffer<Int> flat, Int n, bool rhs) {
     std::vector<Int> result;
@@ -103,12 +102,9 @@ void Model::solve_carrier(Workspace& scratch, const Carrier& st, const Cx* rhs, 
     scratch.residual.resize(nc);
     scratch.y.resize(nc);
     st.lu.solve(rhs, x, scratch.work.data(), trans);
-    for (int k = 0; k < carrier_refinement; ++k) {
-        a.multiply(st.values, x, scratch.residual.data(), trans);
-        for (Int i = 0; i < nc; ++i) scratch.residual[i] = rhs[i] - scratch.residual[i];
-        st.lu.solve(scratch.residual.data(), scratch.y.data(), scratch.work.data(), trans);
-        for (Int i = 0; i < nc; ++i) x[i] += scratch.y[i];
-    }
+    a.residual(st.values, x, rhs, scratch.residual.data(), trans);
+    st.lu.solve(scratch.residual.data(), scratch.y.data(), scratch.work.data(), trans);
+    for (Int i = 0; i < nc; ++i) x[i] += scratch.y[i];
 }
 
 void Model::signal_parameters(Vec& p, const Carrier& cst, Int row, bool cx) const {

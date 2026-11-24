@@ -5,10 +5,17 @@
 #include <numeric>
 
 namespace difo {
-Pattern::Pattern(Int n, const std::vector<Int>& flat, Int width) : size(n) {
+namespace {
+std::vector<Position> positions(const std::vector<Int>& flat, Int width) {
+    std::vector<Position> entries;
     entries.reserve(flat.size());
     for (Int i : flat) entries.push_back({i / width, i % width});
+    return entries;
 }
+}
+
+Pattern::Pattern(Int n, const std::vector<Int>& flat, Int width)
+    : size(n), entries(positions(flat, width)), rows(n, entries, false), columns(n, entries, true) {}
 
 void Pattern::multiply(const Vec& values, const Cx* x, Cx* y, Trans trans) const {
     std::fill_n(y, size, Cx{});

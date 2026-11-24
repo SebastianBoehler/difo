@@ -165,8 +165,7 @@ void SparseLU::solve(const Pattern& p, const Factor& f, const Cx* b, Cx* x,
     scratch.resize(std::size_t(4) * n);
     Cx *residual = scratch.data(), *delta = residual + n, *work = delta + n;
     triangular(f, b, x, work, trans);
-    p.multiply(f.original, x, residual, trans);
-    for (Int k = 0; k < n; ++k) residual[k] = b[k] - residual[k];
+    p.residual(f.original, x, b, residual, trans);
     triangular(f, residual, delta, work, trans);
     for (Int k = 0; k < n; ++k) x[k] += delta[k];
 }

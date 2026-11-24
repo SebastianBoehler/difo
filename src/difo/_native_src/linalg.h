@@ -9,8 +9,19 @@ struct Pattern {
     Int size;
     std::vector<Position> entries;
 
+private:
+    struct Term { Int slot, column; };
+    struct Rows {
+        std::vector<Int> offsets;
+        std::vector<Term> terms;
+        Rows(Int size, const std::vector<Position>& entries, bool transposed);
+    };
+    Rows rows, columns;
+
+public:
     Pattern(Int n, const std::vector<Int>& flat, Int width);
     void multiply(const Vec& values, const Cx* x, Cx* y, Trans trans = normal) const;
+    void residual(const Vec& values, const Cx* x, const Cx* rhs, Cx* result, Trans trans) const;
     void add_outer(Vec& dest, const Cx* x, const Cx* y, double scale, bool conj = false) const;
 };
 
