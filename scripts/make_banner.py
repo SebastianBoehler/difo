@@ -50,7 +50,7 @@ BANNER_HEIGHT = 400  # the README banner (banner.svg): a strip, not a hero
 
 BACKGROUND = ("#0c0e13", "#090a0e")  # top-left to bottom-right, nearly flat
 INK = "#f3f5f9"  # wordmark and optics
-MUTED = "#8d95a6"  # tagline
+MUTED = "#aab1bf"  # tagline
 BEAM = "#ff5d6c"  # the one accent
 MARGIN = 104
 WORDMARK_WEIGHT = 560
@@ -354,7 +354,7 @@ def variant_c(data: dict, type_: Type, name: str, tagline: str, height: float = 
     type and the drawing down so the readout still fits below the beam."""
     k = min(1.0, 0.45 + 0.55 * height / HEIGHT)  # 1 at 640, ~0.79 at 400
     word = type_.set(name, 168 * k, WORDMARK_WEIGHT, -0.045)
-    line = type_.set(tagline, 27 * k, 400, -0.005)
+    line = type_.set(tagline, 36 * k, 420, -0.005)
     beam_y = 356 if height >= HEIGHT else height * 0.54
     mark = Mark(
         origin=(944, beam_y),
@@ -367,7 +367,7 @@ def variant_c(data: dict, type_: Type, name: str, tagline: str, height: float = 
         height=height,
     )
     return (
-        draw_mark(data, mark) + place(word, MARGIN, beam_y - 34 * k, INK) + place(line, MARGIN, beam_y + 54 * k, MUTED)
+        draw_mark(data, mark) + place(word, MARGIN, beam_y - 34 * k, INK) + place(line, MARGIN, beam_y + 62 * k, MUTED)
     )
 
 
