@@ -148,4 +148,3 @@ def refined(sol, residual, max_steps=MAX_STEPS):
         return hi + lo
 
     return solve
-
