@@ -51,7 +51,9 @@ def _surface(parameters):
     left = upstream.reflectivity_left(reflection, tuning, frequency, n_left, alpha)
     left_phase = upstream.phase_shift(tuning, frequency, n_left) * upstream.incidence_angle_left(alpha)
     right_phase = upstream.phase_shift(tuning, frequency, n_right) * incidence_angle_right(alpha, n_left, n_right)
-    through = -jnp.sqrt(transmission) * jnp.exp(1j * (jnp.pi / 2 + 0.5 * (left_phase - right_phase)))
+    # exp(i (pi/2 + d)) written as i exp(i d): the quadrature phase is exact (a rounded pi/2
+    # leaves a real part of 6e-17 of the amplitude on every untuned transmission)
+    through = -1j * jnp.sqrt(transmission) * jnp.exp(1j * (0.5 * (left_phase - right_phase)))
     right = _reflectivity_right(reflection, tuning, frequency, n_left, n_right, alpha)
     return upstream.standardize_output([left, through, right])
 

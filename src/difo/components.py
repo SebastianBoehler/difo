@@ -1340,7 +1340,8 @@ def transmissivity(
     right_term = phase_shift(tuning, frequency, refractive_index_right) * incidence_angle_right(
         alpha, refractive_index_left, refractive_index_right
     )
-    return -jnp.sqrt(transmissivity) * jnp.exp(1j * (jnp.pi / 2 + 0.5 * (left_term - right_term)))
+    # exp(i (pi/2 + d)) = i exp(i d), with the quadrature phase exact
+    return -1j * jnp.sqrt(transmissivity) * jnp.exp(1j * (0.5 * (left_term - right_term)))
 
 
 # -----------------------------------------------------------------------------
