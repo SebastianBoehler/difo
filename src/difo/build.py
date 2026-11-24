@@ -1539,7 +1539,7 @@ def pairs_to_arrays(
 
         if "output_row_indices" in instruction:
             signal_arrays["output_row_indices"].append(instruction["output_row_indices"].flatten() + signal_component_number)
-            individual_rows = len(np.unique(instruction["output_row_indices"]))
+            individual_rows = len(instruction["function_indices"])
             signal_component_number += individual_rows
         else:
             signal_arrays["output_row_indices"].append(np.ones(len(instruction["output_column_indices"])) * signal_component_number)
