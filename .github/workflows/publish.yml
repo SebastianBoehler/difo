@@ -1,37 +1,88 @@
-# Builds and uploads to PyPI with trusted publishing when a GitHub release is published.
-# PyPI has a (pending) trusted publisher for this repository, this workflow and the "pypi" environment.
 name: publish
 
 on:
+  pull_request:
+    paths:
+      - .github/workflows/publish.yml
+      - CHANGELOG.md
+      - CITATION.cff
+      - LICENSE
+      - NOTICE
+      - README.md
+      - pyproject.toml
+      - scripts/build_native.py
+      - scripts/hatch_build.py
+      - src/difo/**
+      - tests/smoke_install.py
+  workflow_dispatch:
   release:
     types: [published]
 
+permissions:
+  contents: read
+
 jobs:
-  build:
+  sdist:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v6
-      - run: uv build
-      # PyPI accepts manylinux wheels, but rejects the local linux_x86_64 tag.
-      - run: |
-          mv dist/*-linux_*.whl "$RUNNER_TEMP/"
-          uvx --with patchelf auditwheel repair --wheel-dir dist "$RUNNER_TEMP/"*-linux_*.whl
-      - run: uvx twine check --strict dist/*
-      - uses: actions/upload-artifact@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          name: dist
-          path: dist/
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - run: uv build --sdist
+      - run: uvx twine check --strict dist/*
+      - name: Verify release tag matches the distribution
+        if: github.event_name == 'release'
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          test -f "dist/difo-${RELEASE_TAG#v}.tar.gz"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sdist
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  wheel:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The library is loaded with ctypes and has no CPython ABI dependency.
+          - runner: ubuntu-24.04
+            build: cp312-manylinux_x86_64
+          - runner: ubuntu-24.04-arm
+            build: cp312-manylinux_aarch64
+          - runner: macos-15-intel
+            build: cp312-macosx_x86_64
+          - runner: macos-15
+            build: cp312-macosx_arm64
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: pypa/cibuildwheel@f9b966cfadf4109556cadc5bb39ddb72d0ce664e # v4.3.5
+        with:
+          only: ${{ matrix.build }}
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - run: uvx twine check --strict wheelhouse/*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: wheel-${{ matrix.build }}
+          path: wheelhouse/*.whl
+          if-no-files-found: error
 
   upload:
-    needs: build
+    if: github.event_name == 'release'
+    needs: [sdist, wheel]
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: dist
           path: dist/
-      - uses: pypa/gh-action-pypi-publish@release/v1
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

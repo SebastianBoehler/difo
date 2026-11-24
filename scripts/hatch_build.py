@@ -1,6 +1,5 @@
 """Include the optional ctypes library in platform wheels."""
 
-import logging
 import platform
 import runpy
 import subprocess
@@ -10,8 +9,6 @@ import tempfile
 from pathlib import Path
 
 from hatchling.builders.hooks.plugin.interface import BuildHookInterface
-
-logger = logging.getLogger(__name__)
 
 
 class NativeWheelHook(BuildHookInterface):
@@ -38,14 +35,19 @@ class NativeWheelHook(BuildHookInterface):
         try:
             binary = native["build"](package, Path(self._temp.name), deployment_target=deployment)
         except (OSError, subprocess.CalledProcessError) as exc:
-            logger.debug("Native kernel build skipped: %s", getattr(exc, "stderr", None) or exc)
-            binary = None
+            self._warn_fallback(getattr(exc, "stderr", None) or str(exc))
+            return
         if binary is None:
-            self._temp.cleanup()
+            self._warn_fallback(f"native builds do not support {sys.platform}/{machine}")
             return
         build_data["force_include"][str(binary)] = f"{package.name}/{binary.name}"
         build_data["pure_python"] = False
         build_data["tag"] = f"py3-none-{wheel_platform}"
+
+    def _warn_fallback(self, reason):
+        self.app.display_warning(
+            f"difo: building without the C++ kernel; the core install uses NumPy.\n{reason.strip()}"
+        )
 
     def finalize(self, version, build_data, artifact_path):
         if version == "standard":
