@@ -172,3 +172,12 @@ def test_wrong_number_of_optimized_parameters_is_rejected(change):
         difo.host.simulate(wrong, arrays)
     with pytest.raises(ValueError, match="optimized_parameters"):
         difo.simulate_batch(wrong[None], arrays)
+
+
+def test_duplicate_names_are_rejected():
+    """Adding a node or space again replaced it but kept the old entries in ``parameters``."""
+    setup = _cavity()
+    with pytest.raises(ValueError, match="already"):
+        setup.add("mirror", "m1", transmissivity=0.1)
+    with pytest.raises(ValueError, match="already"):
+        setup.space("m1", "m2", length=2)
