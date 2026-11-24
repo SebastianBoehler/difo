@@ -27,16 +27,14 @@ All complex gathers and scatters go through float64 views (``_indexing``).
 
 from __future__ import annotations
 
-import jax
-import jax.numpy as jnp
 import numpy as np
-from jax import lax, vmap
 
 from . import _compensated_jax as CJ
 from . import _indexing as C
 from . import _schur as SC
 from . import _sparselu as SL
 from ._entries import eval_entries, make_entry_plan
+from ._lazy import jax, jnp, lax, vmap
 from ._linalg import loop_refined, lu_solve
 from ._lru import LRU
 from ._shared import shared

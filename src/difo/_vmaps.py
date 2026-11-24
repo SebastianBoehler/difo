@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import jax
+from ._lazy import jax
 
 _VMAP_ATTRS = (
     "_vmap_func",
