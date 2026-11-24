@@ -3,8 +3,10 @@
 Per built setup (``run_build_step`` arrays) and optimized-parameter vector:
 
 1. carrier: grouped component evaluation, dense carrier system (one sweep row, N ~ 300),
-   LU plus ``carrier_refine`` float64 refinement steps, differentiated implicitly
-   through ``lax.custom_linear_solve`` (the cotangent also goes through a refined solve);
+   LU refined on a double-double residual until every component has settled
+   (``_compensated_jax``; ``carrier_refine=0``: differometor's unrefined solve),
+   differentiated implicitly through ``lax.custom_linear_solve`` (the cotangent also goes
+   through a refined solve);
 2. signal: [A | b] as static entries plus dynamic entries (grouped evaluation, carrier
    scaling and sideband conjugation per entry; no dense matrix is rebuilt), exact
    unit-pivot elimination to the Schur system S (``_schur``);
@@ -12,9 +14,13 @@ Per built setup (``run_build_step`` arrays) and optimized-parameter vector:
    root block (``kind="root"``) or a dense partially pivoted LU (``kind="dense"``, the
    fallback) -- reused for the adjoint detector-weight solve, the signal solve and the
    noise-covariance solve (stacked with the signal right-hand side);
-4. every core solve runs ``core_refine`` refinement steps with the sparse matvec of S and
-   is differentiated implicitly, so reverse mode produces cotangents only at the dynamic
-   entries.
+4. the signal and noise solves of the full system A x = b are refined on its compensated
+   residual until settled, with the Schur elimination and the factors of S as the solver
+   inside the refinement (``core_refine=2``, the default: S itself is formed with rounded
+   products, so only A's residual resolves the last bits); they are differentiated
+   implicitly with the sparse A, so reverse mode produces cotangents only at the dynamic
+   entries. ``core_refine=1`` refines each Schur-core solve once in float64 instead (about
+   2x faster, ~1e-12 relative, and ill-conditioned points lose more), ``0`` not at all.
 
 All complex gathers and scatters go through float64 views (``_indexing``).
 """
@@ -26,6 +32,7 @@ import jax.numpy as jnp
 import numpy as np
 from jax import lax, vmap
 
+from . import _compensated_jax as CJ
 from . import _indexing as C
 from . import _schur as SC
 from . import _sparselu as SL
@@ -37,8 +44,11 @@ from .build import LINKING_FUNCTIONS
 from .components import F0, H_PLANCK, UNIT_VACUUM
 
 KINDS = ("root", "dense")
-CARRIER_REFINE = 3  # refinement steps on the carrier solve
-CORE_REFINE = 2  # refinement steps on every Schur-core solve (incl. implicit-diff transposes)
+CARRIER_REFINE = 3  # > 0: compensated refinement of the carrier solve until settled
+# 2 (default): refine the full signal system on a compensated residual until settled (incl.
+# the implicit-diff transposes); 1: one float64 refinement step on each Schur-core solve
+# (faster, ~1e-12 relative); 0: none.
+CORE_REFINE = 2
 _LU_PLANS = LRU(16)
 _CPU_DROPIN_ROOT_MIN = 32
 
@@ -127,17 +137,30 @@ def carrier_solve(a, parameters, qhd, ep, cm, refine=CARRIER_REFINE, w=None, *, 
     if refine <= 0:  # exactly differometor's carrier solve
         return parameters, qhd, vmap(jnp.linalg.solve)(m[:, :, :-1], m[:, :, -1])
 
+    n = cm.shape[0]
+    static = np.asarray(cm)[:, :n] != 0
+    inside = np.asarray(ep.cols) < n
+    static[np.asarray(ep.rows)[inside], np.asarray(ep.cols)[inside]] = True
+    pattern = CJ.Pattern(*np.nonzero(static), n)
+    transposed = pattern.transposed()
+
     def solve(A, b):
         # The loss can hinge on dark-port carrier amplitudes ~1e-18 of the largest one,
-        # whose componentwise error after plain LU reaches O(1) at near-resonant points.
+        # whose componentwise error after plain LU reaches O(1) at near-resonant points;
+        # a float64 residual cannot resolve them, a double-double one can.
+        fixed = lax.stop_gradient(A)
         if SL.level_mode() == "host":  # NumPy inverse, no LAPACK call in the program
-            inv = SL.host_inverse(lax.stop_gradient(A))
+            inv = SL.host_inverse(fixed)
             sol, tsol = (lambda r: inv @ r), (lambda r: inv.T @ r)
         else:
-            lu, _, perm = lax.linalg.lu(lax.stop_gradient(A))
+            lu, _, perm = lax.linalg.lu(fixed)
             sol, tsol = (lambda r: lu_solve(lu, perm, r, 0)), (lambda r: lu_solve(lu, perm, r, 1))
+        values = fixed[pattern.rows, pattern.cols]
         return lax.custom_linear_solve(
-            lambda x: A @ x, b, solve=refined(sol, refine), transpose_solve=_refined(tsol, refine)
+            lambda x: A @ x,
+            b,
+            solve=CJ.refined(sol, lambda r, hi, lo: pattern.residual(values, r, hi, lo)),
+            transpose_solve=CJ.refined(tsol, lambda r, hi, lo: transposed.residual(values, r, hi, lo)),
         )
 
     return parameters, qhd, vmap(solve)(m[:, :, :-1], m[:, :, -1])
@@ -306,6 +329,50 @@ def core_solve_h(st, f, s, c_k):
     )
 
 
+def full_solvers(st, f, u):
+    """``(solve, solve_h)``: A x = b and A^H y = c on the full signal system (one sweep row),
+    each differentiated implicitly with the full sparse A (its entries ``u``).
+
+    The Schur elimination and the factors of S precondition a refinement on the full
+    system's compensated residual (``_compensated_jax``): S is formed with rounded products,
+    so only a residual of A itself resolves the solution to the last bit."""
+    plan = st["plan"]
+    fixed = lax.stop_gradient(u)
+    s0, s2 = _solver(st, f, 0), _solver(st, f, 2)
+    full = CJ.Pattern(plan.u_rows, plan.u_cols, plan.n)
+    full_t = full.transposed()
+
+    def pre(r):
+        return SC.expand(plan, fixed, s0(SC.rhs_core(plan, fixed, r)), r)
+
+    def pre_h(r):
+        return SC.expand_h(plan, fixed, s2(SC.rhs_core_h(plan, fixed, r)), r)
+
+    def conjugated(g):
+        return lambda r: jnp.conj(g(jnp.conj(r)))
+
+    def refined(sol, pattern, conj):
+        return CJ.refined(sol, lambda r, hi, lo: pattern.residual(fixed, r, hi, lo, conj=conj))
+
+    def solve(b):
+        return lax.custom_linear_solve(
+            lambda x: C.spmv(plan.u_rows, plan.u_cols, u, x, plan.n),
+            b,
+            solve=refined(pre, full, False),
+            transpose_solve=refined(conjugated(pre_h), full_t, False),
+        )
+
+    def solve_h(c):
+        return lax.custom_linear_solve(
+            lambda x: C.spmv(plan.u_cols, plan.u_rows, jnp.conj(u), x, plan.n),
+            c,
+            solve=refined(pre_h, full_t, True),
+            transpose_solve=refined(conjugated(pre), full, True),
+        )
+
+    return solve, solve_h
+
+
 def noise_plan(a):
     """Noise-source entry plan and the static noise matrix entries."""
     nm = C.static(a["noise_matrix"])
@@ -332,6 +399,12 @@ def solve_signal_and_noise(st, fac):
     nv = eval_entries(ep, st["parameters"]) if st.get("nv") is None else st["nv"]
 
     def row(f, u, s, b, selr, nvr):
+        if st["core_refine"] >= 2:  # the default: the full system, compensated, until settled
+            solve, solve_h = full_solvers(st, f, u)
+            weights = solve_h(selr.T)
+            sources = C.spmv(sr, sc, ns[sr, sc], weights, plan.n) + C.spmv(ep.rows, ep.cols, nvr, weights, plan.n)
+            x = solve(jnp.concatenate([b[:, None], sources], axis=1))
+            return x[:, 0], x[:, 1:]
         c = selr.T
         y_k = core_solve_h(st, f, s, SC.rhs_core_h(plan, u, c))
         weights = SC.expand_h(plan, u, y_k, c)

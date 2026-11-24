@@ -63,16 +63,17 @@ values, gradients = jax.vmap(loss)(jnp.stack([x0, 1.001 * x0]))
 | Batch evaluations, designs/s | 7,967 | 94.1 | 805 |
 | Peak RSS during gradient | 43 MiB | 638 MiB | 172 MiB |
 | Core install size | 21 MiB | 398 MiB | 243 MiB |
-| Largest sensitivity error vs. extended precision | 3e-11 | 7e-11 | 2e-12 |
+| Largest sensitivity error vs. extended precision | 2e-13 | 7e-11 | 2e-12 |
+| Gradient error vs. extended precision | 7e-16 | 2e-10 | 7e-1 (finite differences) |
 
-aLIGO strain, 100 frequencies, Apple M4 Max CPU. Batch size 128, accuracy grid 9 frequencies. Finesse gradients use finite differences. [Method and full results](docs/benchmarks.md).
+aLIGO strain, 100 frequencies, Apple M4 Max CPU. Batch size 128, accuracy grid 9 frequencies. Finesse gradients use finite differences. [Method and full results](docs/benchmarks.md); accuracy of every engine on every case: [docs/accuracy.md](docs/accuracy.md#solver-accuracy-of-every-engine).
 
 ## Features
 
 - A plain `simulate` call is solved directly, with nothing traced or compiled.
 - Reverse-mode gradients from one adjoint pass; `jit`, `grad` and `vmap` compose as usual.
 - A native C++ kernel that runs batches on all cores, and a sparse JAX engine for GPUs.
-- Iteratively refined solves, and a model compared with Finesse 3 entry by entry.
+- Every solve refined on a double-double residual to the correctly rounded solution, and a model compared with Finesse 3 entry by entry.
 - `import difo` takes about 30 ms and does not load JAX until you use it.
 - aLIGO, Voyager and a generator for grid topologies are included.
 

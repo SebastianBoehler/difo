@@ -1,27 +1,28 @@
 #include "linalg.h"
+#include "arithmetic.h"
 
-#include <cfloat>
 #include <cmath>
 #include <numeric>
 
 namespace difo {
 namespace {
-// Use hardware FMA where available. Baseline x86-64 can instead accumulate
-// in its wider floating-point format without calling a software FMA.
-#if defined(__x86_64__) && !defined(__FMA__) && LDBL_MANT_DIG > DBL_MANT_DIG
-struct Residual {
-    long double real, imag;
-
-    explicit Residual(Cx rhs) : real(rhs.real()), imag(rhs.imag()) {}
-
-    void subtract(Cx a, Cx x) {
-        real -= static_cast<long double>(a.real()) * x.real() - static_cast<long double>(a.imag()) * x.imag();
-        imag -= static_cast<long double>(a.real()) * x.imag() + static_cast<long double>(a.imag()) * x.real();
-    }
-
-    Cx value() const { return {static_cast<double>(real), static_cast<double>(imag)}; }
-};
+// The rounding error of a * b, exactly: one FMA where the target has it, Dekker's
+// splitting otherwise (baseline x86-64; a library fma would be a slow software routine).
+// Both need IEEE double arithmetic without contraction (the build uses -ffp-contract=off).
+inline double product_error(double a, double b, double p) {
+#if (defined(__FMA__) || defined(__aarch64__) || defined(__ARM_FEATURE_FMA)) && !defined(DIFO_NO_FMA)
+    return std::fma(a, b, -p);
 #else
+    constexpr double split = 134217729.0;  // 2^27 + 1
+    const double ca = split * a, cb = split * b;
+    const double ah = ca - (ca - a), al = a - ah;
+    const double bh = cb - (cb - b), bl = b - bh;
+    return al * bl - (((p - ah * bh) - al * bh) - ah * bl);
+#endif
+}
+
+// b - A x in double-double (Ogita, Rump and Oishi's Dot2): every product's rounding error
+// is recovered exactly, every sum's by TwoSum, and the errors are added in double.
 struct Residual {
     Cx hi, lo;
 
@@ -31,10 +32,8 @@ struct Residual {
         const Cx product = a * x;
         const Cx sum = hi + product;
         const Cx right = sum - hi;
-        // TwoSum recovers rounding in the sum. FMA recovers rounding in
-        // each product, including when the final residual nearly cancels.
-        const Cx remainder(std::fma(a, x.real(), -product.real()),
-                           std::fma(a, x.imag(), -product.imag()));
+        const Cx remainder(product_error(a, x.real(), product.real()),
+                           product_error(a, x.imag(), product.imag()));
         lo += ((hi - (sum - right)) + (product - right)) + remainder;
         hi = sum;
     }
@@ -44,23 +43,52 @@ struct Residual {
         add_scaled(Cx(x.imag(), -x.real()), a.imag());
     }
 
+    // the low part of a solution carried as hi + lo: its products are far below the
+    // rounding of the sum, so plain arithmetic suffices
+    void subtract_low(Cx a, Cx x) { lo -= product(a, x); }
+
     Cx value() const { return hi + lo; }
 };
-#endif
 
-template<bool conjugate, typename Terms>
+template<bool conjugate, bool low, typename Terms>
 void residual_rows(const std::vector<Int>& offsets, const Terms& terms, const Vec& values,
-                   const Cx* x, const Cx* rhs, Cx* result) {
+                   const Cx* x, const Cx* x_low, const Cx* rhs, Cx* result) {
     for (std::size_t row = 0; row + 1 < offsets.size(); ++row) {
         Residual sum(rhs[row]);
         for (Int i = offsets[row]; i < offsets[row + 1]; ++i) {
             const auto [slot, column] = terms[i];
-            const Cx value = values[slot];
-            sum.subtract(conjugate ? std::conj(value) : value, x[column]);
+            const Cx value = conjugate ? std::conj(values[slot]) : values[slot];
+            sum.subtract(value, x[column]);
+            if constexpr (low) sum.subtract_low(value, x_low[column]);
         }
         result[row] = sum.value();
     }
 }
+
+template<bool conjugate, typename Terms>
+void residual_rows(const std::vector<Int>& offsets, const Terms& terms, const Vec& values,
+                   const Cx* x, const Cx* x_low, const Cx* rhs, Cx* result) {
+    if (x_low)
+        residual_rows<conjugate, true>(offsets, terms, values, x, x_low, rhs, result);
+    else
+        residual_rows<conjugate, false>(offsets, terms, values, x, x_low, rhs, result);
+}
+}
+
+double real_dot(const Cx* a, const Cx* b, Int n) {
+    // sum Re(conj(a) b) in double-double (Dot2), rounded once
+    double sum = 0, low = 0;
+    auto add = [&](double x, double y) {
+        const double p = x * y, e = product_error(x, y, p);
+        const double s = sum + p, right = s - sum;
+        low += ((sum - (s - right)) + (p - right)) + e;
+        sum = s;
+    };
+    for (Int i = 0; i < n; ++i) {
+        add(a[i].real(), b[i].real());
+        add(a[i].imag(), b[i].imag());
+    }
+    return sum + low;
 }
 
 Pattern::Rows::Rows(Int size, const std::vector<Position>& entries, bool transposed)
@@ -74,11 +102,12 @@ Pattern::Rows::Rows(Int size, const std::vector<Position>& entries, bool transpo
     }
 }
 
-void Pattern::residual(const Vec& values, const Cx* x, const Cx* rhs, Cx* result, Trans trans) const {
+void Pattern::residual(const Vec& values, const Cx* x, const Cx* x_low, const Cx* rhs, Cx* result,
+                       Trans trans) const {
     const auto& plan = trans == normal ? rows : columns;
     if (trans == hermitian)
-        residual_rows<true>(plan.offsets, plan.terms, values, x, rhs, result);
+        residual_rows<true>(plan.offsets, plan.terms, values, x, x_low, rhs, result);
     else
-        residual_rows<false>(plan.offsets, plan.terms, values, x, rhs, result);
+        residual_rows<false>(plan.offsets, plan.terms, values, x, x_low, rhs, result);
 }
 }

@@ -4,6 +4,7 @@ from math import prod
 
 import numpy as np
 
+from ._compensated import complex_dot
 from .components import EPSILON_0C
 
 
@@ -50,10 +51,13 @@ class MeanLogSensitivity:
         fields = carrier[..., ports, :]
         ports = ports % n
         upper, lower = signal[..., ports, :], signal[..., n + ports, :]
-        demodulated = np.conj(fields) * upper + fields * lower
-        transfer = demodulated[..., 0, :]
+        # conj(E) upper + E lower at each port; a balanced readout subtracts the second.
+        # Summed in double-double and rounded once: the difference of two nearly equal
+        # photodiode signals keeps every digit the fields carry.
+        terms = [(1.0, np.conj(fields[..., 0, :]), upper[..., 0, :]), (1.0, fields[..., 0, :], lower[..., 0, :])]
         if len(ports) == 2:
-            transfer = transfer - demodulated[..., 1, :]
+            terms += [(-1.0, np.conj(fields[..., 1, :]), upper[..., 1, :]), (-1.0, fields[..., 1, :], lower[..., 1, :])]
+        transfer = complex_dot(*terms)
         batch = carrier.shape[:-2]
         points = transfer.shape[-1]
         spectrum = noise.reshape(batch + (prod(noise.shape[len(batch) :]) // points, points))

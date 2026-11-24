@@ -1340,7 +1340,13 @@ def transmissivity(
     right_term = phase_shift(tuning, frequency, refractive_index_right) * incidence_angle_right(
         alpha, refractive_index_left, refractive_index_right
     )
-    return -jnp.sqrt(transmissivity) * jnp.exp(1j * (jnp.pi / 2 + 0.5 * (left_term - right_term)))
+    from . import _profile
+
+    if _profile.legacy_model():  # differometor 0.0.5's rounding of the quadrature phase
+        return -jnp.sqrt(transmissivity) * jnp.exp(1j * (jnp.pi / 2 + 0.5 * (left_term - right_term)))
+    # exp(i (pi/2 + d)) = i exp(i d), with the quadrature phase exact (a rounded pi/2 leaves a
+    # real part of 6e-17 of the amplitude on every untuned transmission)
+    return -1j * jnp.sqrt(transmissivity) * jnp.exp(1j * (0.5 * (left_term - right_term)))
 
 
 # -----------------------------------------------------------------------------
