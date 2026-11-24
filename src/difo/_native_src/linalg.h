@@ -21,7 +21,9 @@ private:
 public:
     Pattern(Int n, const std::vector<Int>& flat, Int width);
     void multiply(const Vec& values, const Cx* x, Cx* y, Trans trans = normal) const;
-    void residual(const Vec& values, const Cx* x, const Cx* rhs, Cx* result, Trans trans) const;
+    // rhs - A (x + x_low) with A x carried in double-double; x_low may be null.
+    void residual(const Vec& values, const Cx* x, const Cx* x_low, const Cx* rhs, Cx* result,
+                  Trans trans) const;
     void add_outer(Vec& dest, const Cx* x, const Cx* y, double scale, bool conj = false) const;
 };
 

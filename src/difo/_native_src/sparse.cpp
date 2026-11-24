@@ -162,11 +162,44 @@ void SparseLU::triangular(const Factor& f, const Cx* b, Cx* x, Cx* work, Trans t
 
 void SparseLU::solve(const Pattern& p, const Factor& f, const Cx* b, Cx* x,
                      Vec& scratch, Trans trans) const {
-    scratch.resize(std::size_t(4) * n);
-    Cx *residual = scratch.data(), *delta = residual + n, *work = delta + n;
+    // Iterative refinement on a double-double residual, with the solution carried as the
+    // unevaluated sum x + low: it converges to the correctly rounded solution of the stored
+    // system whenever cond(A) * eps < 1, componentwise, so a dark port (a component far
+    // below the largest) is resolved as well as a bright one. It ends once a correction
+    // changes no component by more than a unit roundoff, or once the next one, predicted
+    // from the rate of convergence (change^2 / previous change, the first solve counting as
+    // a change of one), would not; also when a small correction shrank by less than half
+    // (no further progress), or at the step limit. Early changes near one are not stalls:
+    // each step can resolve components too small for the previous residual.
+    // _compensated.refine is the same algorithm.
+    constexpr int max_steps = 10;
+    constexpr double settled = 0x1p-53, stalled = 0.5, stall_below = 0x1p-10, floor = 0x1p-100;
+    scratch.resize(std::size_t(5) * n);
+    Cx *residual = scratch.data(), *delta = residual + n, *low = delta + n, *work = low + n;
     triangular(f, b, x, work, trans);
-    p.residual(f.original, x, b, residual, trans);
-    triangular(f, residual, delta, work, trans);
-    for (Int k = 0; k < n; ++k) x[k] += delta[k];
+    std::fill_n(low, n, Cx{});
+    double previous = 1;
+    for (int step = 0; step < max_steps; ++step) {
+        p.residual(f.original, x, step ? low : nullptr, b, residual, trans);
+        triangular(f, residual, delta, work, trans);
+        double scale = 0;
+        for (Int k = 0; k < n; ++k) scale = std::max(scale, std::abs(x[k].real()) + std::abs(x[k].imag()));
+        const double smallest = floor * scale;
+        double change = 0;
+        for (Int k = 0; k < n; ++k) {
+            const double size = std::abs(x[k].real()) + std::abs(x[k].imag());
+            const double moved = std::abs(delta[k].real()) + std::abs(delta[k].imag());
+            if (moved > smallest) change = std::max(change, moved / std::max(size, smallest));
+            // x + low + delta as a new unevaluated sum (TwoSum per part)
+            const Cx sum = x[k] + delta[k], right = sum - x[k];
+            const Cx error = (x[k] - (sum - right)) + (delta[k] - right) + low[k];
+            x[k] = sum + error;
+            low[k] = error - (x[k] - sum);
+        }
+        if (change <= settled || change * change <= settled * previous) break;
+        if (step > 0 && change <= stall_below && change > stalled * previous) break;
+        previous = change;
+    }
+    for (Int k = 0; k < n; ++k) x[k] += low[k];
 }
 }
