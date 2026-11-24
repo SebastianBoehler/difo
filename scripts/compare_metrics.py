@@ -258,18 +258,23 @@ class Report:
     def gradient(self, c):
         if "grad_ms" not in c:
             return self.missing(c, "jit" if c["tool"] != "finesse" else "eager")
-        return millis(c["grad_ms"]) + (f" ({c['grad_runs']} runs)" if c["tool"] == "finesse" else "")
+        if c["tool"] == "finesse":
+            return f"{millis(c['grad_ms'])} ({c['grad_runs']} runs)"
+        path = c.get("grad_path")
+        return millis(c["grad_ms"]) + (f" ({'native' if path == 'eager' else path})" if path else "")
 
     def batch(self, c):
         if "batch_per_s" not in c:
             return self.missing(c, "batch")
-        return rate(c["batch_per_s"]) + (f" ({c['batch_path']})" if c["tool"] == "finesse" else "")
+        path = c.get("batch_path")
+        return rate(c["batch_per_s"]) + (f" ({path})" if path else "")
 
     def batch_grad(self, c):
         if c["tool"] == "finesse":
             return "n/a" if "grad_ms" not in c else f"{rate(1e3 / c['grad_ms'])} (finite differences)"
         if "batch_grad_per_s" in c:
-            return rate(c["batch_grad_per_s"])
+            path = c.get("batch_grad_path")
+            return rate(c["batch_grad_per_s"]) + (f" ({path})" if path else "")
         sequential = f"; {rate(1e3 / c['grad_ms'])} one by one" if "grad_ms" in c else ""
         return self.missing(c, "batch") + sequential
 

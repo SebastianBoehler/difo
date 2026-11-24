@@ -56,11 +56,12 @@ values, gradients = jax.vmap(loss)(jnp.stack([x0, 1.001 * x0]))
 
 | | difo | differometor 0.0.5 | Finesse 3.0.2 |
 |---|---:|---:|---:|
-| Time to first result | 43.1 ms | 1.38 s | 586 ms |
-| Warm evaluation | 1.04 ms | 8.38 ms | 10 ms |
-| Value and gradient | 2.45 ms | 13.3 ms | 508 ms |
-| Batch evaluations, designs/s | 7,704 | 94.1 | 805 |
-| Peak RSS during gradient | 241 MiB | 638 MiB | 172 MiB |
+| Time to first result | 45.3 ms | 1.38 s | 586 ms |
+| Warm evaluation | 1.05 ms | 8.38 ms | 10 ms |
+| Value and gradient | 2.38 ms | 13.3 ms | 508 ms |
+| Batch evaluations, designs/s | 7,967 | 94.1 | 805 |
+| Peak RSS during gradient | 43 MiB | 638 MiB | 172 MiB |
+| Core install size | 21 MiB | 398 MiB | 243 MiB |
 | Largest sensitivity error vs. extended precision | 3e-11 | 7e-11 | 2e-12 |
 
 aLIGO strain, 100 frequencies, Apple M4 Max CPU. Batch size 128, accuracy grid 9 frequencies. Finesse gradients use finite differences. [Method and full results](docs/benchmarks.md).

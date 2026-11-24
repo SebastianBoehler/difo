@@ -137,7 +137,7 @@ def page(data, title, intro):
     out += [
         f"Machine: {m.get('cpu')} ({m.get('performance_cores')} performance + {m.get('efficiency_cores')} efficiency cores, "
         f"{m.get('memory_gb')} GB), {m.get('os')}, Python {versions.get('difo', {}).get('python')}. "
-        f"difo at `{labels['difo']}` and differometor 0.0.5 used JAX {jax} and "
+        f"difo wheel at `{labels['difo']}`. The difo JAX path and differometor 0.0.5 used JAX {jax} and "
         f"{versions.get('differometor', {}).get('jax')}, respectively. "
         f"Measured {data['measured_on']}. {load_note}",
         "",
@@ -305,12 +305,13 @@ def page(data, title, intro):
     install = data.get("install", {})
     if install:
         rows = []
-        for tool in TOOLS:
+        environments = (*TOOLS, "difo-jax") if "difo-jax" in install else TOOLS
+        for tool in environments:
             i = install.get(tool, {})
             big = ", ".join(f"{k} {v:.0f}" for k, v in list(i.get("largest_mb", {}).items())[:4])
             rows.append(
                 [
-                    NAMES[tool],
+                    NAMES.get(tool, "difo with JAX"),
                     f"`pip install {i.get('install')}`",
                     f"{i['site_packages_mb']:.0f} MiB" if i else "n/a",
                     str(i.get("distributions")),
