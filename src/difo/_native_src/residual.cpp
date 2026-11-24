@@ -75,6 +75,22 @@ void residual_rows(const std::vector<Int>& offsets, const Terms& terms, const Ve
 }
 }
 
+double real_dot(const Cx* a, const Cx* b, Int n) {
+    // sum Re(conj(a) b) in double-double (Dot2), rounded once
+    double sum = 0, low = 0;
+    auto add = [&](double x, double y) {
+        const double p = x * y, e = product_error(x, y, p);
+        const double s = sum + p, right = s - sum;
+        low += ((sum - (s - right)) + (p - right)) + e;
+        sum = s;
+    };
+    for (Int i = 0; i < n; ++i) {
+        add(a[i].real(), b[i].real());
+        add(a[i].imag(), b[i].imag());
+    }
+    return sum + low;
+}
+
 Pattern::Rows::Rows(Int size, const std::vector<Position>& entries, bool transposed)
     : offsets(std::size_t(size) + 1), terms(entries.size()) {
     for (auto [r, c] : entries) ++offsets[(transposed ? c : r) + 1];

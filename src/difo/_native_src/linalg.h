@@ -27,6 +27,9 @@ public:
     void add_outer(Vec& dest, const Cx* x, const Cx* y, double scale, bool conj = false) const;
 };
 
+// sum Re(conj(a_i) b_i), accumulated in double-double and rounded once.
+double real_dot(const Cx* a, const Cx* b, Int n);
+
 // Dense partial pivoting, used for the carrier, the sparse LU root and unstable sparse pivots.
 struct DenseLU {
     Int size = 0;

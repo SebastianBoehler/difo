@@ -141,13 +141,12 @@ void Model::run_signal(const State& state, Workspace& scratch, Signal& st,
         const Cx* sel = cst.selectors.data() + d * ns;
         Cx* w = st.weights.data() + d * ns;
         signal_lu.solve(s, st.factor, sel, w, scratch.work, hermitian);
-        m.multiply(st.mvals, w, b.data());
         // sel^H S^-1 M w = w^H M w for w = S^-H sel.
-        // Contract at the sources so the power needs no second signal solve.
-        double power = 0;
-        for (Int i = 0; i < ns; ++i)
-            power += w[i].real() * b[i].real() + w[i].imag() * b[i].imag();
-        st.noise[d] = std::sqrt(2 * noise_scale * power);
+        // Contract at the sources so the power needs no second signal solve. M w and the
+        // contraction are both accumulated in double-double, so the power is rounded once.
+        std::fill(b.begin(), b.end(), Cx{});
+        m.residual(st.mvals, w, nullptr, b.data(), b.data(), normal);  // b = 0 - M w
+        st.noise[d] = std::sqrt(2 * noise_scale * -real_dot(w, b.data(), ns));
     }
 }
 
