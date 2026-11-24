@@ -71,7 +71,10 @@ def _gpu_crossover(kind, threads, work, batch, *, gradient, sensitivity):
     a100 = "a100" in kind
     rtx2080 = "2080 ti" in kind or "2080ti" in kind
     if rtx2080 and threads >= 8:
-        # Consumer FP64 throughput loses to the native worker pool.
+        # The GPU can still win one long noise-gradient sweep. The CPU gains
+        # batch parallelism as soon as there are multiple designs.
+        if gradient and not sensitivity and batch == 1:
+            return 600_000
         return float("inf")
     if a100 and threads >= 16 and (not gradient or (sensitivity and batch > 1)):
         # Forward sweeps parallelize across frequencies on the CPU. Batched
