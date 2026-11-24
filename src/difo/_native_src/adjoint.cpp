@@ -67,12 +67,13 @@ void Model::reverse_signal(const State& state, Workspace& w, const Signal& st, c
 void Model::reverse_carrier(Workspace& w, const Carrier& st, const Cx* c_bar, Cx* p_bar, bool cx) const {
     w.x.resize(nc);
     carrier_lu.solve(a, st.factor, c_bar, w.x.data(), w.work, transpose);
-    w.carrier_ct.resize(std::size_t(nc) * (nc + 1));
-    for (Int i = 0; i < nc; ++i) {
-        Cx* v = w.carrier_ct.data() + i * (nc + 1);
-        for (Int j = 0; j < nc; ++j) v[j] = -w.x[i] * st.solution[j];
-        v[nc] = w.x[i];
+    w.carrier_ct.resize(carrier_base.size());
+    for (std::size_t i = 0; i < a.entries.size(); ++i) {
+        auto [r, c] = a.entries[i];
+        w.carrier_ct[carrier_matrix[i]] = -w.x[r] * st.solution[c];
     }
+    for (std::size_t i = 0; i < carrier_rhs.size(); i += 2)
+        w.carrier_ct[carrier_rhs[i]] = w.x[carrier_rhs[i + 1]];
     carrier_entries.adjoint(programs, st.p.data(), cx, w.carrier_ct, p_bar, w.tape);
 }
 

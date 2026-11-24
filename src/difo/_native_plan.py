@@ -17,14 +17,14 @@ def _indices(values, size):
     return values
 
 
-def _entries(a, prefix, indices_key, values, extra, keep_dense):
+def _entries(a, prefix, indices_key, values, extra):
     row, col = np.asarray(a[indices_key]).reshape(2, -1)
     width = values.shape[1]
     flat = (row % values.shape[0]) * width + col % width
     keep = winners(flat)
     positions = np.unique(np.concatenate((np.flatnonzero(values.ravel()), flat[keep], extra)))
-    slots = flat[keep] if keep_dense else np.searchsorted(positions, flat[keep])
-    base = values.ravel() if keep_dense else values.ravel()[positions]
+    slots = np.searchsorted(positions, flat[keep])
+    base = values.ravel()[positions]
     sources, outputs = np.asarray(a[f"{prefix}_output_indices"]).reshape(2, -1)
     return positions, base, (sources[keep], outputs[keep], slots)
 
@@ -60,9 +60,9 @@ class Plan:
         if placing.size != pc.size:
             raise ValueError("Mismatched signal carrier placements")
         empty = np.empty(0, dtype=np.int64)
-        self.cpos, self.cbase, ce = _entries(a, "carrier", "carrier_matrix_indices", cm, empty, True)
-        self.spos, self.sbase, se = _entries(a, "signal", "signal_matrix_indices", sm, placing[keep], False)
-        self.npos, self.nbase, ne = _entries(a, "noise", "noise_system_matrix_indices", nm, empty, False)
+        self.cpos, self.cbase, ce = _entries(a, "carrier", "carrier_matrix_indices", cm, empty)
+        self.spos, self.sbase, se = _entries(a, "signal", "signal_matrix_indices", sm, placing[keep])
+        self.npos, self.nbase, ne = _entries(a, "noise", "noise_system_matrix_indices", nm, empty)
         self.placements = np.column_stack((np.searchsorted(self.spos, placing[keep]), pc[keep]))
 
         self.selectors = selections.ravel()

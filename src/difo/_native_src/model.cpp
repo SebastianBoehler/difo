@@ -21,6 +21,15 @@ std::vector<Int> matrix_positions(Buffer<Int> flat, const std::vector<Int>& indi
     return result;
 }
 
+std::vector<Int> rhs_positions(Buffer<Int> flat, Int n) {
+    std::vector<Int> result;
+    for (Int slot : positions(flat, n, true)) {
+        result.push_back(slot);
+        result.push_back(flat.data[slot] / (n + 1));
+    }
+    return result;
+}
+
 void apply_parameters(Vec& p, const std::vector<Int>& indices, const Vec& values, Int row, bool cx) {
     for (std::size_t i = 0; i < indices.size(); ++i) {
         Cx v = values[row * indices.size() + i];
@@ -40,6 +49,8 @@ Model::Model(const ModelSpec& spec)
       carrier_entries(spec.carrier_entries), signal_entries(spec.signal_entries), noise_entries(spec.noise_entries),
       carrier_changing(spec.carrier_changing.copy()), signal_changing(spec.signal_changing.copy()),
       placements(spec.placements.copy()), phases(spec.phases.copy()),
+      carrier_rhs(rhs_positions(spec.carrier_positions, nc)),
+      signal_rhs(rhs_positions(spec.signal_positions, ns)),
       carrier_matrix(positions(spec.carrier_positions, nc, false)),
       signal_matrix(positions(spec.signal_positions, ns, false)),
       carrier_values(spec.carrier_values.copy()), signal_values(spec.signal_values.copy()),
@@ -60,10 +71,6 @@ Model::Model(const ModelSpec& spec)
         Int flat = spec.signal_positions.data[i];
         signal_conj.push_back(conjugate_slot(flat / (ns + 1), flat % (ns + 1), nc));
     }
-    for (Int slot : positions(spec.signal_positions, ns, true)) {
-        signal_rhs.push_back(slot);
-        signal_rhs.push_back(spec.signal_positions.data[slot] / (ns + 1));
-    }
 }
 
 void Model::run_carrier(const State& state, Workspace& scratch, Carrier& st,
@@ -74,14 +81,11 @@ void Model::run_carrier(const State& state, Workspace& scratch, Carrier& st,
     ac = carrier_base;
     carrier_entries.evaluate(programs, st.p.data(), cx, ac, scratch.tape);
     st.factor.original.resize(a.entries.size());
-    for (std::size_t i = 0; i < a.entries.size(); ++i) {
-        auto [r, c] = a.entries[i];
-        st.factor.original[i] = ac[r * (nc + 1) + c];
-    }
+    for (std::size_t i = 0; i < a.entries.size(); ++i) st.factor.original[i] = ac[carrier_matrix[i]];
     carrier_lu.factor(a, st.factor, scratch.dense_matrix);
     auto& rhs = scratch.rhs;
-    rhs.resize(nc);
-    for (Int i = 0; i < nc; ++i) rhs[i] = ac[i * (nc + 1) + nc];
+    rhs.assign(nc, {});
+    for (std::size_t i = 0; i < carrier_rhs.size(); i += 2) rhs[carrier_rhs[i + 1]] = ac[carrier_rhs[i]];
     st.solution.resize(nc);
     carrier_lu.solve(a, st.factor, rhs.data(), st.solution.data(), scratch.work);
 

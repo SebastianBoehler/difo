@@ -64,7 +64,7 @@ class Model {
     std::vector<Program> programs;
     Entries carrier_entries, signal_entries, noise_entries;
     std::vector<Int> carrier_changing, signal_changing, placements, phases;
-    std::vector<Int> signal_rhs, carrier_matrix, signal_matrix;
+    std::vector<Int> carrier_rhs, signal_rhs, carrier_matrix, signal_matrix;
     Vec carrier_values, signal_values, carrier_base, signal_base, noise_base, selectors;
     Pattern a, s, m;
     SparseLU carrier_lu, signal_lu;
