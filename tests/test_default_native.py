@@ -54,6 +54,7 @@ def test_public_default_falls_back_to_jax(reason, monkeypatch):
         monkeypatch.setattr(_native, "available", lambda: True)
         monkeypatch.setattr(_fused, "applicable", lambda *args, **kwargs: False)
     elif reason == "gpu":
+        monkeypatch.setattr(_profile, "_requested", "default")
         monkeypatch.setattr(_profile, "jax", SimpleNamespace(config=jax.config, default_backend=lambda: "gpu"))
     else:
         monkeypatch.setattr(_profile, "_requested", _profile._requested)
