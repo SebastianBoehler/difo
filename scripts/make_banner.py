@@ -45,7 +45,8 @@ DATA = Path(__file__).resolve().parent / "data"
 SNAPSHOT = DATA / "banner_aligo.json"
 FONT = DATA / "fonts" / "Geist[wght].ttf"
 ASSETS = ROOT / "docs" / "assets"
-WIDTH, HEIGHT = 1280, 640  # 2:1, GitHub's social-preview format
+WIDTH, HEIGHT = 1280, 640  # 2:1, GitHub's social-preview format (banner.png)
+BANNER_HEIGHT = 400  # the README banner (banner.svg): a strip, not a hero
 
 BACKGROUND = ("#0c0e13", "#090a0e")  # top-left to bottom-right, nearly flat
 INK = "#f3f5f9"  # wordmark and optics
@@ -217,6 +218,7 @@ class Mark:
     halo: float = 0.1  # opacity of the soft light at the beamsplitter
     bleed: bool = False  # run the laser, the arms and the output to the edge of the canvas
     readout: float = 46.0  # distance from the last mirror to the photodiode
+    height: float = HEIGHT  # of the canvas, for the beams that leave it
 
 
 def draw_mark(data: dict, mark: Mark) -> str:
@@ -230,7 +232,7 @@ def draw_mark(data: dict, mark: Mark) -> str:
         x, y = point
         if direction[0]:
             return (WIDTH + 2 if direction[0] > 0 else -2, y)
-        return (x, HEIGHT + 2 if direction[1] > 0 else -2)
+        return (x, mark.height + 2 if direction[1] > 0 else -2)
 
     segments = []  # (start, end, power)
     arm_ends = {e["target"] for e in data["edges"] if e["length_m"] >= 1000}
@@ -306,7 +308,7 @@ def _is_arm_input(data: dict, name: str) -> bool:
 # ---- the three compositions -----------------------------------------------------------------
 
 
-def variant_a(data: dict, type_: Type, name: str, tagline: str) -> str:
+def variant_a(data: dict, type_: Type, name: str, tagline: str, height: float = HEIGHT) -> str:
     """Centred wordmark; the interferometer is a faint figure behind it, its arms leaving the frame."""
     word = type_.set(name, 168, WORDMARK_WEIGHT, -0.045)
     line = type_.set(tagline, 27, 400, -0.005)
@@ -330,7 +332,7 @@ def variant_a(data: dict, type_: Type, name: str, tagline: str) -> str:
     )
 
 
-def variant_b(data: dict, type_: Type, name: str, tagline: str) -> str:
+def variant_b(data: dict, type_: Type, name: str, tagline: str, height: float = HEIGHT) -> str:
     """Wordmark on the left, the interferometer as a compact mark on the right."""
     word = type_.set(name, 172, WORDMARK_WEIGHT, -0.045)
     line = type_.set(tagline, 28, 400, -0.005)
@@ -339,43 +341,64 @@ def variant_b(data: dict, type_: Type, name: str, tagline: str) -> str:
     position, _ = layout(data, mark.base, mark.per_decade)
     xs, ys = [x for x, _ in position.values()], [y for _, y in position.values()]
     top, bottom = min(ys), max(ys) + mark.readout + mark.tick * 0.54
-    mark.origin = (WIDTH - MARGIN - max(xs), (HEIGHT - (bottom - top)) / 2 - top)
+    mark.origin = (WIDTH - MARGIN - max(xs), (height - (bottom - top)) / 2 - top)
     # the wordmark's x-height band is centred on the beam, the tagline hangs a line below
     baseline = mark.origin[1] + word.x_height / 2
     return draw_mark(data, mark) + place(word, MARGIN, baseline, INK) + place(line, MARGIN, baseline + 62, MUTED)
 
 
-def variant_c(data: dict, type_: Type, name: str, tagline: str) -> str:
-    """The beam is the rule the type sits on; the arms run out of the frame."""
-    word = type_.set(name, 168, WORDMARK_WEIGHT, -0.045)
-    line = type_.set(tagline, 27, 400, -0.005)
-    beam_y = 356
-    mark = Mark(origin=(944, beam_y), base=44, per_decade=46, tick=26, bleed=True, glow=0.22, readout=64)
-    return draw_mark(data, mark) + place(word, MARGIN, beam_y - 34, INK) + place(line, MARGIN, beam_y + 54, MUTED)
+def variant_c(data: dict, type_: Type, name: str, tagline: str, height: float = HEIGHT) -> str:
+    """The beam is the rule the type sits on; the arms run out of the frame.
+
+    At the full 2:1 size this is the social preview; the shorter README strip scales the
+    type and the drawing down so the readout still fits below the beam."""
+    k = min(1.0, 0.45 + 0.55 * height / HEIGHT)  # 1 at 640, ~0.79 at 400
+    word = type_.set(name, 168 * k, WORDMARK_WEIGHT, -0.045)
+    line = type_.set(tagline, 27 * k, 400, -0.005)
+    beam_y = 356 if height >= HEIGHT else height * 0.54
+    mark = Mark(
+        origin=(944, beam_y),
+        base=44 * k,
+        per_decade=46 * k,
+        tick=26 * k,
+        bleed=True,
+        glow=0.22,
+        readout=64 * k,
+        height=height,
+    )
+    return (
+        draw_mark(data, mark) + place(word, MARGIN, beam_y - 34 * k, INK) + place(line, MARGIN, beam_y + 54 * k, MUTED)
+    )
 
 
 VARIANTS = {"a": variant_a, "b": variant_b, "c": variant_c}
 
 
 def render(
-    data: dict, variant: str = VARIANT, name: str = NAME, tagline: str = TAGLINE, *, rounded: bool = True
+    data: dict,
+    variant: str = VARIANT,
+    name: str = NAME,
+    tagline: str = TAGLINE,
+    *,
+    rounded: bool = True,
+    height: float = HEIGHT,
 ) -> str:
     radius = 20 if rounded else 0
     label = escape(f"{name}: {tagline}")
-    body = VARIANTS[variant](data, Type(), name, tagline)
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {HEIGHT}" width="{WIDTH}" height="{HEIGHT}" role="img" aria-label="{label}">
+    body = VARIANTS[variant](data, Type(), name, tagline, height)
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {height}" width="{WIDTH}" height="{height}" role="img" aria-label="{label}">
 <title>{label}</title>
 <defs>
 <linearGradient id="background" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{BACKGROUND[0]}"/><stop offset="1" stop-color="{BACKGROUND[1]}"/></linearGradient>
 <radialGradient id="halo"><stop offset="0" stop-color="{BEAM}"/><stop offset="1" stop-color="{BEAM}" stop-opacity="0"/></radialGradient>
 <filter id="soft" x="-20%" y="-20%" width="140%" height="140%" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="6"/></filter>
-<clipPath id="card"><rect width="{WIDTH}" height="{HEIGHT}" rx="{radius}"/></clipPath>
+<clipPath id="card"><rect width="{WIDTH}" height="{height}" rx="{radius}"/></clipPath>
 </defs>
 <g clip-path="url(#card)">
-<rect width="{WIDTH}" height="{HEIGHT}" fill="url(#background)"/>
+<rect width="{WIDTH}" height="{height}" fill="url(#background)"/>
 {body}
 </g>
-<rect x="0.5" y="0.5" width="{WIDTH - 1}" height="{HEIGHT - 1}" rx="{radius}" fill="none" stroke="#ffffff" stroke-opacity="0.08"/>
+<rect x="0.5" y="0.5" width="{WIDTH - 1}" height="{height - 1}" rx="{radius}" fill="none" stroke="#ffffff" stroke-opacity="0.08"/>
 </svg>
 """
 
@@ -386,7 +409,7 @@ def main() -> None:
     parser.add_argument("--tagline", default=TAGLINE)
     parser.add_argument("--variant", choices=sorted(VARIANTS), default=VARIANT)
     parser.add_argument("--refresh", action="store_true", help="re-run the simulation and update the stored snapshot")
-    parser.add_argument("--png", action="store_true", help="also write the PNG (1280x640, full bleed)")
+    parser.add_argument("--png", action="store_true", help="also write the social-preview PNG (1280x640, full bleed)")
     parser.add_argument(
         "--out", type=Path, default=ASSETS / "banner.svg", help="the SVG to write; the PNG goes next to it"
     )
@@ -399,7 +422,7 @@ def main() -> None:
     data = json.loads(SNAPSHOT.read_text())
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(render(data, args.variant, args.name, args.tagline))
+    args.out.write_text(render(data, args.variant, args.name, args.tagline, height=BANNER_HEIGHT))
     print(f"wrote {args.out}")
     if args.png:
         with tempfile.TemporaryDirectory() as tmp:
