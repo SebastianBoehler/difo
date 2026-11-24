@@ -47,7 +47,12 @@ sys.path.insert(0, HERE)
 
 TOOLS = ("difo", "differometor", "finesse")
 NAMES = {"difo": "difo", "differometor": "differometor 0.0.5", "finesse": "Finesse 3.0.2"}
-KINDS = {"difo": ("eager", "jit", "batch"), "differometor": ("eager", "jit", "batch"), "finesse": ("eager", "batch")}
+KINDS = {
+    "difo": ("eager", "jit", "batch", "batch-jax"),
+    "differometor": ("eager", "jit", "batch"),
+    "finesse": ("eager", "batch"),
+}
+BATCH_KINDS = ("batch", "batch-jax")
 SPECS = {"differometor": ["differometor==0.0.5"], "finesse": ["finesse==3.0.2"]}
 PYTHON = "3.12"
 LOCK = "/tmp/feyer-bench.lock"
@@ -124,9 +129,15 @@ def envs(args):
     os.makedirs(os.path.join(root, "envs"), exist_ok=True)
     difo = [os.path.abspath(args.difo)]
     out = {}
-    for name, specs in (("difo", difo), ("differometor", SPECS["differometor"]), ("finesse", SPECS["finesse"])):
+    installations = (
+        ("difo", difo),
+        ("difo-jax", [difo[0] + "[jax]"]),
+        ("differometor", SPECS["differometor"]),
+        ("finesse", SPECS["finesse"]),
+    )
+    for name, specs in installations:
         make_env(root, name, specs, args.fresh)
-        out[name] = dict(install=" ".join("." if s == difo[0] else s for s in specs), **footprint(root, name))
+        out[name] = dict(install=" ".join(s.replace(difo[0], ".") for s in specs), **footprint(root, name))
     # Finesse 3.0.2 imports IPython without declaring it: record the declared installation,
     # then add what the import needs.
     check = sh(env_python(root, "finesse"), "-c", "import finesse")
@@ -173,7 +184,7 @@ def worker(args, tool, mode, *options, threads="all", timeout=None, rss_cap_gb=N
     """Run ``compare_worker.py`` in the tool's environment.  Returns the ``ROW`` it printed, or a
     row with ``error`` (and the phases reached) when it failed, timed out or outgrew the RSS cap."""
     python, env = tool_env(args, tool, threads)
-    name = "difo" if tool == "tools" else tool
+    name = "difo" if tool in ("tools", "difo-jax") else tool
     command = [python, WORKER, mode, "--tool", name, *map(str, options)]
     lock = open(LOCK, "a") if locked else None
     if lock:
@@ -325,6 +336,16 @@ def run(args):
             raise SystemExit(f"{tool}: the environment does not work")
         if tool == "difo" and (info.get("native_kernel") is not True or "differometor" in info):
             raise SystemExit("difo: expected the standalone wheel with its native kernel")
+        if tool == "difo":
+            if "jax" in info:
+                raise SystemExit("difo: the core environment includes JAX. Recreate it with envs --fresh.")
+            if any(kind in args.kinds for kind in ("jit", "batch-jax")):
+                extra = worker(args, "difo-jax", "probe", locked=not args.no_lock)
+                if "jax" not in extra or "error" in extra or extra.get("native_kernel") is not True:
+                    raise SystemExit(f"difo[jax]: the JAX environment does not work: {extra}")
+                info["jax_extra"] = extra
+                with open(os.path.join(root, "probe-difo.json"), "w") as handle:
+                    json.dump(info, handle, indent=1)
         for row in read_raw(root, tool):
             if row["label"] == label[tool]:
                 key = (tool, row["case"], row["points"], row["threads"], row["kind"])
@@ -339,12 +360,12 @@ def run(args):
         for rep in range(max(args.reps, args.batch_reps)):
             for tool in args.tools:
                 for kind in KINDS[tool]:
-                    if kind not in args.kinds or (kind == "batch" and points not in args.batch_points):
+                    if kind not in args.kinds or (kind in BATCH_KINDS and points not in args.batch_points):
                         continue
                     if f"{tool}:{kind}:{points}" in args.skip:
                         continue
                     key = (tool, case, points, threads, kind)
-                    wanted = args.batch_reps if kind == "batch" else args.reps
+                    wanted = args.batch_reps if kind in BATCH_KINDS else args.reps
                     if key in capped or key in failed or done.get(key, 0) >= wanted or rep >= wanted:
                         continue
                     options = ["--case", case, "--points", points, "--kind", kind, "--batch", args.batch]
@@ -353,9 +374,11 @@ def run(args):
                         options += ["--recipes", os.path.join(root, "recipes")]
                         options += ["--gradient"] if kind == "eager" else []
                         options += ["--pool", os.cpu_count()] if kind == "batch" and threads == "all" else []
+                    if tool == "difo" and kind == "eager":
+                        options += ["--gradient"]
                     row = worker(
                         args,
-                        tool,
+                        "difo-jax" if tool == "difo" and kind in ("jit", "batch-jax") else tool,
                         "session",
                         *options,
                         threads=threads,
@@ -427,7 +450,7 @@ def main():
     parser.add_argument("--cases", nargs="+", default=[])
     parser.add_argument("--points", nargs="+", type=int, default=[100, 1000])
     parser.add_argument("--batch-points", nargs="+", type=int, default=[100])
-    parser.add_argument("--kinds", nargs="+", default=["eager", "jit", "batch"])
+    parser.add_argument("--kinds", nargs="+", default=["eager", "jit", *BATCH_KINDS])
     parser.add_argument("--threads", nargs="+", default=["1", "all"], choices=("1", "all"))
     parser.add_argument("--reps", type=int, default=5, help="fresh processes per eager and jit cell")
     parser.add_argument("--batch-reps", type=int, default=5, help="fresh processes per batch cell")

@@ -25,7 +25,8 @@ from compare_metrics import (
 
 FEATURES = [
     ("Carrier, signal sidebands, optomechanics, quantum noise", "yes", "yes", "yes"),
-    ("Reverse-mode automatic differentiation", "yes (JAX)", "yes (JAX)", "no: finite differences, N + 1 runs"),
+    ("Reverse-mode gradients", "yes (native adjoint with output cotangents, or JAX)",
+     "yes (JAX)", "finite differences, N + 1 runs"),
     ("`jit` / `vmap` batching of designs", "yes", "yes", "no: loop, `Series` of actions, or processes"),
     ("GPU", "through JAX (`configure(device=\"gpu\")`); not run here", "through JAX; not run here", "no"),
     ("Native compiled kernel", "{native}", "no (XLA-compiled JAX programs)", "yes (Cython, KLU)"),
@@ -109,7 +110,7 @@ def features(data):
     else:
         native = "optional C++ kernel (not loaded in this run)"
     free = [c.get("jax_free_eager") for c in cells if "jax_free_eager" in c]
-    nojax = "yes: concrete `simulate` calls" if free and all(free) else "no"
+    nojax = "yes: simulation, batches and adjoint" if free and all(free) else "no"
     errors = [row.get("difo", {}).get("sensitivity") for row in data.get("accuracy", {}).values()]
     errors = [e for e in errors if e is not None]
     physics = "default model"
@@ -131,7 +132,8 @@ def page(data, title, intro):
         if load
         else ""
     )
-    jax = versions.get("difo", {}).get("jax")
+    difo_version = versions.get("difo", {})
+    jax = difo_version.get("jax_extra", difo_version).get("jax")
     out += [
         f"Machine: {m.get('cpu')} ({m.get('performance_cores')} performance + {m.get('efficiency_cores')} efficiency cores, "
         f"{m.get('memory_gb')} GB), {m.get('os')}, Python {versions.get('difo', {}).get('python')}. "
@@ -230,8 +232,9 @@ def page(data, title, intro):
         "",
         "## Gradient",
         "",
-        "Value and gradient of the mean log sensitivity with respect to every optimized parameter. difo and "
-        "differometor: `jit(value_and_grad)`, warm. Finesse has no automatic differentiation; its column is a "
+        "Value and gradient of the mean log sensitivity with respect to every optimized parameter. difo uses the "
+        "faster of its native adjoint and `jit(value_and_grad)`. The native path evaluates the same objective "
+        "with NumPy and supplies its analytical cotangents. differometor uses `jit(value_and_grad)`. Finesse uses a "
         "forward-difference gradient, N + 1 runs with one parameter changed in each, measured in full.",
         "",
         report.grid(report.gradient),
@@ -242,8 +245,9 @@ def page(data, title, intro):
         "",
         "## Batched throughput",
         "",
-        f"Designs per second for a batch of {method['batch']} designs, 100 points. difo and differometor: "
-        "`jit(vmap(...))`. Finesse: the fastest of a loop over the designs, one `Series` of `Change` + `Xaxis` actions "
+        f"Designs per second for a batch of {method['batch']} designs, 100 points. difo uses the faster of "
+        "native batching and `jit(vmap(...))`. Native batching groups designs to bound live optical outputs. "
+        "differometor uses `jit(vmap(...))`. Finesse uses the fastest of a loop over the designs, one `Series` of `Change` + `Xaxis` actions "
         "(where Finesse can change the parameters inside one run), and, with all threads, a pool of "
         f"{m.get('cpus')} processes with one model each.",
         "",
@@ -257,7 +261,8 @@ def page(data, title, intro):
         "",
         "## Memory",
         "",
-        "Peak resident set size since process start (`ru_maxrss`).",
+        "Peak resident set size since process start (`ru_maxrss`). Each memory cell uses the lowest peak "
+        "of the completed paths for that workload. A timing cell can use a different path. Raw cells record both paths.",
         "",
         "### After warm evaluations",
         "",
@@ -267,20 +272,20 @@ def page(data, title, intro):
         "",
         report.grid(lambda c: memory(c.get("grad_rss_mb")), threads=("all",)),
         "",
-        f"### After a batch of {method['batch']} gradients (Finesse: evaluations)",
+        f"### After a batch of {method['batch']} evaluations",
         "",
         report.grid(
-            lambda c: (
-                memory(c.get("batch_grad_rss_mb", c.get("batch_rss_mb")))
-                if c.get("batch_grad_rss_mb", c.get("batch_rss_mb"))
-                else report.missing(c, "batch")
-            ),
+            lambda c: memory(c.get("batch_rss_mb")) if c.get("batch_rss_mb") else report.missing(c, "batch"),
             threads=("all",),
             points=[100],
         ),
         "",
         "Finesse reports the parent process peak. Pool workers also use memory "
         "when the table selects the process pool.",
+        "",
+        f"### After a batch of {method['batch']} gradients",
+        "",
+        report.grid(lambda c: memory(c.get("batch_grad_rss_mb")), threads=("all",), points=[100]),
         "",
         "## CPU seconds",
         "",
@@ -372,8 +377,9 @@ def page(data, title, intro):
             for tool, row in checks.get("loss_agreement", {}).items()
         ],
         f"- **Fresh processes.** Each session starts a new process in the tool's virtual environment. "
-        f"Cold and warm results use medians across {method['reps']} processes ({method['batch_reps']} for batches). "
-        f"Warm results also take the median of at least {method['warm_reps']} calls within each process. "
+        f"Cold and warm results use medians across at least {method['reps']} fresh processes "
+        f"({method['batch_reps']} for batches). Warm results take the median of at least "
+        f"{method['warm_reps']} calls within each process. The raw data records sample counts. "
         "Finesse runs one full numerical gradient per process. An import probe runs first to populate bytecode caches.",
         '- **Threads.** "1 thread" sets `DIFO_NATIVE_THREADS`, `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`, `MKL_NUM_THREADS`, '
         '`VECLIB_MAXIMUM_THREADS` to 1 and `XLA_FLAGS=--xla_cpu_multi_thread_eigen=false`; "all threads" sets nothing. '
@@ -382,8 +388,8 @@ def page(data, title, intro):
         "minutes is stopped and reported as such. A worker killed by the operating system is marked SIGKILL.",
         "- **Coverage.** Both grids have eager and jitted measurements where the tool supports them. "
         "The 128-design batches use 100 points. The long-grid differometor measurements use its jitted path.",
-        "- **Installation.** The difo environment uses a wheel built from the named checkout. The worker checks that its "
-        "native library loads and that differometor is absent from this environment.",
+        "- **Installation.** Both difo environments use the same wheel. The core environment serves eager and native batch "
+        "sessions. The `jax` extra serves JIT sessions. The install table measures the core environment.",
         "",
         "## Caveats",
         "",

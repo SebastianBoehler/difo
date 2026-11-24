@@ -132,7 +132,8 @@ def reader(df, xp, arrays, ports):
 
 def session(args):
     marks = Marks()
-    df, setups = load(args.tool, jax_first=args.kind != "eager")
+    native = args.tool == "difo" and args.kind in ("eager", "batch")
+    df, setups = load(args.tool, jax_first=args.kind != "eager" and not native)
     marks("import")
     import compare_cases as C
     import numpy as np
@@ -159,6 +160,25 @@ def session(args):
         row["warm"] = repeat(call, X, *timing)
         row["warm_loss"] = log_mean(call(X[0])[3])
         marks("warm", result=row["warm"])
+        if native and args.gradient:
+            from compare_native import check_gradient
+
+            loss = df.losses.MeanLogSensitivity(ports)
+
+            def value_and_grad(x):
+                return df.value_and_grad(loss, x, arrays)
+
+            value, gradient = value_and_grad(x0)
+            marks("grad_first")
+            check_gradient(args.case, value, gradient)
+            row.update(grad_loss=float(value), grad_norm=float(np.linalg.norm(gradient)))
+            row["grad"] = repeat(value_and_grad, X, *timing)
+            marks("grad", result=row["grad"])
+    elif native:
+        from compare_native import batch_session
+
+        batches = [C.designs(x0, props, args.batch, seed=10 + k) for k in range(max(2, min(args.max_reps, 8)))]
+        row.update(batch_session(args, df, arrays, ports, batches, marks, repeat, timing))
     else:
         import jax
         import jax.numpy as jnp
@@ -764,7 +784,7 @@ def probe(args):
             native_kernel=_native.available(),
             module_file=difo.__file__,
         )
-    if args.tool in ("difo", "differometor"):
+    if "jax" in row:
         import jax
 
         row["jax_devices"] = [str(d) for d in jax.devices()]
@@ -777,7 +797,7 @@ def main():
     parser.add_argument("--tool", default="difo", choices=("difo", "differometor", "finesse"))
     parser.add_argument("--case", default="aligo")
     parser.add_argument("--points", type=int, default=100)
-    parser.add_argument("--kind", default="eager", choices=("eager", "jit", "batch"))
+    parser.add_argument("--kind", default="eager", choices=("eager", "jit", "batch", "batch-jax"))
     parser.add_argument("--batch", type=int, default=128)
     parser.add_argument("--reps", type=int, default=5, help="least number of warm repeats")
     parser.add_argument("--max-reps", type=int, default=25)

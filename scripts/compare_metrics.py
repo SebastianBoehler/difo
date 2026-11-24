@@ -31,7 +31,7 @@ def read_rows(root, tool, label=None):
 
 def cell(rows, tool, batch, reps, batch_reps):
     """Every reported number of one (tool, case, points, threads)."""
-    kinds = {kind: [r for r in rows if r["kind"] == kind] for kind in ("eager", "jit", "batch")}
+    kinds = {kind: [r for r in rows if r["kind"] == kind] for kind in ("eager", "jit", "batch", "batch-jax")}
     good = {kind: [r for r in found if "error" not in r] for kind, found in kinds.items()}
 
     def phase(found, name, field):
@@ -49,6 +49,7 @@ def cell(rows, tool, batch, reps, batch_reps):
     eager = good["eager"] if len(good["eager"]) >= reps else []
     jit = good["jit"] if len(good["jit"]) >= reps else []
     batched = good["batch"] if len(good["batch"]) >= batch_reps else []
+    batched_jax = good["batch-jax"] if len(good["batch-jax"]) >= batch_reps else []
     out["loss"] = med([r.get("loss") for r in eager or jit])
     out.update(
         import_s=phase(eager or jit, "import", "wall_s"),
@@ -68,7 +69,10 @@ def cell(rows, tool, batch, reps, batch_reps):
         out[f"{key}_{unit}"] = known[path]
         out[f"{key}_path"] = path
         out[f"{key}_by_path"] = known
-        out[f"{key}_rss_mb"] = phase(paths[path], source, "peak_rss_mb")
+        rss = {k: phase(paths[k], source, "peak_rss_mb") for k in known}
+        lean = min(rss, key=rss.get)
+        out[f"{key}_rss_mb"] = rss[lean]
+        out[f"{key}_rss_path"] = lean
         if key == "first":
             out["first_cpu_s"] = phase(paths[path], "first", "cpu_since_start_s")
             out["first_samples_s"] = sorted(
@@ -101,21 +105,38 @@ def cell(rows, tool, batch, reps, batch_reps):
         if failed:
             out["batch_series_error"] = failed[0]
     else:
-        if warm(jit, "grad"):
+        gradients = {k: warm(v, "grad") for k, v in paths.items() if warm(v, "grad") is not None}
+        if gradients:
+            path = min(gradients, key=gradients.get)
+            rss = {k: phase(paths[k], "grad", "peak_rss_mb") for k in gradients}
+            lean = min(rss, key=rss.get)
+            selected = paths[path]
             out.update(
-                grad_ms=warm(jit, "grad"),
-                grad_cpu_ms=warm(jit, "grad", "cpu_ms"),
+                grad_ms=gradients[path],
+                grad_cpu_ms=warm(selected, "grad", "cpu_ms"),
                 grad_compile_s=phase(jit, "grad_first", "wall_s"),
-                grad_method="reverse-mode autodiff",
-                grad_rss_mb=phase(jit, "grad", "peak_rss_mb"),
-                grad_samples_ms=sorted(r["grad"]["ms"] for r in jit if "grad" in r),
+                grad_method="JAX reverse-mode autodiff" if path == "jit" else "native adjoint",
+                grad_path=path,
+                grad_by_path=gradients,
+                grad_rss_mb=rss[lean],
+                grad_rss_path=lean,
+                grad_samples_ms=sorted(r["grad"]["ms"] for r in selected if "grad" in r),
             )
+        paths = {"jax": batched} if tool == "differometor" else {"native": batched, "jax": batched_jax}
         for name in ("batch", "batch_grad"):
-            value = warm(batched, name)
-            if value:
-                out[f"{name}_per_s"] = batch / value * 1e3
-                out[f"{name}_cpu_ms"] = warm(batched, name, "cpu_ms")
-                out[f"{name}_rss_mb"] = phase(batched, name, "peak_rss_mb")
+            timings = {k: warm(v, name) for k, v in paths.items() if warm(v, name) is not None}
+            if timings:
+                path = min(timings, key=timings.get)
+                rss = {k: phase(paths[k], name, "peak_rss_mb") for k in timings}
+                lean = min(rss, key=rss.get)
+                out[f"{name}_per_s"] = batch / timings[path] * 1e3
+                out[f"{name}_by_path"] = {k: batch / v * 1e3 for k, v in timings.items()}
+                out[f"{name}_cpu_ms"] = warm(paths[path], name, "cpu_ms")
+                out[f"{name}_path"] = path
+                out[f"{name}_rss_mb"] = rss[lean]
+                out[f"{name}_rss_path"] = lean
+        if tool == "difo" and batched:
+            out["batch_chunk"] = med([r.get("batch_chunk") for r in batched])
         flags = [r.get("native_kernel_loaded") for r in eager]
         if tool == "difo" and flags:
             out["native_eager"] = all(flags)
