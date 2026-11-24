@@ -64,4 +64,7 @@ int difo_run_forward(void* context, int batch, bool complex_params, const difo::
 int difo_run_backward(void* context, int batch, bool complex_params, const difo::Cx* p,
                  const difo::Cx* carrier, const difo::Cx* signal, const double* noise,
                  difo::Cx* gradient, bool bounded);
+int difo_sensitivity(void* context, int batch, bool complex_params, const difo::Cx* p,
+                     difo::Int first, difo::Int second, difo::Int detector,
+                     double* values, difo::Cx* gradients);
 }

@@ -20,6 +20,8 @@ class Model {
         Vec rhs, x, y, residual, work, grad_row, parameters, entries, dense_matrix;
         Vec carrier_ct, signal_ct, matrix_ct, noise_ct, selector_ct;
         Vec signal_const_ct, noise_const_ct, carrier_bar, carrier_grad;
+        Vec loss_signal;
+        std::vector<double> loss_noise;
         Signal streamed_signal;
         Carrier streamed_carrier;
         Entries::Hoisted signal_parts, noise_parts;  // of the design in run() or reverse()
@@ -36,6 +38,13 @@ class Model {
     struct Lane {
         State state;
         Workspace scratch;
+    };
+    struct Readout {
+        Int first, second, detector;
+        double sum = 0;
+
+        void cotangents(Workspace& w, const Signal& signal, const Carrier& carrier,
+                        Cx* c_bar, Int nc, Int ns, Int nd, Int rows);
     };
     struct CachedBatch {
         const Model* owner = nullptr;
@@ -78,12 +87,14 @@ class Model {
     void solve_carrier(Workspace& scratch, const Carrier& st, const Cx* rhs, Cx* x,
                        Trans trans = normal) const;
     void reverse(const State& st, Workspace& w, const Cx* ct_c, const Cx* ct_sig,
-                 const double* ct_noise, Cx* p_bar, bool cx, const Cx* stream = nullptr) const;
+                 const double* ct_noise, Cx* p_bar, bool cx, const Cx* stream = nullptr,
+                 Readout* readout = nullptr) const;
+    void prepare_stream(Lane& lane, const Cx* p, bool cx) const;
     void reverse_stream(Lane& lane, const Cx* p, const Cx* ct_c, const Cx* ct_sig,
                         const double* ct_noise, Cx* p_bar, bool cx) const;
     void reverse_carrier(Workspace& w, const Carrier& st, const Cx* c_bar, Cx* p_bar, bool cx) const;
     void reverse_signal(const State& state, Workspace& w, const Signal& st, const Carrier& cst,
-                        const Cx* ct_sig, const double* ct_noise, Cx* c_bar, Int row) const;
+                        const Cx* ct_sig, const double* ct_noise, Cx* c_bar, Int stride) const;
     void signal_parameters(Vec& p, const Carrier& cst, Int row, bool cx) const;
     void copy_outputs(const State& state, Cx* carrier, Cx* signal, double* noise) const;
     void copy_carrier(const Carrier& carrier, Int row, Cx* out) const;
@@ -96,5 +107,7 @@ public:
                  bool retain, bool bounded);
     void backward(int batch, bool cx, const Cx* p, const Cx* ct_c, const Cx* ct_sig,
                   const double* ct_noise, Cx* gradient, bool bounded);
+    void sensitivity(int batch, bool cx, const Cx* p, Int first, Int second, Int detector,
+                     double* values, Cx* gradients);
 };
 }

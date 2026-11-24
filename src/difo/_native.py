@@ -90,6 +90,8 @@ def _bind(path):
     lib.difo_run_forward.restype = C.c_int
     lib.difo_run_backward.argtypes = [_Ptr, _Int, C.c_bool, *([_Ptr] * 5), C.c_bool]
     lib.difo_run_backward.restype = C.c_int
+    lib.difo_sensitivity.argtypes = [_Ptr, _Int, C.c_bool, _Ptr, _Int, _Int, _Int, _Ptr, _Ptr]
+    lib.difo_sensitivity.restype = C.c_int
     return lib
 
 
@@ -205,3 +207,21 @@ class Context:
         return (
             grad.astype(p.dtype, copy=False) if np.iscomplexobj(p) else np.ascontiguousarray(grad.real, dtype=p.dtype)
         )
+
+    def sensitivity(self, p0, first, second, detector):
+        p, params, batch = self._parameters(p0)
+        values = np.empty(p.shape[:-1], dtype=np.float64)
+        grad = np.empty(p.shape, dtype=np.complex128)
+        if self.lib.difo_sensitivity(
+            self.handle,
+            batch,
+            np.iscomplexobj(p),
+            params.ctypes.data,
+            first,
+            second,
+            detector,
+            values.ctypes.data,
+            grad.ctypes.data,
+        ):
+            raise RuntimeError(self.lib.difo_error().decode())
+        return values, grad

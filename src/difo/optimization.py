@@ -1,8 +1,12 @@
 """Concrete NumPy API for optical optimization."""
 
+from functools import partial
+from operator import index
+
 import numpy as np
 
 from . import _host
+from .losses import MeanLogSensitivity
 
 
 def _batch_forward(x, arrays, retain):
@@ -72,9 +76,35 @@ def value_and_grad(loss, x, arrays):
     independently and returns one value per design.
     """
     x = np.asarray(x)
+    if type(loss) is MeanLogSensitivity and x.ndim and x.dtype.kind in "fc":
+        result = _sensitivity(loss, x, arrays)
+        if result is not None:
+            return result
     outputs, pullback = vjp(x, arrays)
     value, cotangents = loss(*outputs)
     value = np.asarray(value)
     if value.shape != x.shape[:-1] or value.dtype.kind not in "fiu":
         raise ValueError("The loss must return one real value per design")
     return value, pullback(cotangents)
+
+
+def _sensitivity(loss, x, arrays):
+    front = _host.front(arrays)
+    native = front.context._native
+    if native is None or isinstance(loss.noise_detector, (bool, np.bool_)):
+        return None
+    try:
+        detector = index(loss.noise_detector)
+        ports = tuple(map(index, loss.ports))
+    except TypeError:
+        return None
+    if not (
+        1 <= len(ports) <= 2 and all(-native.nc <= i < native.nc for i in ports) and -native.D <= detector < native.D
+    ):
+        return None
+    first = ports[0] % native.nc
+    second = ports[1] % native.nc if len(ports) == 2 else -1
+    row, states = front.row(x)
+    solve = partial(native.sensitivity, first=first, second=second, detector=detector % native.D)
+    (value, gradient), _ = _host._solve_row(solve, row, not np.iscomplexobj(x))
+    return value, front.transpose(x, states, gradient)

@@ -85,6 +85,26 @@ def test_native_batch_gradient_matches_jax():
     np.testing.assert_allclose(gradient, ref_grad, rtol=1e-8, atol=1e-8)
 
 
+@pytest.mark.parametrize("changing", [("f", "frequency"), ("bs", "tuning")])
+@pytest.mark.parametrize("dtype", [np.float64, np.complex128])
+def test_mean_log_sensitivity_reuses_the_current_sweep_factor(changing, dtype):
+    setup, pairs = difo.setups.voyager()
+    sweep = np.geomspace(20, 5000, 73) if changing[0] == "f" else np.linspace(0.05, 0.6, 73)
+    arrays, ports, *_ = difo.run_build_step(setup, [changing], sweep, pairs)
+    x = np.asarray(difo.initial_parameters(arrays)).real.astype(dtype)
+    arrays.pop("optimized_parameters")
+    designs = np.stack((x, x * (1 - 1e-6)))[None, ...]
+    loss = difo.losses.MeanLogSensitivity(np.asarray(ports).ravel(), noise_detector=-1)
+
+    for parameters in (x, designs):
+        value, gradient = difo.value_and_grad(loss, parameters, arrays)
+        outputs, pullback = difo.vjp(parameters, arrays)
+        expected_value, cotangents = loss(*outputs)
+        assert gradient.dtype == dtype
+        np.testing.assert_allclose(value, expected_value, rtol=1e-12)
+        np.testing.assert_allclose(gradient, pullback(cotangents), rtol=1e-8, atol=1e-8)
+
+
 def test_long_frequency_sweep_gradients_match_short_sweep():
     setup, pairs, *_ = difo.setups.uifo(size=4, random=True, random_seed=2)
     frequencies = np.geomspace(20, 5000, 1000)

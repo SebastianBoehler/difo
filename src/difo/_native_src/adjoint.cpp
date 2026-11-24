@@ -4,7 +4,7 @@
 
 namespace difo {
 void Model::reverse_signal(const State& state, Workspace& w, const Signal& st, const Carrier& cst,
-                           const Cx* ct_sig, const double* ct_noise, Cx* c_bar, Int row) const {
+                           const Cx* ct_sig, const double* ct_noise, Cx* c_bar, Int stride) const {
     // Transposes follow JAX's bilinear cotangent convention. The noise forward
     // solves use S^H, so their adjoints use S^T and conj(S), respectively.
     w.rhs.resize(ns);
@@ -17,7 +17,7 @@ void Model::reverse_signal(const State& state, Workspace& w, const Signal& st, c
     auto& lam = w.x;
     auto& mu = w.y;
     for (Int d = 0; d < nd; ++d) {
-        const double t = st.noise[d] > 0 ? ct_noise[d * sweep_rows + row] * noise_scale / st.noise[d] : 0;
+        const double t = st.noise[d] > 0 ? ct_noise[d * stride] * noise_scale / st.noise[d] : 0;
         if (t == 0) continue;
         const Cx* sel = cst.selectors.data() + d * ns;
         const Cx* cv = st.covariance.data() + d * ns;
@@ -39,7 +39,7 @@ void Model::reverse_signal(const State& state, Workspace& w, const Signal& st, c
         }
         s.add_outer(w.matrix_ct, weights, mu.data(), -1, true);
     }
-    for (Int i = 0; i < ns; ++i) w.rhs[i] = ct_sig[i * sweep_rows + row];
+    for (Int i = 0; i < ns; ++i) w.rhs[i] = ct_sig[i * stride];
     if (std::any_of(w.rhs.begin(), w.rhs.end(), [](Cx v) { return v != Cx{}; })) {
         signal_lu.solve(s, st.factor, w.rhs.data(), lam.data(), w.work, transpose);
         s.add_outer(w.matrix_ct, lam.data(), st.solution.data(), -1);
@@ -83,13 +83,17 @@ void Model::reverse_carrier(Workspace& w, const Carrier& st, const Cx* c_bar, Cx
 }
 
 void Model::reverse(const State& state, Workspace& w, const Cx* ct_c, const Cx* ct_sig,
-                    const double* ct_noise, Cx* p_bar, bool cx, const Cx* stream) const {
+                    const double* ct_noise, Cx* p_bar, bool cx, const Cx* stream, Readout* readout) const {
     const auto& carriers = state.carriers;
     const auto& signals = state.signals;
     std::fill_n(p_bar, np, Cx{});
-    w.carrier_bar.resize(std::size_t(nc_rows) * nc);
-    for (Int j = 0; j < nc; ++j)
-        for (Int r = 0; r < nc_rows; ++r) w.carrier_bar[r * nc + j] = ct_c[j * nc_rows + r];
+    if (readout) {
+        w.carrier_bar.assign(std::size_t(nc_rows) * nc, {});
+    } else {
+        w.carrier_bar.resize(std::size_t(nc_rows) * nc);
+        for (Int j = 0; j < nc; ++j)
+            for (Int r = 0; r < nc_rows; ++r) w.carrier_bar[r * nc + j] = ct_c[j * nc_rows + r];
+    }
 
     if (share_entries) {
         w.signal_const_ct.assign(signal_base.size(), {});
@@ -107,7 +111,12 @@ void Model::reverse(const State& state, Workspace& w, const Cx* ct_c, const Cx* 
         if (stream) run_signal(state, w, w.streamed_signal, carrier, r, cx);
         const auto& st = stream ? w.streamed_signal : signals[r];
         auto* c_bar = w.carrier_bar.data() + cidx * nc;
-        reverse_signal(state, w, st, carrier, ct_sig, ct_noise, c_bar, r);
+        if (readout) {
+            readout->cotangents(w, st, carrier, c_bar, nc, ns, nd, sweep_rows);
+            reverse_signal(state, w, st, carrier, w.loss_signal.data(), w.loss_noise.data(), c_bar, 1);
+        } else {
+            reverse_signal(state, w, st, carrier, ct_sig + r, ct_noise + (nd ? r : 0), c_bar, sweep_rows);
+        }
 
         signal_parameters(w.parameters, carrier, r, cx);
         w.grad_row.assign(np, {});
@@ -152,15 +161,19 @@ void Model::reverse(const State& state, Workspace& w, const Cx* ct_c, const Cx* 
     for (Int i = 0; i < np; ++i) p_bar[i] += w.grad_row[i];
 }
 
-void Model::reverse_stream(Lane& lane, const Cx* p, const Cx* ct_c, const Cx* ct_sig,
-                           const double* ct_noise, Cx* p_bar, bool cx) const {
+void Model::prepare_stream(Lane& lane, const Cx* p, bool cx) const {
     auto& [state, w] = lane;
     prepare(state, p);
     state.carriers.resize(1);
     state.signals.resize(1);
     run_carrier(state, w, state.carriers[0], p, 0, cx);
     prepare_entries(state, w, state.carriers[0], cx);
-    reverse(state, w, ct_c, ct_sig, ct_noise, p_bar, cx, p);
+}
+
+void Model::reverse_stream(Lane& lane, const Cx* p, const Cx* ct_c, const Cx* ct_sig,
+                           const double* ct_noise, Cx* p_bar, bool cx) const {
+    prepare_stream(lane, p, cx);
+    reverse(lane.state, lane.scratch, ct_c, ct_sig, ct_noise, p_bar, cx, p);
 }
 
 }

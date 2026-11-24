@@ -291,6 +291,10 @@ def _forward(context, row, real, *, retain=False):
     solve = context.forward
     if context._native is not None:
         solve = partial(context._native.forward, retain=retain, bounded=True)
+    return _solve_row(solve, row, real)
+
+
+def _solve_row(solve, row, real):
     if real and not row.imag.any():
         real_row = np.ascontiguousarray(row.real)
         try:

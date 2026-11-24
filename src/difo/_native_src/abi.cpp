@@ -48,3 +48,12 @@ extern "C" int difo_run_backward(void* context, int batch, bool cx, const Cx* p,
         return 0;
     });
 }
+
+extern "C" int difo_sensitivity(void* context, int batch, bool cx, const Cx* p,
+                                 difo::Int first, difo::Int second, difo::Int detector,
+                                 double* values, Cx* gradients) {
+    return checked(1, [&] {
+        static_cast<Model*>(context)->sensitivity(batch, cx, p, first, second, detector, values, gradients);
+        return 0;
+    });
+}
