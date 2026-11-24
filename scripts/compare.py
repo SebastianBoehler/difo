@@ -301,7 +301,11 @@ def labels(args):
 
 
 def hit_limit(row):
-    return row["error"].startswith(("exceeded the ", "timeout after "))
+    error = row["error"]
+    return (
+        error.startswith(("exceeded the ", "timeout after "))
+        or error == f"worker exited with status {-signal.SIGKILL} and no result"
+    )
 
 
 def run(args):

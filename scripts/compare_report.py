@@ -379,7 +379,7 @@ def page(data, title, intro):
         '`VECLIB_MAXIMUM_THREADS` to 1 and `XLA_FLAGS=--xla_cpu_multi_thread_eigen=false`; "all threads" sets nothing. '
         "The CPU-seconds tables show process CPU use. The single-thread settings limit numerical runtimes without pinning a core.",
         f"- **Limits.** A session that exceeds {method['rss_cap_gb']:g} GiB of resident memory or {method['timeout_s'] / 60:.0f} "
-        "minutes is stopped and reported as such; nothing is extrapolated.",
+        "minutes is stopped and reported as such. A worker killed by the operating system is marked SIGKILL.",
         "- **Coverage.** Both grids have eager and jitted measurements where the tool supports them. "
         "The 128-design batches use 100 points. The long-grid differometor measurements use its jitted path.",
         "- **Installation.** The difo environment uses a wheel built from the named checkout. The worker checks that its "

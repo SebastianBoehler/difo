@@ -220,6 +220,8 @@ class Report:
             return f"> {cap} GiB"
         if "timeout" in reason:
             return f"> {self.data['method']['timeout_s'] / 60:.0f} min"
+        if reason == "worker exited with status -9 and no result":
+            return "killed (SIGKILL)"
         return "failed"
 
     def first(self, c):
