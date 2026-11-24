@@ -401,9 +401,9 @@ JAX assembly's rounding again (conditioning 2e-6).
 
 ### Cost
 
-Paired fresh processes, warm medians of 3 rounds, Apple M4 Max, under the shared benchmark lock
+Paired fresh processes, warm medians of 3 rounds, Apple M4 Max, one benchmark at a time
 (`scripts/accuracy_cost.py`). Native kernel against the same kernel with one compensated
-refinement step per solve and plain noise sums (`t3/native-beats-jax` at `1208e07`, the
+refinement step per solve and plain noise sums (`1208e07`, the
 kernel this work starts from):
 
 | case | eager 100 f | gradient 100 f | eager 1000 f | gradient 1000 f | batch of 32, gradient |

@@ -64,9 +64,11 @@ Same model, different schedule. Per setup and evaluation:
 7. **Float64 views for all complex indexing.** XLA:GPU serialises scatters of elements
    wider than 64 bits. Every complex gather and scatter (including autodiff transposes) is
    done on a `(re, im)` float64 view.
-8. **Iterative refinement.** The carrier solve gets 3 float64 refinement steps against
-   its LU, and every Schur-core solve gets 2 (with the sparse matvec). Both are wrapped so
-   that the gradient also goes through refined solves.
+8. **Iterative refinement.** The carrier solve and the signal and noise solves are refined
+   on a double-double (compensated) residual until no component moves by more than a unit
+   roundoff, with the LU of the carrier system and the factors of S as the inner solvers.
+   Both are wrapped so that the gradient also goes through refined solves
+   ([accuracy.md](accuracy.md)).
 
 The only fallback is the dense LU. `health.screen` measures the static-pivot backward error
 (gate 1e-12) and the pivot growth (gate 1e8) at random, saturated and caller-supplied
@@ -84,9 +86,10 @@ Engines:
 | `"dense"` | dense partially pivoted LU of the Schur system | the fallback; slower (CPU batch 8: 4.0 s vs 0.33 s) |
 | `"auto"` | runs `difo.health.screen` (≈3 min on CPU) and picks `"dense"` if it fails | when you want the build-time check |
 
-Both engines run 3 refinement steps on the carrier solve (`carrier_refine=3`) and 2 on
-every Schur-core solve (`core_refine=2`). That includes the transposed solves of implicit
-differentiation.
+Both kinds refine the carrier solve (`carrier_refine=3`) and the signal system
+(`core_refine=2`) on a compensated residual until settled, including the transposed solves
+of implicit differentiation. `core_refine=1` (one float64 step per Schur-core solve) and `0`
+are faster and less accurate.
 
 ### Experimental round-3 engines
 

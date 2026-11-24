@@ -55,7 +55,7 @@ KINDS = {
 BATCH_KINDS = ("batch", "batch-jax")
 SPECS = {"differometor": ["differometor==0.0.5"], "finesse": ["finesse==3.0.2"]}
 PYTHON = "3.12"
-LOCK = "/tmp/feyer-bench.lock"
+LOCK = "/tmp/difo-bench.lock"
 # One thread: the switches each numerical runtime reads (BLAS, OpenMP, XLA's Eigen pool; this
 # package's kernel follows the XLA and OpenMP ones).  macOS has no CPU affinity, so the CPU
 # seconds next to every wall time show what a process really used.
@@ -188,7 +188,7 @@ def worker(args, tool, mode, *options, threads="all", timeout=None, rss_cap_gb=N
     command = [python, WORKER, mode, "--tool", name, *map(str, options)]
     lock = open(LOCK, "a") if locked else None
     if lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)  # the lock `lockf -k /tmp/feyer-bench.lock` takes
+        fcntl.flock(lock, fcntl.LOCK_EX)  # the lock `lockf -k /tmp/difo-bench.lock` takes
     process = None
     try:
         load = os.getloadavg()[0]

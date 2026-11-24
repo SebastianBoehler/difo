@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="difo: differentiable interferometer simulation" width="100%">
+  <img src="https://raw.githubusercontent.com/SebastianBoehler/difo/main/docs/assets/banner.svg" alt="difo: differentiable interferometer simulation" width="100%">
 </p>
 
 **difo** is a fast, differentiable frequency-domain simulator for laser interferometers. It
@@ -14,11 +14,11 @@ on the CPU with a native C++ kernel or on a GPU. Its optical model is checked ag
 pip install difo
 ```
 
-Python 3.11–3.13. The core install uses NumPy and builds the C++ kernel when a compiler is available.
-Install `difo[jax]` for JAX transforms, GPU support, or the JAX engine on systems without a native kernel.
-Automatic device and batch settings are described in [Options](docs/options.md).
-Until the first PyPI release:
-`pip install "difo @ git+https://github.com/SebastianBoehler/difo"`.
+Python 3.11–3.13. The core install needs only NumPy. Prebuilt wheels include the native C++ kernel; a
+source install compiles it when a C++17 compiler is available and otherwise uses the NumPy engine.
+Install `difo[jax]` for JAX transforms and GPU support (JAX has no wheels for Intel Macs).
+Automatic device and batch settings are described in [Options](https://github.com/SebastianBoehler/difo/blob/main/docs/options.md).
+The development version: `pip install "difo @ git+https://github.com/SebastianBoehler/difo"`.
 
 ## Quickstart
 
@@ -33,7 +33,7 @@ carrier, signal, noise, detectors, *_ = difo.run(setup, [("f", "frequency")], fr
 sensitivity = noise / np.abs(signal[detectors[0]])      # quantum-noise-limited
 ```
 
-Gradients and batches with the [JAX extra](docs/host.md):
+Gradients and batches with the [JAX extra](https://github.com/SebastianBoehler/difo/blob/main/docs/host.md):
 
 ```python
 import jax
@@ -66,7 +66,7 @@ values, gradients = jax.vmap(loss)(jnp.stack([x0, 1.001 * x0]))
 | Largest sensitivity error vs. extended precision | 2e-13 | 7e-11 | 2e-12 |
 | Gradient error vs. extended precision | 7e-16 | 2e-10 | 7e-1 |
 
-aLIGO strain on an Apple M4 Max CPU. Timing uses 100 frequencies and batches of 128. Accuracy uses nine frequencies. Finesse gradients use forward differences. [Full benchmarks](docs/benchmarks.md) · [Engine accuracy](docs/accuracy.md#solver-accuracy-of-every-engine)
+aLIGO strain on an Apple M4 Max CPU. Timing uses 100 frequencies and batches of 128. Accuracy uses nine frequencies. Finesse gradients use forward differences. [Full benchmarks](https://github.com/SebastianBoehler/difo/blob/main/docs/benchmarks.md) · [Engine accuracy](https://github.com/SebastianBoehler/difo/blob/main/docs/accuracy.md#solver-accuracy-of-every-engine)
 
 ## Features
 
@@ -78,18 +78,18 @@ aLIGO strain on an Apple M4 Max CPU. Timing uses 100 frequencies and batches of 
 
 ## Documentation
 
-- [How it works](docs/method.md), with the architecture diagram
-- [Benchmarks](docs/benchmarks.md), with the three-tool comparison and earlier charts
-- [Accuracy against Finesse 3](docs/accuracy.md) and [solver accuracy](docs/numerics.md)
-- [Options and GPU](docs/options.md)
-- [Plain calls and the NumPy API](docs/host.md)
-- [Migrating from differometor](docs/migrating.md)
-- [dfbench integration](docs/dfbench.md)
-- [Contributing](CONTRIBUTING.md) and the [changelog](CHANGELOG.md)
+- [How it works](https://github.com/SebastianBoehler/difo/blob/main/docs/method.md), with the architecture diagram
+- [Benchmarks](https://github.com/SebastianBoehler/difo/blob/main/docs/benchmarks.md), with the three-tool comparison and earlier charts
+- [Accuracy against Finesse 3](https://github.com/SebastianBoehler/difo/blob/main/docs/accuracy.md) and [solver accuracy](https://github.com/SebastianBoehler/difo/blob/main/docs/numerics.md)
+- [Options and GPU](https://github.com/SebastianBoehler/difo/blob/main/docs/options.md)
+- [Plain calls and the NumPy API](https://github.com/SebastianBoehler/difo/blob/main/docs/host.md)
+- [Migrating from differometor](https://github.com/SebastianBoehler/difo/blob/main/docs/migrating.md)
+- [dfbench integration](https://github.com/SebastianBoehler/difo/blob/main/docs/dfbench.md)
+- [Contributing](https://github.com/SebastianBoehler/difo/blob/main/CONTRIBUTING.md) and the [changelog](https://github.com/SebastianBoehler/difo/blob/main/CHANGELOG.md)
 
 ## Citing
 
-Please cite difo ([CITATION.cff](CITATION.cff)) together with
+Please cite difo ([CITATION.cff](https://github.com/SebastianBoehler/difo/blob/main/CITATION.cff)) together with
 [Differometor](https://github.com/artificial-scientist-lab/Differometor#citing-differometor), from
 which its optical model is derived:
 
@@ -104,6 +104,6 @@ which its optical model is derived:
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The optical components, builder and stock setups are derived from
+MIT, see [LICENSE](https://github.com/SebastianBoehler/difo/blob/main/LICENSE). The optical components, builder and stock setups are derived from
 [Differometor](https://github.com/artificial-scientist-lab/Differometor) by the Artificial
-Scientist Lab (MIT); [NOTICE](NOTICE) has the attribution.
+Scientist Lab (MIT); [NOTICE](https://github.com/SebastianBoehler/difo/blob/main/NOTICE) has the attribution.

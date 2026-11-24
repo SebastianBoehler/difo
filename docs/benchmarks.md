@@ -497,7 +497,7 @@ Largest relative deviation over 9 frequencies from the truth: Finesse's own carr
 
 ## Caveats
 
-- One machine (Apple silicon, macOS). Other agents' jobs ran on it during the measurement; the timed sessions were serialized using `/tmp/feyer-bench.lock`. Peak system loads may include other jobs. Raw per-process rows are in `compare.json`.
+- One machine (Apple silicon, macOS). Other jobs ran on it during the measurement; the timed sessions were serialized using `/tmp/difo-bench.lock`. Peak system loads may include other jobs. Raw per-process rows are in `compare.json`.
 - Finesse is a much broader tool (higher-order modes, RF modulation, control loops, a large component library). The comparison covers the plane-wave, audio-sideband physics the three tools share.
 - Finesse's "first result" builds the model through its Python API; parsing KatScript instead is the same model.
 - A balanced-homodyne readout (Voyager) has no quantum-noise detector in Finesse 3.0.2. Finesse is timed with one `qnoised` per homodyne photodiode. Its timing objective uses the first noise channel and the differential signal. Finesse holds the homodyne phase fixed.

@@ -1,4 +1,4 @@
-# Footprint and speed (branch `perf-footprint`)
+# Footprint and speed
 
 > **Update 2026-10-24.** The profile in [profile-2026-10-24.md](profile-2026-10-24.md) changed
 > the core: a static share-core proof, one carrier solve for all three setups, exact sweep
@@ -146,7 +146,7 @@ when it is deleted). Each UIFO program counts against that limit:
 
 That is about seven gradient programs per process. Past the limit, LLVM aborts the process while
 compiling ("allocateMappedMemory failed with error: Cannot allocate memory", "LLVM ERROR: Unable
-to allocate section memory!"), whatever the free RAM: on Galvani the abort came at 65,165
+to allocate section memory!"), whatever the free RAM: on a Linux x86 cluster node the abort came at 65,165
 mappings and 4.1 GB RSS of a 48 GB job. macOS has no such limit. A long-running process that
 compiles many objectives, batch sizes or option variants should spread them over processes,
 or the limit can be raised (`sysctl -w vm.max_map_count=262144`, root).
@@ -179,61 +179,13 @@ or the limit can be raised (`sysctl -w vm.max_map_count=262144`, root).
 * Full `pytest` (CPU): 69 passed, 15 skipped, 2 failed. The two failures,
   `test_band_objective_matches_differometor[...]`, fail identically on the original 6025ae7:
   dfbench 0.3.3 raises "vmap_value_and_grad() requires start_logging()". They are a pre-existing
-  test/dfbench mismatch, unrelated to this branch.
+  test/dfbench mismatch, unrelated to this change.
 
-## GPU experiments (ready to queue; not run here)
+## GPU follow-ups
 
-All commands run from the repository root with `XLA_PYTHON_CLIENT_PREALLOCATE=false`. The
-design file is the challenge repository's `designs.jsonl` (keep it private; it is read, not
-copied). Rough H100 durations are given in parentheses.
-
-**G1. Startup and cache on the GPU (~40 min).** Decides whether cluster jobs should call
-`enable_startup_caches()` with a shared `DIFO_CACHE_DIR`. It also checks that trace sharing and
-joint evaluation keep the GPU bits: compare `out_sha` across options, and between the two
-`default` runs to see GPU run-to-run determinism first.
-
-```bash
-python scripts/bench_startup.py --platform cuda --modes vg value --batches 1 2 8 \
-    --options noshare default joint cache --runs 2 --cache-dir $WORK/dff-cache \
-    --out results_startup_gpu.json
-```
-
-**G2. GPU parity of the new paths (~2 h in 6 shards).** This is the gate for keeping trace
-sharing on by default on GPU (`fastb` vs `noshare`) and for making `joint_entries` the default
-(`jointb`).
-
-```bash
-python scripts/gpu_parity.py --impls ref refin fast fastb jointb noshare dense \
-    --designs designs.jsonl --shard $I/6 --out results_parity_gpu_footprint_$I.jsonl
-```
-
-**G3. Latency at batch 1–8, the optimiser regime (~45 min).** Joint evaluation removes 700 of
-4,009 entry kernels. Under round 3's time ∝ kernels^1.53 calibration that predicts ~25 % less
-time per call at batch 1–2, if the GPU is launch-bound. `cmdbuf` checks whether CUDA graphs
-already absorb the difference.
-
-```bash
-python scripts/bench_round3.py --stages latency wrapper --xla-sets default cmdbuf \
-    --variants v1 v1-noshare v1-joint r3-root96 r3-root96-joint \
-    --latency-batches 1 2 4 8 --out results_footprint_latency_gpu.json
-```
-
-**G4. Throughput (~1 h).**
-
-```bash
-python scripts/bench_round3.py --stages speed --variants v1 v1-joint r3-root96 r3-root96-joint \
-    --batches 8 32 64 128 --out results_footprint_speed_gpu.json
-```
-
-**G5. Cache in campaign jobs.** Set `DIFO_CACHE_DIR` to a shared directory, call
-`difo.enable_startup_caches()` before building problems, and compare the first and second job's
-time to the first optimiser step. Cache entries are keyed by device kind, so H100 and A100 jobs
-keep separate executables in the same directory.
-
-**How to decide.** G2 must pass first. If G3 then shows a latency gain at batch 1–2, make
-joint the default: set `_STATE = {"enabled": True}` in `_joint.py`, then rerun `pytest` and
-`scripts/gpu_parity.py`. If G2 shows any `noshare` vs `fastb` gap beyond the gate, switch trace
-sharing off on GPU.
+Five GPU experiments were planned from here: G1 startup and cache, G2 parity of the new paths,
+G3 latency at batch 1–8, G4 throughput and G5 the cache across jobs. G1 ran on an A100; its
+results are in [profile-2026-10-24.md](profile-2026-10-24.md).
 
 ## Tests
 

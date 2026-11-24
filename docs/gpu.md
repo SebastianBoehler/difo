@@ -8,7 +8,7 @@ df.configure(device="gpu")      # or DIFO_DEVICE=gpu
 
 | value | effect |
 |---|---|
-| `"auto"` (default) | JAX's own default device. The native kernel runs on supported CPU setups ([host.md](host.md)). |
+| `"auto"` (default) | Plain calls and small concrete batches use the native kernel on the CPU ([host.md](host.md)); larger concrete batches can run on a GPU ([automatic device selection](options.md#automatic-device-selection)). Under your own `jit` or `vmap`, JAX's default device. |
 | `"gpu"` | JAX's default device becomes the first GPU. Every `simulate` call stays in JAX: no host route, and no host callbacks from the cold profiles. |
 | `"cpu"` | JAX's default device becomes the CPU. |
 
@@ -56,7 +56,7 @@ DIFO_DEVICE=gpu JAX_PLATFORMS= python scripts/bench_matrix.py \
     --workloads vmap --batch 32 --out matrix_gpu.json
 ```
 
-The option was developed on a machine without a CUDA device. Its GPU test
-(`tests/test_host.py::test_device_gpu_keeps_simulate_in_jax_on_the_gpu`) is skipped there, and
-no GPU throughput was measured for it; the H100 numbers above are the default engine's from
-October.
+The H100 numbers above are the JAX engine's from October 2026. The automatic device selection
+was calibrated on A100 and RTX 2080 Ti nodes ([options.md](options.md#automatic-device-selection)).
+The GPU test (`tests/test_host.py::test_device_gpu_keeps_simulate_in_jax_on_the_gpu`) skips
+without a GPU.

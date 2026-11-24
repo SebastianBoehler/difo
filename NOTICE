@@ -62,3 +62,9 @@ code for everything else. dfbench is an optional dependency.
 The private helper jax._src.lax.linalg.lu_solve is not used; src/difo/_linalg.py
 re-implements the LU solve from public JAX primitives (JAX: Apache License 2.0,
 Copyright The JAX Authors).
+
+The Geist typeface (scripts/data/fonts/Geist[wght].ttf, Copyright 2024 The Geist
+Project Authors, https://github.com/vercel/geist-font) is distributed under the SIL
+Open Font License, Version 1.1; the license text is in scripts/data/fonts/OFL.txt.
+scripts/make_banner.py uses it to draw the lettering of docs/assets/banner.svg and
+banner.png as outlines. The font is not part of the installed package.

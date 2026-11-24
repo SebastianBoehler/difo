@@ -6,7 +6,7 @@
 ``pair`` alternates fresh processes of the two source trees (``PYTHONPATH``) and reports the
 median of each workload over rounds: eager ``simulate``, ``value_and_grad`` of the mean log
 sensitivity, and a batch of 32 designs (``simulate_batch``, batched ``value_and_grad``).
-Run it under the shared benchmark lock (``lockf -k /tmp/feyer-bench.lock``).
+Run it under the benchmark lock (``lockf -k /tmp/difo-bench.lock``).
 """
 
 import json

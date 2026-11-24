@@ -2,16 +2,16 @@
 
 ```bash
 pip install -e ".[jax,dev]"   # JAX, dfbench, pytest, ruff, build, twine
-pytest                    # CPU, ~30 min: parity, entry points, objective swap, health screen
-pytest -m "not slow"      # ~10 min
+pytest                    # CPU, ~20 min on an Apple M4 Max: parity, entry points, objective swap, health screen
+pytest -m "not slow"      # ~7 min
 ruff check . && ruff format --check .
 ```
 
-On Linux, run the full suite in worker processes (`pytest -n 4`, pytest-xdist). XLA:CPU keeps
+On Linux, run the full suite in worker processes: `pip install pytest-xdist`, then `pytest -n 4`. XLA:CPU keeps
 three memory mappings per compiled kernel for the life of the process, and Linux caps a process
 at `vm.max_map_count` (default 65,530). The whole suite in one process reaches that about 66 % in
-(`test_native_optimization.py`) and LLVM aborts with "Unable to allocate section memory", on
-`2444ff8` and with the child-process fix alike (Galvani jobs 3163205, 3163206). With `-n 4` it passes (job 3163136). pytest prints
+(`test_native_optimization.py`) and LLVM aborts with "Unable to allocate section memory", with
+and without the child-process fix for `test_objective_swap.py`. With `-n 4` it passes. pytest prints
 a reminder in its header on such hosts. macOS has no such limit. Details:
 [performance.md](performance.md#code-mappings-on-linux-vmmax_map_count).
 

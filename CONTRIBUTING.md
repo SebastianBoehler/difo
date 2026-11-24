@@ -25,8 +25,8 @@ engine and JAX engine), and the kernel-only tests skip.
 
 ```bash
 ruff check . && ruff format --check .
-pytest -m "not slow"     # about a minute; run this before every push
-pytest                   # everything, 15–20 minutes on a laptop: parity, objective swap, health screen
+pytest -m "not slow"     # about 7 minutes on an Apple M4 Max; run this before every push
+pytest                   # everything, about 20 minutes: parity, objective swap, health screen
 ```
 
 CI runs the first two on Linux and macOS for every supported Python.

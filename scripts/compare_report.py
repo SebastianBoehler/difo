@@ -394,8 +394,8 @@ def page(data, title, intro):
         "",
         "## Caveats",
         "",
-        "- One machine (Apple silicon, macOS). Other agents' jobs ran on it during the measurement; the timed sessions "
-        "were serialized using `/tmp/feyer-bench.lock`. Peak system loads may include other jobs. Raw "
+        "- One machine (Apple silicon, macOS). Other jobs ran on it during the measurement; the timed sessions "
+        "were serialized using `/tmp/difo-bench.lock`. Peak system loads may include other jobs. Raw "
         "per-process rows are in `compare.json`.",
         "- Finesse is a much broader tool (higher-order modes, RF modulation, control loops, a large component "
         "library). The comparison covers the plane-wave, audio-sideband physics the three tools share.",

@@ -49,7 +49,7 @@
    "level_mode": "elementwise",
    "share_carrier": true
   },
-  "dff_path": "/weka/account/user/learn2design/bench/dff-f6c48a2/src/differometor_fast",
+  "dff_path": "dff-f6c48a2/src/differometor_fast",
   "build_s": 28.308384971984196,
   "first_call_s": 104.98872893498628,
   "startup_s": 135.0537561819947,
@@ -111,7 +111,7 @@
    "level_mode": "elementwise",
    "share_carrier": true
   },
-  "dff_path": "/weka/account/user/learn2design/bench/dff-f6c48a2/src/differometor_fast",
+  "dff_path": "dff-f6c48a2/src/differometor_fast",
   "build_s": 26.02094873000169,
   "first_call_s": 79.2035298619885,
   "startup_s": 106.98765274201287,
@@ -173,7 +173,7 @@
    "level_mode": "elementwise",
    "share_carrier": true
   },
-  "dff_path": "/weka/account/user/learn2design/bench/dff-f6c48a2/src/differometor_fast",
+  "dff_path": "dff-f6c48a2/src/differometor_fast",
   "build_s": 26.11998752699583,
   "first_call_s": 81.77711748800357,
   "startup_s": 109.58095287400647,
@@ -228,7 +228,7 @@
    "level_mode": "elementwise",
    "share_carrier": true
   },
-  "dff_path": "/weka/account/user/learn2design/bench/dff-f6c48a2/src/differometor_fast",
+  "dff_path": "dff-f6c48a2/src/differometor_fast",
   "build_s": 26.079823611013126,
   "first_call_s": 80.27813804600737,
   "startup_s": 108.17404437100049,
