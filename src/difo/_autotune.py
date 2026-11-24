@@ -1,0 +1,177 @@
+"""Device policy for concrete solves and diagnostics."""
+
+from __future__ import annotations
+
+import os
+from contextvars import ContextVar
+from dataclasses import dataclass
+from functools import cache
+
+from . import _hardware, _lazy, _profile
+
+_last = ContextVar("difo_last_call", default=None)
+_MIB = 1024**2
+
+
+@dataclass(frozen=True)
+class Work:
+    rows: int
+    carrier: int
+    carrier_rows: int
+    signal: int
+    entries: int
+    detectors: int
+
+    @classmethod
+    def from_arrays(cls, arrays):
+        return cls(
+            max(arrays[f"{name}_changing_values"].shape[1] for name in ("signal", "carrier")),
+            arrays["carrier_matrix"].shape[0],
+            arrays["carrier_changing_values"].shape[1],
+            arrays["signal_matrix"].shape[0],
+            sum(arrays[key].shape[-1] for key in ("signal_matrix_indices", "noise_system_matrix_indices")),
+            arrays["noise_selection_vectors"].shape[0],
+        )
+
+    @property
+    def operations(self):
+        return self.rows * (self.signal + self.entries)
+
+    @property
+    def output_bytes(self):
+        return 16 * (self.carrier * self.carrier_rows + self.signal * self.rows) + 8 * self.detectors * self.rows
+
+
+def _accelerator_possible():
+    platforms = os.environ.get("JAX_PLATFORMS") or os.environ.get("JAX_PLATFORM_NAME", "")
+    if platforms and not {"gpu", "cuda", "rocm", "metal"}.intersection(platforms.lower().split(",")):
+        return False
+    return _lazy.loaded() or _profile._accelerator_plugins()
+
+
+@cache
+def _gpu_devices():
+    from ._lazy import jax
+
+    try:
+        return tuple(jax.local_devices(backend="gpu"))
+    except (RuntimeError, ModuleNotFoundError):
+        return ()
+
+
+def gpu_devices(*, probe=False):
+    if probe or _accelerator_possible():
+        return _gpu_devices()
+    return ()
+
+
+def _gpu_crossover(kind, threads, work, batch):
+    # Reference: 16-core EPYC 7302 and A100, aLIGO at 100 and 1,000 frequencies.
+    # GPU launch/transfer overhead dominates short calls. Consumer GPUs have
+    # substantially lower FP64 throughput for the package's complex128 solves.
+    kind = kind.lower()
+    rtx2080 = "2080 ti" in kind or "2080ti" in kind
+    fast_fp64 = any(name in kind for name in ("a100", "h100", "h200", "mi2", "mi3", "b100", "b200", "v100"))
+    if batch < 8 and (rtx2080 or fast_fp64):
+        # A long sweep can expose parallel work even for a single design.
+        return max(200_000, (320 if fast_fp64 else 450) * work.signal)
+    if rtx2080 and threads >= 8:
+        return float("inf")
+    if fast_fp64:
+        return 650_000 * threads / 16
+    return 2_600_000 * threads / 16
+
+
+def choose(work, batch, *, native):
+    """Return the GPU device for a concrete solve, or None for the CPU."""
+    if _profile.gpu_device() is not None:
+        return _profile.gpu_device()
+    if _profile.device() == "cpu" or not batch:
+        return None
+    if not _profile.automatic_device():
+        if native:
+            return None
+        return next(iter(gpu_devices()), None)
+    if native and batch * work.operations < 200_000:
+        return None
+    devices = gpu_devices()
+    if not devices:
+        return None
+    threads = _hardware.threads()
+    eligible = [
+        d for d in devices if not native or batch * work.operations >= _gpu_crossover(d.device_kind, threads, work, batch)
+    ]
+    if not eligible:
+        return None
+    if len(eligible) == 1:
+        return eligible[0]
+    from ._accelerator import memory
+
+    return max(eligible, key=lambda d: memory(d)[1] or 0)
+
+
+def cpu_chunk(work, batch, *, full_outputs=False, gradient=False):
+    override = _hardware.chunk_size()
+    if batch <= 1:
+        return max(batch, 1)
+    if override is not None:
+        return min(batch, override)
+    available = _hardware.available_ram()
+    if available is None:
+        return batch
+    # The kernel bounds retained factorization state separately. Budget for
+    # public outputs, the cotangents, and the chunk being copied into place.
+    budget = int(available * 0.65) - 32 * _MIB
+    output = max(work.output_bytes, 1)
+    if full_outputs:
+        budget -= batch * output * (2 if gradient else 1)
+        if budget <= 0:
+            raise MemoryError("The requested optical outputs and cotangents exceed available RAM")
+    return max(1, min(batch, budget // (output * (4 if gradient else 2))))
+
+
+def record(device, batch, chunk, work=None, *, engine="jax"):
+    _last.set({
+        "device": "gpu" if device is not None else "cpu",
+        "engine": engine,
+        "gpu_id": None if device is None else device.id,
+        "batch": batch,
+        "chunk_size": chunk,
+        "sweep_points": None if work is None else work.rows,
+        "threads": (
+            1 if batch == 1 else min(batch, chunk, _hardware.threads(), _hardware.cpu().logical)
+        ) if engine == "native" else None,
+    })
+
+
+def info():
+    """Print and return detected hardware, current overrides and the last concrete decision.
+
+    JAX remains unloaded unless an accelerator may be usable for a solve.
+    """
+    from ._accelerator import memory
+
+    cpu = _hardware.cpu()
+    gpus = []
+    # Detection here is informational and must not initialize JAX.
+    for device in gpu_devices() if _lazy.loaded() else ():
+        total, available = memory(device)
+        gpus.append({"id": device.id, "name": device.device_kind, "total_bytes": total, "available_bytes": available})
+    report = {
+        "profile": _profile.profile(),
+        "device": _profile.device(),
+        "threads": _hardware.threads(),
+        "chunk_size": _hardware.chunk_size() or "auto",
+        "logical_cpus": cpu.logical,
+        "physical_cores": cpu.physical,
+        "performance_cores": cpu.performance,
+        "cpu_quota": cpu.quota,
+        "ram_bytes": _hardware.total_ram(),
+        "available_ram_bytes": _hardware.available_ram(),
+        "gpu_count": len(gpus) if _lazy.loaded() or not _accelerator_possible() else None,
+        "gpus": gpus,
+        "last_call": _last.get(),
+    }
+    for key, value in report.items():
+        print(f"{key}: {value}")
+    return report

@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import _hardware
 from ._native_plan import Plan
 
 logger = logging.getLogger(__name__)
@@ -90,6 +91,8 @@ def _bind(path):
     lib.difo_run_forward.restype = C.c_int
     lib.difo_run_backward.argtypes = [_Ptr, _Int, C.c_bool, *([_Ptr] * 5), C.c_bool]
     lib.difo_run_backward.restype = C.c_int
+    lib.difo_set_worker_limit.argtypes = [_Int]
+    lib.difo_set_worker_limit.restype = None
     return lib
 
 
@@ -175,6 +178,8 @@ class Context:
             for shape, dtype in zip(self.shapes, (np.complex128, np.complex128, np.float64))
         )
         buffers = (a.ctypes.data for a in outputs)
+        if batch > 1:
+            self.lib.difo_set_worker_limit(_hardware.threads())
         if self.lib.difo_run_forward(
             self.handle, batch, np.iscomplexobj(p), params.ctypes.data, *buffers, retain, bounded
         ):
@@ -192,6 +197,8 @@ class Context:
             if ct.shape != p.shape[:-1] + shape:
                 raise ValueError(f"Expected optical cotangent shape {p.shape[:-1] + shape}, got {ct.shape}")
         grad = np.empty(params.shape, dtype=np.complex128)
+        if batch > 1:
+            self.lib.difo_set_worker_limit(_hardware.threads())
         if self.lib.difo_run_backward(
             self.handle,
             batch,
