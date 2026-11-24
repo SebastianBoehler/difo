@@ -17,10 +17,11 @@ def batch_session(args, df, arrays, ports, batches, marks, repeat, timing):
     def value_and_grad(x):
         return df.value_and_grad(loss, x, arrays)
 
-    # Cap live optical output/cotangent arrays while completing the same number of designs.
+    # Forward reads the full optical output. The mean log sensitivity gradient
+    # only returns values and parameter gradients.
     rows = max(arrays[key].shape[-1] for key in ("carrier_changing_values", "signal_changing_values"))
     ports = arrays["carrier_matrix"].shape[0] + arrays["signal_matrix"].shape[0]
-    chunk = max(1, min(args.batch, (48 * 2**20) // (2 * 16 * rows * ports)))
+    chunk = max(1, min(args.batch, (48 * 2**20) // (16 * rows * ports)))
 
     def evaluate_batch(call, x):
         return [call(x[i : i + chunk]) for i in range(0, len(x), chunk)]
@@ -29,10 +30,9 @@ def batch_session(args, df, arrays, ports, batches, marks, repeat, timing):
     marks("batch_first")
     batch = repeat(lambda x: evaluate_batch(forward, x), batches[1:], *timing)
     marks("batch", result=batch)
-    grads = evaluate_batch(value_and_grad, batches[0])
+    value, gradient = value_and_grad(batches[0])
     marks("batch_grad_first")
-    for value, gradient in grads:
-        check_gradient(args.case, value, gradient)
-    batch_grad = repeat(lambda x: evaluate_batch(value_and_grad, x), batches[1:], *timing)
+    check_gradient(args.case, value, gradient)
+    batch_grad = repeat(value_and_grad, batches[1:], *timing)
     marks("batch_grad", result=batch_grad)
     return dict(batch=batch, batch_grad=batch_grad, batch_loss=float(values[0][0]), batch_chunk=chunk)

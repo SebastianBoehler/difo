@@ -117,12 +117,15 @@ def reader(df, xp, arrays, ports):
     two photodiodes."""
     import numpy as np
 
-    index = ports % int(np.asarray(arrays["carrier_matrix"]).shape[0])
+    carrier_size = arrays["carrier_matrix"].shape[0]
+    index = ports % carrier_size
+    sidebands = np.concatenate((index, index + carrier_size))
 
     def read(x):
         carrier, signal, noise = df.simulate(x, **arrays)
-        detected = df.signal_detector(carrier, signal)[index]
-        power = df.power_detector(carrier)[index]
+        fields = carrier[index]
+        detected = df.signal_detector(fields, signal[sidebands])
+        power = df.power_detector(fields)
         noise = noise.reshape(-1, detected.shape[-1])
         transfer = xp.abs(detected[0] - detected[1]) if len(index) == 2 else xp.abs(detected[0])
         return power, detected, noise, noise[0] / transfer
