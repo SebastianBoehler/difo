@@ -2,34 +2,65 @@
 
 ## Defaults
 
-Every default is the fastest and most accurate choice difo has. The options are for hardware
-and for debugging; none of them changes the model. `difo.configure(...)` sets the first four
-for the process, and each can also come from the environment before the package is imported.
+`difo.configure(...)` sets process-wide options for hardware and debugging. The settings
+with environment variables can also be set before importing difo.
 
 | option | default | other values |
 |---|---|---|
-| `configure(profile=...)`, `DIFO_PROFILE` | `"default"`: the native kernel on a CPU when it is built and covers the setup, the JAX engine otherwise | `"jax"`: the JAX engine for every call. `"cold"`, `"cold-host"`, `"cold-fused"`: shorter first compilation of JAX programs on a CPU ([cold-start.md](cold-start.md)) |
-| `configure(device=...)`, `DIFO_DEVICE` | `"auto"`: JAX's default device | `"gpu"`, `"cpu"` |
-| `configure(eager=...)`, `DIFO_EAGER` | plain calls (no `jit`, `grad` or `vmap` around them) use the native kernel, with nothing traced or compiled | `"host"`: also allow the NumPy host engine, which needs no compiler. `"jax"`: run plain calls through JAX |
-| `configure(build=...)`, `DIFO_BUILD` | `"numpy"`: `run_build_step` computes in NumPy (milliseconds) | `"jax"`: build with eager JAX (0.4 s) |
-| `set_simulate_options(kind=...)` | `"root"`: sparse LU with a dense pivoted root block | `"dense"`: dense pivoted LU, for frequency bands below 10 Hz ([bands.md](bands.md)) |
-| `make_uifo_problem(fast_build=...)` | `True`: a dfbench `UIFOProblem` is constructed with difo's builder and host engine (0.4 s instead of 8 s) | `False`: dfbench's own construction with the differometor package ([dfbench.md](dfbench.md)) |
-| `enable_startup_caches()` | off: nothing is written to disk | on: persistent XLA compilation cache ([performance.md](performance.md)) |
+| `configure(profile=...)`, `DIFO_PROFILE` | `"auto"` selects an engine for the workload | `"default"` uses the native kernel when JAX selects CPU. `"jax"` selects the JAX engine. See [cold-start.md](cold-start.md) for the cold profiles. |
+| `configure(device=...)`, `DIFO_DEVICE` | `"auto"` uses the profile's device policy | `"gpu"` or `"cpu"` selects a device explicitly |
+| `configure(threads=...)`, `DIFO_NATIVE_THREADS` | `"auto"` uses the available physical cores and CPU allocation | Positive integer for native workers |
+| `configure(chunk_size=...)` | `"auto"` sizes concrete batches using available memory | Positive integer maximum designs per chunk |
+| `configure(eager=...)`, `DIFO_EAGER` | Plain `simulate` calls use the native kernel when eligible | `"host"` also permits the NumPy host engine. `"jax"` runs plain `simulate` calls through JAX. |
+| `configure(build=...)`, `DIFO_BUILD` | `"numpy"` runs the builder with NumPy | `"jax"` builds with eager JAX |
+| `set_simulate_options(kind=...)` | `"root"` uses sparse LU with a dense pivoted root block | `"dense"` uses dense pivoted LU for frequency bands below 10 Hz ([bands.md](bands.md)) |
+| `make_uifo_problem(fast_build=...)` | `True` constructs the dfbench `UIFOProblem` with difo's builder and host engine | `False` uses dfbench's own construction with the differometor package ([dfbench.md](dfbench.md)) |
+| `enable_startup_caches()` | Off | On enables the persistent XLA compilation cache ([performance.md](performance.md)) |
 
-difo enables 64-bit JAX (`jax_enable_x64`), which the simulation needs.
+The simulation needs 64-bit arithmetic. difo enables `jax_enable_x64` when it uses JAX.
+All settings use the model documented in [accuracy.md](accuracy.md).
 
-The model has no option: every build is Finesse 3's model ([accuracy.md](accuracy.md)).
+## Automatic device selection
 
-## GPU
+Plain `simulate` calls use the native CPU kernel when available. Small concrete batches
+also use that kernel. Larger batches can use JAX on a GPU. The crossover estimate uses
+the design count, sweep length, signal matrix size, and number of optical entries. It
+targets repeated calls. The first GPU call with a new model or chunk shape compiles a
+device program.
+
+`simulate_batch`, `vjp`, and `value_and_grad` accept NumPy inputs and return NumPy
+outputs on either device. `mean_log_noise` can run with the solve and gradient in a single
+GPU program. Other NumPy losses compute on the host and supply cotangents to the selected
+engine.
+
+GPU chunks are sized from the compiled XLA program's memory estimate and available VRAM.
+CPU chunks use available RAM and Linux cgroup memory limits. The public arrays returned by
+`simulate_batch` or `vjp` must still fit in host RAM. Chunking preserves design order,
+output shapes, and results to floating-point precision.
+
+The native worker limit respects affinity, cgroup CPU quota, `SLURM_CPUS_PER_TASK`, and
+`OMP_NUM_THREADS`. On Apple Silicon it uses performance cores. An explicit `threads`
+setting takes precedence over `DIFO_NATIVE_THREADS`. An explicit `chunk_size` takes
+precedence over memory-based sizing. Set either to `"auto"` to restore the default.
 
 ```python
 import difo
 
-difo.configure(device="gpu")   # needs a CUDA build of JAX; falls back to the CPU with a warning
+difo.info()
+difo.configure(device="cpu", threads=4, chunk_size=128)
+difo.configure(device="auto", threads="auto", chunk_size="auto")
 ```
 
-On a GPU every `simulate` call stays in JAX, and a `jit(vmap(value_and_grad))` batch is a
-single device program. On an NVIDIA H100, the UIFO 3×3 design objective runs at 127, 315 and
-405 designs per second at batch 1, 8 and 32, which is 15 to 26 times differometor 0.0.5. A
-single design is usually faster on the CPU; the GPU pays off for batches. Apple GPUs are not
-supported, because the engine needs float64. Details: [gpu.md](gpu.md).
+`difo.info()` prints and returns the hardware, process settings, and last concrete solve.
+The usable GPU count can be unknown until difo queries a GPU-capable JAX backend. CPU
+calls can run with only the core install.
+
+## Explicit GPU and JAX transforms
+
+Install a compatible CUDA or ROCm build of JAX for GPU execution. Apple Metal lacks the
+64-bit types this simulator requires. `difo.configure(device="gpu")` selects the first
+usable GPU and warns if the GPU backend is unavailable.
+
+User-written `jit`, `vmap`, and differentiation compositions keep JAX's placement and
+compilation semantics. Use the concrete batch API for automatic memory sizing. See
+[gpu.md](gpu.md) for device setup and GPU benchmarks.
