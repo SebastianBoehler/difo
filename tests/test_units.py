@@ -278,6 +278,23 @@ def test_health_screen_and_auto_kind():
         difo.patch_uifo_problem(prob)
 
 
+@pytest.mark.parametrize("bad", ["backward", "growth", "pivot"])
+def test_health_screen_flags_nan(monkeypatch, bad):
+    """Python's max(0.0, nan) is 0.0: a NaN reading must fail the screen, not vanish."""
+    import types
+
+    from difo import health, uifo
+
+    nan = float("nan")
+    readings = {"backward": (nan, 1.0, 1e-3), "growth": (1e-16, nan, 1e-3), "pivot": (1e-16, 1.0, nan)}[bad]
+    bwd, growth, piv = readings
+    monkeypatch.setattr(health, "backward_probe", lambda *a: lambda z: {"q": (bwd, 0.0)})
+    monkeypatch.setattr(health, "pivot_health", lambda *a: lambda z: {"q": (piv, growth)})
+    monkeypatch.setattr(uifo, "can_share_core", lambda problem: True)
+    rep = health.screen(types.SimpleNamespace(n_params=3, bounds=None), n_random=2, n_edge=0)
+    assert not rep["ok"], rep
+
+
 @pytest.mark.parametrize(
     "shape, axis, ishape",
     [

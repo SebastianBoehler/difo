@@ -117,14 +117,15 @@ def screen(
     f = jax.jit(pivot_health(problem, carrier_refine))
     pr = jax.jit(backward_probe(problem, carrier_refine))
     piv, growth, per, bwd, fwd = np.inf, 0.0, {}, 0.0, 0.0
+    # np.maximum / np.minimum propagate NaN (the builtins drop it: max(0.0, nan) is 0.0).
+    hi, lo = (lambda a, b: float(np.maximum(a, b))), (lambda a, b: float(np.minimum(a, b)))
     for z in zs:
         for b_, f_ in jax.device_get(pr(jnp.asarray(z))).values():
-            bwd, fwd = max(bwd, float(b_)), max(fwd, float(f_))
+            bwd, fwd = hi(bwd, b_), hi(fwd, f_)
         for k, (p, g) in jax.device_get(f(jnp.asarray(z))).items():
-            p, g = float(p), float(g)
-            piv, growth = min(piv, p), max(growth, g)
+            piv, growth = lo(piv, p), hi(growth, g)
             q = per.setdefault(k, [np.inf, 0.0])
-            q[0], q[1] = min(q[0], p), max(q[1], g)
+            q[0], q[1] = lo(q[0], p), hi(q[1], g)
     share = bool(can_share_core(problem))
     ok = bool(
         np.isfinite(piv) and np.isfinite(growth) and np.isfinite(bwd) and growth <= growth_max and bwd <= backward_max

@@ -49,7 +49,7 @@ def grid_ids():
 def frequency_grid(grid_id):
     """The float64 frequency values (Hz) of ``grid_id``."""
     if grid_id == DEFAULT_GRID:
-        import jax.numpy as jnp
+        from ._lazy import jnp  # dfbench's grid, bit for bit; a missing JAX says how to install it
 
         return np.asarray(jnp.logspace(jnp.log10(20), jnp.log10(5000), 50))
     prefix, _, name = grid_id.partition(":")

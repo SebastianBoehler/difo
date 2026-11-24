@@ -104,13 +104,15 @@ assert difo.KINDS and difo.set_shared_traces(True) and difo.shared_traces_enable
 import numpy as np
 setup, pairs = difo.setups.aligo()[:2]
 arrays = difo.run_build_step(setup, [('f', 'frequency')], np.geomspace(5, 5000, 4), pairs)[0]
+assert difo.frequency_grid(difo.grid_ids()[1]).size
 difo.configure(profile='jax')
-try:
-    difo.simulate(**arrays)
-except ModuleNotFoundError as error:
-    assert 'difo[jax]' in str(error), error
-else:
-    raise AssertionError('the JAX engine ran without JAX')
+for needs_jax in (lambda: difo.simulate(**arrays), lambda: difo.frequency_grid(difo.grid_ids()[0])):
+    try:
+        needs_jax()
+    except ModuleNotFoundError as error:
+        assert 'difo[jax]' in str(error), error
+    else:
+        raise AssertionError('a JAX path ran without JAX')
 assert 'jax' not in sys.modules
 """,
         timeout=120,
