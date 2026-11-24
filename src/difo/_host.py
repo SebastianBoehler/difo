@@ -187,6 +187,14 @@ class _Link:
         return np.asarray(state(jax.numpy.asarray(cotangent))[0])
 
 
+def check_parameters(x, optimized_value_indices):
+    """Raise ValueError unless the last axis of ``x`` holds one value per optimized value."""
+    size = int(np.max(optimized_value_indices, initial=-1)) + 1
+    shape = np.shape(x)
+    if not shape or shape[-1] != size:
+        raise ValueError(f"optimized_parameters has shape {shape}; this build takes {size} values on its last axis")
+
+
 class Front:
     """Parameter insertion and linking for one set of build arrays, with their transposes."""
 
@@ -208,6 +216,7 @@ class Front:
     def row(self, x):
         """The complete parameter row for optimized values ``x``, and the linking state."""
         x = np.asarray(x)
+        check_parameters(x, self.ovi)
         row = np.broadcast_to(self.base, x.shape[:-1] + self.base.shape).copy()
         row[..., self.opi] = x[..., self.ovi]
         states = []

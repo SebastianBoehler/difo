@@ -116,6 +116,10 @@ class Nodes:
             return self._nodes[node]
         raise KeyError(f"Node '{node}' not found in the setup.")
 
+    def __contains__(self, node: object) -> bool:
+        """``name in setup.nodes``, as for a networkx graph (iteration yields pairs)."""
+        return node in self._nodes
+
 
 class Edges:
     """

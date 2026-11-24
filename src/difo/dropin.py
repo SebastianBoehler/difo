@@ -127,13 +127,28 @@ def _builder_arrays(setup, changing_pairs, changing_values, optimization_pairs, 
     return arrays, metadata, (instructions[4], metadata[4])
 
 
+def _check_linked_sweep(arrays, names):
+    """Links are evaluated once on the base parameters, before a sweep expands them: a
+    swept link source would leave the parameters it feeds at their base value."""
+    if not np.size(arrays["linking_function_indices"]) or not np.any(np.asarray(arrays["indices_to_link"])):
+        return  # the builder's placeholder when nothing is linked
+    sources = set(np.asarray(arrays["linked_indices"]).tolist())
+    for kind in ("carrier", "signal"):
+        for i in np.asarray(arrays[f"{kind}_changing_parameter_indices"]).tolist():
+            if i in sources:
+                raise ValueError(
+                    f"cannot sweep {names[i]}: other parameters are linked to it, and links are "
+                    "evaluated before the sweep; build one setup per value instead"
+                )
+
+
 def run_build_step(setup, changing_pairs=None, changing_values=None, optimization_pairs=None, timeit=False):
     """Build ``setup`` into the ``simulate`` arrays: ``(arrays, detector_indices,
-    mirror_indices, beamsplitter_indices, isolator_indices, port_to_index, port_to_index)``,
-    or ``(seconds, (arrays, metadata))`` with ``timeit``.
+    mirror_indices, beamsplitter_indices, isolator_indices, port_to_index)``, or
+    ``(seconds, (arrays, metadata))`` with ``timeit``.
 
     changing_pairs / changing_values: the swept ``(component, property)`` pairs and their
-    values, shape ``(pairs, points)``. optimization_pairs: the pairs that
+    values, shape ``(pairs, points)`` (or ``(points,)`` for one pair). optimization_pairs: the pairs that
     ``optimized_parameters`` sets (a list of pairs shares one value).
 
     The builder and the component functions run with NumPy (``configure(build="jax")`` runs
@@ -146,8 +161,13 @@ def run_build_step(setup, changing_pairs=None, changing_values=None, optimizatio
     The arrays hold the model of ``difo.physics``: differometor's, with the lower
     signal sideband at -f and vacuum noise at every open port, as in Finesse 3."""
     start = time()
-    if changing_pairs and changing_values is not None and 0 in np.shape(changing_values):
-        raise ValueError(f"changing_values has shape {np.shape(changing_values)}: a sweep needs at least one point")
+    if changing_pairs and changing_values is not None:
+        shape, pairs = np.shape(changing_values), len(changing_pairs)
+        if not (shape[:-1] == (pairs,) or (pairs == 1 and len(shape) == 1)) or 0 in shape:
+            raise ValueError(
+                f"changing_values has shape {shape}; {pairs} changing pair(s) take shape ({pairs}, points) "
+                "with at least one point"
+            )
     result = None
     if _profile.numpy_build() and not _lazy.is_tracer(changing_values):
         values = None if changing_values is None else np.asarray(changing_values)
@@ -159,6 +179,7 @@ def run_build_step(setup, changing_pairs=None, changing_values=None, optimizatio
     if result is None:
         result = _builder_arrays(setup, changing_pairs, changing_values, optimization_pairs, numpy=False)
     arrays, metadata, layout = result
+    _check_linked_sweep(arrays, layout[0])
     if not _profile.legacy_model():
         from . import physics
 
@@ -255,6 +276,10 @@ def simulate(
     x = arrays.pop("optimized_parameters")
     if x is None:
         x = initial_parameters(arrays)
+    if not _lazy.is_tracer(arrays["optimized_value_indices"]):
+        from ._host import check_parameters
+
+        check_parameters(x, np.asarray(arrays["optimized_value_indices"]))
     if _traced(arrays):
         warnings.warn(
             "difo.simulate got traced index arrays and used the dense solver; "
@@ -328,7 +353,7 @@ def run(setup, changing_pairs=None, changing_values=None, optimization_pairs=Non
     """Build ``setup`` and simulate it.
 
     Returns ``(carrier, signal, noise, detector_indices, mirror_indices, beamsplitter_indices,
-    isolator_indices)``."""
+    isolator_indices, port_to_index)``."""
     simulation_arrays, *metadata = run_build_step(setup, changing_pairs, changing_values, optimization_pairs)
     carrier, signal, noise = run_simulation_step(simulation_arrays)
     return carrier, signal, noise, *metadata
