@@ -65,8 +65,19 @@ def gpu_devices(*, probe=False):
     return ()
 
 
+def _a100_forward_crossover(threads, work, batch):
+    # A warm single-design call can reuse the native result. At 16 workers,
+    # native batch parallelism kept the measured forward sweeps competitive.
+    if batch == 1 or threads >= 16:
+        return float("inf")
+    # Small optical systems need more designs to amortize GPU dispatch.
+    if work.signal <= 64 and batch < 8 * threads:
+        return float("inf")
+    return 800_000 * threads / 16
+
+
 def _gpu_crossover(kind, threads, work, batch, *, gradient, sensitivity):
-    # Calibrated with compensated refinement on Galvani, using 16 CPU workers.
+    # Calibrated with compensated refinement on Galvani.
     kind = kind.lower()
     a100 = "a100" in kind
     rtx2080 = "2080 ti" in kind or "2080ti" in kind
@@ -76,9 +87,10 @@ def _gpu_crossover(kind, threads, work, batch, *, gradient, sensitivity):
         if gradient and not sensitivity and batch == 1:
             return 600_000
         return float("inf")
-    if a100 and threads >= 16 and (not gradient or (sensitivity and batch > 1)):
-        # Forward sweeps parallelize across frequencies on the CPU. Batched
-        # sensitivity also favors native, which fuses the solve and adjoint.
+    if a100 and not gradient:
+        return _a100_forward_crossover(threads, work, batch)
+    if a100 and threads >= 16 and sensitivity and batch > 1:
+        # Native sensitivity fuses the solve and adjoint.
         return float("inf")
     if sensitivity and a100:
         if batch == 1:
