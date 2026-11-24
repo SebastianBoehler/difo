@@ -6,7 +6,7 @@ from operator import index
 
 import numpy as np
 
-from . import _autotune, _host, _native, _profile
+from . import _autotune, _fused, _host, _profile
 from .losses import MeanLogSensitivity, mean_log_noise
 
 
@@ -24,7 +24,8 @@ class _Batch:
         self.x = x.reshape(self.count, x.shape[-1])
         self.arrays = arrays
         self.work = _autotune.Work.from_arrays(arrays)
-        native = _profile.profile() != "jax" and _native.available() and _native.supports(arrays)
+        # The same test _fused.Context uses to plan on the native kernel, so they never disagree.
+        native = _profile.profile() != "jax" and _fused._native_supported(arrays)
         self.device = _autotune.choose(self.work, self.count, native=native, sensitivity=sensitivity)
         self.native = native and self.device is None
         self.backend = self.device
@@ -188,7 +189,7 @@ def vjp(x, arrays):
         raise ValueError("vjp expects floating-point or complex parameters")
     if x.ndim == 1 and _profile.eager_host():
         outputs, pullback = _host.simulate_with_pullback(x, arrays)
-        engine = "native" if _native.available() and _native.supports(arrays) else "numpy"
+        engine = "native" if _fused._native_supported(arrays) else "numpy"
         _autotune.record(None, 1, 1, engine=engine)
     else:
         batch = _Batch(x, arrays, gradient=True, full_outputs=True)
@@ -221,7 +222,7 @@ def value_and_grad(loss, x, arrays):
     if x.ndim > 1 and loss is mean_log_noise:
         return _Batch(x, arrays, gradient=True).log_noise_and_grad()
     optical = None
-    if type(loss) is MeanLogSensitivity and _native.available() and _native.supports(arrays):
+    if type(loss) is MeanLogSensitivity and _fused._native_supported(arrays):
         batch = _Batch(x, arrays, gradient=True, sensitivity=True)
         result = batch.sensitivity_and_grad(loss)
         if result is not None:
