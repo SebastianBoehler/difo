@@ -53,18 +53,16 @@ values, gradients = jax.vmap(loss)(jnp.stack([x0, 1.001 * x0]))
 
 ## Performance
 
-| | difo | differometor 0.0.5 | Finesse 3 |
+| | difo | differometor 0.0.5 | Finesse 3.0.2 |
 |---|---:|---:|---:|
-| Time to first result | 0.05 s | 4.7 s | — |
-| Warm evaluation | 1.1 ms | 9.2 ms | — |
-| Value and gradient | 2.6 ms | 19.6 ms | — |
-| Batched gradients, designs per second | 2,401 | 37 | — |
-| Largest deviation from Finesse 3 | 2e-9 | 3e-4 | reference |
+| Time to first result | 43.1 ms | 1.38 s | 586 ms |
+| Warm evaluation | 1.04 ms | 8.38 ms | 10 ms |
+| Value and gradient | 2.45 ms | 13.3 ms | 508 ms |
+| Batch evaluations, designs/s | 7,704 | 94.1 | 805 |
+| Peak RSS during gradient | 241 MiB | 638 MiB | 172 MiB |
+| Largest sensitivity error vs. extended precision | 3e-11 | 7e-11 | 2e-12 |
 
-aLIGO with about 100 frequencies on an Apple M4 Max (CPU), Python 3.12, JAX 0.9.0.1. First
-result is process start to the first `simulate` output; the warm rows are jitted, the batch
-has 32 designs. A dash is a cell that has not been measured yet. Every table and the method:
-[docs/benchmarks.md](docs/benchmarks.md) and [docs/accuracy.md](docs/accuracy.md).
+aLIGO strain, 100 frequencies, Apple M4 Max CPU. Batch size 128, accuracy grid 9 frequencies. Finesse gradients use finite differences. [Method and full results](docs/benchmarks.md).
 
 ## Features
 
@@ -78,7 +76,7 @@ has 32 designs. A dash is a cell that has not been measured yet. Every table and
 ## Documentation
 
 - [How it works](docs/method.md), with the architecture diagram
-- [Benchmarks](docs/benchmarks.md), with charts for every measured setup
+- [Benchmarks](docs/benchmarks.md), with the three-tool comparison and earlier charts
 - [Accuracy against Finesse 3](docs/accuracy.md) and [solver accuracy](docs/numerics.md)
 - [Options and GPU](docs/options.md)
 - [Plain calls and the NumPy API](docs/host.md)

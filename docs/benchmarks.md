@@ -1,5 +1,36 @@
 # Benchmarks
 
+## Three-tool aLIGO comparison
+
+Five fresh processes per workload on an Apple M4 Max CPU with 36 GB RAM, macOS 27.2.1 and Python 3.12.13.
+difo was installed as a standalone native wheel built from `b1687e1`. The test used 100 frequencies for
+aLIGO strain, 46 optimized parameters and the default thread settings. One-minute system load at the
+start of these sessions ranged from 11.4 to 36.8 (median 20.4).
+
+|  | difo | differometor 0.0.5 | Finesse 3.0.2 |
+|---|---:|---:|---:|
+| Import | 31.3 ms | 195 ms | 549 ms |
+| Model build | 4.59 ms | 259 ms | 12.9 ms |
+| Time to first result | 43.1 ms | 1.38 s | 586 ms |
+| Warm evaluation | 1.04 ms | 8.38 ms | 10.0 ms |
+| Value and gradient | 2.45 ms | 13.3 ms | 508 ms |
+| Batched evaluations (designs/s) | 7,704 | 94.1 | 805 |
+| Batched gradients (designs/s) | 2,690 | 49.4 | n/a |
+| Peak memory, warm evaluation session | 43 MiB | 468 MiB | 159 MiB |
+| Peak memory, gradient | 241 MiB | 638 MiB | 172 MiB |
+| CPU seconds to first result | 55.1 ms | 4.27 s | 596 ms |
+| Install size | 310 MiB | 398 MiB | 243 MiB |
+| Installed distributions | 7 | 22 | 48 |
+| Largest sensitivity error vs. extended-precision truth | 3e-11 | 7e-11 | 2e-12 |
+
+First result measures worker startup through the first evaluation. Warm timings use the fastest
+measured eager or jitted path. The 128-design batches return one mean log sensitivity per design.
+Finesse uses a forward-difference gradient with 47 evaluations. Peak memory is the resident set
+size of the process. The sensitivity error uses a separate grid of nine frequencies and an
+extended-precision solve of Finesse's matrices.
+
+The tables below are earlier measurements. They cover additional setups and engine configurations.
+
 Every number on this page was measured; the machine and the method are named with each table.
 "difo" is this package (it was called difo when these runs were made),
 "differometor 0.0.5" is the [Differometor](https://github.com/artificial-scientist-lab/Differometor)
