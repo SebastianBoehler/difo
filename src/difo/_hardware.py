@@ -39,7 +39,7 @@ def threads():
     if _threads != "auto":
         return _threads
     value = os.environ.get("DIFO_NATIVE_THREADS")
-    if value not in (None, "auto"):
+    if value not in (None, "", "auto"):
         return positive_setting("DIFO_NATIVE_THREADS", int(value) if value.isdecimal() else value)
     return cpu().threads
 

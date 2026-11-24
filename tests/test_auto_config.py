@@ -111,3 +111,28 @@ def test_gpu_chunks_keep_tail_and_cotangent(designs, restore_settings):
         gpu_value, gpu_grad = difo.value_and_grad(loss, x, arrays)
         np.testing.assert_allclose(gpu_value, value, rtol=1e-9)
         assert np.linalg.norm(gpu_grad - grad) <= 1e-7 * np.linalg.norm(grad)
+
+
+def test_eager_and_empty_environment_variables_restore_the_default(monkeypatch):
+    """configure(eager=...) had no way back to the default (None keeps the setting), and an
+    empty DIFO_* variable made `import difo` fail."""
+    from conftest import fresh
+
+    monkeypatch.setattr(_profile, "_eager", None)
+    assert _profile.automatic_device() == (_profile._device == "auto" and _profile._requested == "auto")
+    before = _profile.automatic_device()
+    difo.configure(eager="host")
+    assert _profile.eager_host() and not _profile.automatic_device()
+    difo.configure(eager="auto")
+    assert _profile._eager is None and _profile.automatic_device() == before
+    fresh(
+        """
+import os
+for name in ('DIFO_PROFILE', 'DIFO_EAGER', 'DIFO_BUILD', 'DIFO_DEVICE', 'DIFO_NATIVE_THREADS'):
+    os.environ[name] = ''
+import difo
+from difo import _hardware, _profile
+assert _profile.profile() == 'auto' and _profile._eager is None
+assert _hardware.threads() == _hardware.cpu().threads
+"""
+    )

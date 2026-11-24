@@ -40,11 +40,12 @@ if "jax" in _sys.modules:
 else:
     # JAX reads this when it is imported, by this package or by anyone else.
     _os.environ["JAX_ENABLE_X64"] = "true"
+# An empty variable is unset.
 configure(
-    profile=_os.environ.get("DIFO_PROFILE", "auto"),
-    eager=_os.environ.get("DIFO_EAGER"),
-    build=_os.environ.get("DIFO_BUILD"),
-    device=_os.environ.get("DIFO_DEVICE"),
+    profile=_os.environ.get("DIFO_PROFILE") or "auto",
+    eager=_os.environ.get("DIFO_EAGER") or None,
+    build=_os.environ.get("DIFO_BUILD") or None,
+    device=_os.environ.get("DIFO_DEVICE") or None,
 )
 
 # Public name -> defining submodule. Everything is imported on first access.
