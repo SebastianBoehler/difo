@@ -1,6 +1,6 @@
 """Reference vs old vs new core on one GPU: the Oct 17 H100 protocol, extended.
 
-The Oct 17 benchmark (Ferranti job 479903, ``bench/fastsim3/bench_fast.py``) timed
+The Oct 17 H100 benchmark (``bench/fastsim3/bench_fast.py``, not part of this repository) timed
 ``jit(vmap(value_and_grad(objective_function_aux o sigmoid)))`` in dfbench's z space on
 topology 1491006541 with ``z = rng(0).normal(0, 2, (batch, n))``, one subprocess per
 (config, batch), 10 timed calls after the first.  This script keeps that path and adds the
