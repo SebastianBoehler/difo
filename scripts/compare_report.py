@@ -348,8 +348,9 @@ def page(data, title, intro):
             f"Largest relative deviation over {method['accuracy_points']} frequencies from the truth: Finesse's own carrier, "
             "signal and quantum-noise matrices solved in extended precision (double-double residual refinement, "
             "`finesse_reference`). The Finesse column is what Finesse itself prints (its KLU solve). Each tool's outputs "
-            "come from its own environment through its default path. n/a: Finesse 3.0.2 has no balanced-homodyne noise "
-            "detector, so it does not print the noise or the sensitivity of a homodyne readout.",
+            "come from its own environment through its default path. The reference covers the nine frequency sweeps. "
+            "The carrier-tuning sweep contributes timing and memory data. Finesse 3.0.2 does not print "
+            "balanced-homodyne noise or sensitivity.",
             "",
             table(["case", "quantity", *(NAMES[t] for t in TOOLS)], rows),
             "",
@@ -393,8 +394,8 @@ def page(data, title, intro):
         "library). The comparison covers the plane-wave, audio-sideband physics the three tools share.",
         '- Finesse\'s "first result" builds the model through its Python API; parsing KatScript instead is the same model.',
         "- A balanced-homodyne readout (Voyager) has no quantum-noise detector in Finesse 3.0.2. Finesse is timed with "
-        "one `qnoised` per homodyne photodiode there (two noise evaluations instead of one), and its noise and "
-        "sensitivity are n/a in the accuracy table.",
+        "one `qnoised` per homodyne photodiode. Its timing objective uses the first noise channel and the differential "
+        "signal. Finesse holds the homodyne phase fixed.",
         "- Finesse uses finite differences for gradient timing. With a relative "
         "step of 1e-6, its gradients have truncation and rounding error.",
         "- differometor's batch sessions build one dense system per design and frequency; where that exceeds the memory "

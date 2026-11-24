@@ -224,7 +224,7 @@ class Report:
     def first(self, c):
         if "first_s" not in c:
             return self.missing(c, "eager" if c.get("errors", {}).get("eager") else "jit")
-        return seconds(c["first_s"]) + ("" if c["tool"] != "differometor" else f" ({c['first_path']})")
+        return seconds(c["first_s"]) + ("" if c["tool"] == "finesse" else f" ({c['first_path']})")
 
     def evaluation(self, c):
         if "eval_ms" not in c:
