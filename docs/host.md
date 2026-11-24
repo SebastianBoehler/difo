@@ -122,4 +122,4 @@ component functions during a build.
 
 ## Numbers
 
-See [benchmarks.md](benchmarks.md#first-call-and-eager-calls) (`scripts/bench_matrix.py`, fresh process per cell).
+See [earlier benchmarks](benchmarks-history.md#first-call-and-eager-calls) (`scripts/bench_matrix.py`, fresh process per cell).
