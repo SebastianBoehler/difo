@@ -7,6 +7,14 @@ pytest -m "not slow"      # ~10 min
 ruff check . && ruff format --check .
 ```
 
+On Linux, run the full suite in worker processes (`pytest -n 4`, pytest-xdist). XLA:CPU keeps
+three memory mappings per compiled kernel for the life of the process, and Linux caps a process
+at `vm.max_map_count` (default 65,530). The whole suite in one process reaches that about 66 % in
+(`test_native_optimization.py`) and LLVM aborts with "Unable to allocate section memory", on
+`2444ff8` and with the child-process fix alike (Galvani jobs 3163205, 3163206). With `-n 4` it passes (job 3163136). pytest prints
+a reminder in its header on such hosts. macOS has no such limit. Details:
+[performance.md](performance.md#code-mappings-on-linux-vmmax_map_count).
+
 Without dfbench (`pip install -e ".[jax,test]"`) the integration tests skip. The regression tests compare
 with the differometor package, which the `test` and `dev` extras install;
 `tests/test_standalone.py` runs the simulator with every import of it refused.
