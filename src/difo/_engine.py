@@ -3,8 +3,10 @@
 Per built setup (``run_build_step`` arrays) and optimized-parameter vector:
 
 1. carrier: grouped component evaluation, dense carrier system (one sweep row, N ~ 300),
-   LU plus ``carrier_refine`` float64 refinement steps, differentiated implicitly
-   through ``lax.custom_linear_solve`` (the cotangent also goes through a refined solve);
+   LU refined on a double-double residual until every component has settled
+   (``_compensated_jax``; ``carrier_refine=0``: differometor's unrefined solve),
+   differentiated implicitly through ``lax.custom_linear_solve`` (the cotangent also goes
+   through a refined solve);
 2. signal: [A | b] as static entries plus dynamic entries (grouped evaluation, carrier
    scaling and sideband conjugation per entry; no dense matrix is rebuilt), exact
    unit-pivot elimination to the Schur system S (``_schur``);
@@ -26,6 +28,7 @@ import jax.numpy as jnp
 import numpy as np
 from jax import lax, vmap
 
+from . import _compensated_jax as CJ
 from . import _indexing as C
 from . import _schur as SC
 from . import _sparselu as SL
@@ -37,7 +40,7 @@ from .build import LINKING_FUNCTIONS
 from .components import F0, H_PLANCK, UNIT_VACUUM
 
 KINDS = ("root", "dense")
-CARRIER_REFINE = 3  # refinement steps on the carrier solve
+CARRIER_REFINE = 3  # > 0: compensated refinement of the carrier solve until settled
 CORE_REFINE = 2  # refinement steps on every Schur-core solve (incl. implicit-diff transposes)
 _LU_PLANS = LRU(16)
 _CPU_DROPIN_ROOT_MIN = 32
@@ -127,17 +130,30 @@ def carrier_solve(a, parameters, qhd, ep, cm, refine=CARRIER_REFINE, w=None, *, 
     if refine <= 0:  # exactly differometor's carrier solve
         return parameters, qhd, vmap(jnp.linalg.solve)(m[:, :, :-1], m[:, :, -1])
 
+    n = cm.shape[0]
+    static = np.asarray(cm)[:, :n] != 0
+    inside = np.asarray(ep.cols) < n
+    static[np.asarray(ep.rows)[inside], np.asarray(ep.cols)[inside]] = True
+    pattern = CJ.Pattern(*np.nonzero(static), n)
+    transposed = pattern.transposed()
+
     def solve(A, b):
         # The loss can hinge on dark-port carrier amplitudes ~1e-18 of the largest one,
-        # whose componentwise error after plain LU reaches O(1) at near-resonant points.
+        # whose componentwise error after plain LU reaches O(1) at near-resonant points;
+        # a float64 residual cannot resolve them, a double-double one can.
+        fixed = lax.stop_gradient(A)
         if SL.level_mode() == "host":  # NumPy inverse, no LAPACK call in the program
-            inv = SL.host_inverse(lax.stop_gradient(A))
+            inv = SL.host_inverse(fixed)
             sol, tsol = (lambda r: inv @ r), (lambda r: inv.T @ r)
         else:
-            lu, _, perm = lax.linalg.lu(lax.stop_gradient(A))
+            lu, _, perm = lax.linalg.lu(fixed)
             sol, tsol = (lambda r: lu_solve(lu, perm, r, 0)), (lambda r: lu_solve(lu, perm, r, 1))
+        values = fixed[pattern.rows, pattern.cols]
         return lax.custom_linear_solve(
-            lambda x: A @ x, b, solve=refined(sol, refine), transpose_solve=_refined(tsol, refine)
+            lambda x: A @ x,
+            b,
+            solve=CJ.refined(sol, lambda r, hi, lo: pattern.residual(values, r, hi, lo)),
+            transpose_solve=CJ.refined(tsol, lambda r, hi, lo: transposed.residual(values, r, hi, lo)),
         )
 
     return parameters, qhd, vmap(solve)(m[:, :, :-1], m[:, :, -1])
