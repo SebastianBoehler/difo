@@ -59,10 +59,13 @@ def _engine_available(engine):
     return True
 
 
-def _run(engine, case, points):
+def _run(engine, case, points, design):
     import accuracy_matrix as M
 
     arrays, ports, x0 = M.build(case, points)
+    # the recorded design: a saturated one comes from exp(), which another libm rounds differently
+    np.testing.assert_allclose(x0, design, rtol=1e-13, atol=0)
+    x0 = design
     if engine == "jax":
         out, value, grad, _ = M.run_jax(arrays, x0, ports)
     else:
@@ -81,8 +84,7 @@ def test_engine_against_recorded_truth(key, engine):
     if not _engine_available(engine):
         pytest.skip(f"{engine} engine not available")
     warnings.filterwarnings("ignore")
-    got, value, grad, x0 = _run(engine, entry["case"], entry["points"])
-    np.testing.assert_array_equal(x0, np.asarray(entry["x0"]))  # the same design
+    got, value, grad, _ = _run(engine, entry["case"], entry["points"], np.asarray(entry["x0"], float))
     reached, conditioning = entry["errors"][engine], entry["conditioning"]
     for quantity, result in zip(QUANTITIES, got):
         truth = _complex(entry["truth"][quantity], result)
