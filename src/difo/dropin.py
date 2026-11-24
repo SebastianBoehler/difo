@@ -146,6 +146,8 @@ def run_build_step(setup, changing_pairs=None, changing_values=None, optimizatio
     The arrays hold the model of ``difo.physics``: differometor's, with the lower
     signal sideband at -f and vacuum noise at every open port, as in Finesse 3."""
     start = time()
+    if changing_pairs and changing_values is not None and 0 in np.shape(changing_values):
+        raise ValueError(f"changing_values has shape {np.shape(changing_values)}: a sweep needs at least one point")
     result = None
     if _profile.numpy_build() and not _lazy.is_tracer(changing_values):
         values = None if changing_values is None else np.asarray(changing_values)

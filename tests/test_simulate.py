@@ -75,3 +75,12 @@ def test_traced_index_arrays_rejected():
 
     with pytest.raises(TypeError, match="concrete"):
         f(arrays, x)
+
+
+@pytest.mark.parametrize("values", [np.array([]), np.zeros((1, 0))])
+def test_empty_sweep_is_rejected_up_front(values):
+    """An empty sweep used to warn about the host route and then fail inside JAX with
+    ZeroDivisionError."""
+    setup, pairs = difo.setups.aligo()[:2]
+    with pytest.raises(ValueError, match="at least one point"):
+        difo.run(setup, [("f", "frequency")], values)
