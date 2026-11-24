@@ -11,7 +11,7 @@ with environment variables can also be set before importing difo.
 | `configure(device=...)`, `DIFO_DEVICE` | `"auto"` uses the profile's device policy | `"gpu"` or `"cpu"` selects a device explicitly |
 | `configure(threads=...)`, `DIFO_NATIVE_THREADS` | `"auto"` uses the available physical cores and CPU allocation | Positive integer for native workers |
 | `configure(chunk_size=...)` | `"auto"` sizes concrete batches using available memory | Positive integer maximum designs per chunk |
-| `configure(eager=...)`, `DIFO_EAGER` | Plain `simulate` calls use the native kernel when eligible | `"host"` also permits the NumPy host engine. `"jax"` runs plain `simulate` calls through JAX. |
+| `configure(eager=...)`, `DIFO_EAGER` | `"auto"` restores the default route. Plain `simulate` calls use the native kernel when eligible. | `"host"` also permits the NumPy host engine. `"jax"` runs plain `simulate` calls through JAX. |
 | `configure(build=...)`, `DIFO_BUILD` | `"numpy"` runs the builder with NumPy | `"jax"` builds with eager JAX |
 | `set_simulate_options(kind=...)` | `"root"` uses sparse LU with a dense pivoted root block | `"dense"` uses dense pivoted LU for frequency bands below 10 Hz ([bands.md](bands.md)) |
 | `make_uifo_problem(fast_build=...)` | `True` constructs the dfbench `UIFOProblem` with difo's builder and host engine | `False` uses dfbench's own construction with the differometor package ([dfbench.md](dfbench.md)) |
@@ -35,7 +35,8 @@ on one design. A second A100 allocation had slower native runtimes and different
 outputs on either device. `mean_log_noise` can run with the solve and gradient in a single
 GPU program. On the CPU, `MeanLogSensitivity` computes its gradient while the sweep's
 factorization is still available. Other losses compute on the host and supply cotangents
-to the selected engine.
+to the selected engine. On the native kernel, a singular design can raise `RuntimeError`
+for the entire batch.
 
 GPU chunks are sized from the compiled XLA program's memory estimate and available VRAM.
 CPU chunks use available RAM and Linux cgroup memory limits. The public arrays returned by

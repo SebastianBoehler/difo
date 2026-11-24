@@ -26,11 +26,12 @@ The development version: `pip install "difo @ git+https://github.com/SebastianBo
 import numpy as np
 import difo
 
-setup, parameters = difo.setups.aligo()                 # also: voyager(), uifo(3)
+setup, parameters = difo.setups.aligo()
 frequencies = np.logspace(1, 3.7, 200)                  # 10 Hz to 5 kHz
 
 carrier, signal, noise, detectors, *_ = difo.run(setup, [("f", "frequency")], frequencies)
-sensitivity = noise / np.abs(signal[detectors[0]])      # quantum-noise-limited
+readout = difo.signal_detector(carrier, signal)[detectors[0]]
+sensitivity = noise / np.abs(readout)                  # quantum-noise-limited
 ```
 
 Gradients and batches with the [JAX extra](https://github.com/SebastianBoehler/difo/blob/main/docs/host.md):
@@ -47,7 +48,8 @@ arrays.pop("optimized_parameters")
 @jax.value_and_grad
 def loss(x):
     carrier, signal, noise = difo.simulate(x, **arrays)
-    return jnp.mean(jnp.log(noise / jnp.abs(signal[detectors[0]])))
+    readout = difo.signal_detector(carrier, signal)[detectors[0]]
+    return jnp.mean(jnp.log(noise / jnp.abs(readout)))
 
 value, gradient = loss(x0)
 values, gradients = jax.vmap(loss)(jnp.stack([x0, 1.001 * x0]))
