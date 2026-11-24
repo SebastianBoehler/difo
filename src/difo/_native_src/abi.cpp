@@ -32,26 +32,19 @@ extern "C" void difo_destroy(void* context) {
 
 extern "C" const char* difo_error() { return error.c_str(); }
 
-extern "C" int difo_forward(void* context, int batch, bool cx, const Cx* p,
-                           Cx* carrier, Cx* signal, double* noise) {
+extern "C" int difo_run_forward(void* context, int batch, bool cx, const Cx* p,
+                           Cx* carrier, Cx* signal, double* noise, bool retain, bool bounded) {
     return checked(1, [&] {
-        static_cast<Model*>(context)->forward(batch, cx, p, carrier, signal, noise);
+        static_cast<Model*>(context)->forward(batch, cx, p, carrier, signal, noise, retain, bounded);
         return 0;
     });
 }
 
-extern "C" int difo_forward_cached(void* context, int batch, bool cx, const Cx* p,
-                                  Cx* carrier, Cx* signal, double* noise) {
+extern "C" int difo_run_backward(void* context, int batch, bool cx, const Cx* p,
+                            const Cx* carrier, const Cx* signal, const double* noise, Cx* gradient,
+                            bool bounded) {
     return checked(1, [&] {
-        static_cast<Model*>(context)->forward(batch, cx, p, carrier, signal, noise, true);
-        return 0;
-    });
-}
-
-extern "C" int difo_backward(void* context, int batch, bool cx, const Cx* p,
-                            const Cx* carrier, const Cx* signal, const double* noise, Cx* gradient) {
-    return checked(1, [&] {
-        static_cast<Model*>(context)->backward(batch, cx, p, carrier, signal, noise, gradient);
+        static_cast<Model*>(context)->backward(batch, cx, p, carrier, signal, noise, gradient, bounded);
         return 0;
     });
 }

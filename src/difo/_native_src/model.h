@@ -19,14 +19,16 @@ class Model {
         Tape tape;
         Vec rhs, x, y, residual, work, grad_row, parameters, entries, dense_matrix;
         Vec carrier_ct, signal_ct, matrix_ct, noise_ct, selector_ct;
-        Vec signal_const_ct, noise_const_ct, carrier_bar;
+        Vec signal_const_ct, noise_const_ct, carrier_bar, carrier_grad;
+        Signal streamed_signal;
+        Carrier streamed_carrier;
         Entries::Hoisted signal_parts, noise_parts;  // of the design in run() or reverse()
     };
     struct State {
         std::vector<Carrier> carriers;
         std::vector<Signal> signals;
         Vec key, phased_selectors, phase_values, signal_const, noise_const;
-        bool valid = false, complex = false;
+        bool valid = false, complex = false, complete = false;
 
         bool matches(const Cx* p, Int size, bool cx) const;
         std::size_t bytes() const;
@@ -59,9 +61,16 @@ class Model {
     SparseLU signal_lu;
     std::vector<unsigned char> signal_conj;
     Lane single;
+    Vec streamed_carrier_output, streamed_signal_output;
+    std::vector<double> streamed_noise_output;
     std::mutex mutex;
 
+    std::size_t sweep_state_bytes() const;
+    void prepare(State& state, const Cx* p) const;
+    void prepare_entries(State& state, Workspace& w, const Carrier& carrier, bool cx) const;
     void run(State& state, Workspace& scratch, const Cx* p, bool cx) const;
+    void stream(Lane& lane, const Cx* p, bool cx, Cx* carrier, Cx* signal, double* noise) const;
+    void stream_single(const Cx* p, bool cx, Cx* carrier, Cx* signal, double* noise);
     void run_carrier(const State& state, Workspace& scratch, Carrier& st,
                      const Cx* p, Int row, bool cx) const;
     void run_signal(const State& state, Workspace& scratch, Signal& st,
@@ -69,19 +78,23 @@ class Model {
     void solve_carrier(Workspace& scratch, const Carrier& st, const Cx* rhs, Cx* x,
                        Trans trans = normal) const;
     void reverse(const State& st, Workspace& w, const Cx* ct_c, const Cx* ct_sig,
-                 const double* ct_noise, Cx* p_bar, bool cx) const;
+                 const double* ct_noise, Cx* p_bar, bool cx, const Cx* stream = nullptr) const;
+    void reverse_stream(Lane& lane, const Cx* p, const Cx* ct_c, const Cx* ct_sig,
+                        const double* ct_noise, Cx* p_bar, bool cx) const;
     void reverse_carrier(Workspace& w, const Carrier& st, const Cx* c_bar, Cx* p_bar, bool cx) const;
     void reverse_signal(const State& state, Workspace& w, const Signal& st, const Carrier& cst,
                         const Cx* ct_sig, const double* ct_noise, Cx* c_bar, Int row) const;
     void signal_parameters(Vec& p, const Carrier& cst, Int row, bool cx) const;
     void copy_outputs(const State& state, Cx* carrier, Cx* signal, double* noise) const;
+    void copy_carrier(const Carrier& carrier, Int row, Cx* out) const;
+    void copy_signal(const Signal& signal, Int row, Cx* out, double* noise) const;
 
 public:
     explicit Model(const ModelSpec& spec);
     ~Model();
     void forward(int batch, bool cx, const Cx* p, Cx* carrier, Cx* signal, double* noise,
-                 bool retain = false);
+                 bool retain, bool bounded);
     void backward(int batch, bool cx, const Cx* p, const Cx* ct_c, const Cx* ct_sig,
-                  const double* ct_noise, Cx* gradient);
+                  const double* ct_noise, Cx* gradient, bool bounded);
 };
 }

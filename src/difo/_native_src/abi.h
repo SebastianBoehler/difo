@@ -59,11 +59,9 @@ extern "C" {
 void* difo_create(const difo::ModelSpec* spec);
 void difo_destroy(void* context);
 const char* difo_error();
-int difo_forward(void* context, int batch, bool complex_params, const difo::Cx* p,
-                difo::Cx* carrier, difo::Cx* signal, double* noise);
-int difo_forward_cached(void* context, int batch, bool complex_params, const difo::Cx* p,
-                       difo::Cx* carrier, difo::Cx* signal, double* noise);
-int difo_backward(void* context, int batch, bool complex_params, const difo::Cx* p,
+int difo_run_forward(void* context, int batch, bool complex_params, const difo::Cx* p,
+                difo::Cx* carrier, difo::Cx* signal, double* noise, bool retain, bool bounded);
+int difo_run_backward(void* context, int batch, bool complex_params, const difo::Cx* p,
                  const difo::Cx* carrier, const difo::Cx* signal, const double* noise,
-                 difo::Cx* gradient);
+                 difo::Cx* gradient, bool bounded);
 }

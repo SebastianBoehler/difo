@@ -101,6 +101,11 @@ SparseLU::SparseLU(const Pattern& p) : n(p.size), root(n), order(minimum_degree(
     }
 }
 
+std::size_t SparseLU::factor_bytes() const {
+    return (source_slots.size() + slots + root + n - root) * sizeof(Cx)
+           + root_slots.size() * sizeof(DenseLU::Entry) + 2 * (n - root) * sizeof(Int);
+}
+
 void SparseLU::factor(const Pattern& p, Factor& f, Vec& matrix) const {
     f.full_dense = false;
     f.values.assign(slots, {});

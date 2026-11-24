@@ -46,6 +46,7 @@ public:
     };
 
     explicit SparseLU(const Pattern& pattern);
+    std::size_t factor_bytes() const;
     void factor(const Pattern& pattern, Factor& f, Vec& matrix) const;
     void solve(const Pattern& pattern, const Factor& f, const Cx* b, Cx* x,
                Vec& work, Trans trans = normal) const;

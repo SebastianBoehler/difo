@@ -162,13 +162,19 @@ void Model::run_signal(const State& state, Workspace& scratch, Signal& st,
     }
 }
 
-void Model::run(State& state, Workspace& scratch, const Cx* p, bool cx) const {
-    if (state.matches(p, np, cx)) return;
+std::size_t Model::sweep_state_bytes() const {
+    const std::size_t signal_bytes = sizeof(Signal) + signal_lu.factor_bytes()
+        + (placements.size() / 2 + ns + noise_base.size() + 2 * std::size_t(nd) * ns) * sizeof(Cx)
+        + nd * sizeof(double);
+    const std::size_t carrier_bytes = sizeof(Carrier)
+        + (np + a.entries.size() + nc + std::size_t(nd) * ns) * sizeof(Cx)
+        + (nc + 1) * std::size_t(nc) * sizeof(DenseLU::Entry) / 2;
+    return signal_bytes * sweep_rows + carrier_bytes * nc_rows;
+}
+
+void Model::prepare(State& state, const Cx* p) const {
     state.valid = false;
-    auto& carriers = state.carriers;
-    auto& signals = state.signals;
-    carriers.resize(nc_rows);
-    signals.resize(sweep_rows);
+    state.complete = false;
     state.phased_selectors = selectors;
     state.phase_values.resize(phases.size() / 2);
     for (std::size_t i = 0; i < phases.size(); i += 2) {
@@ -176,30 +182,82 @@ void Model::run(State& state, Workspace& scratch, const Cx* p, bool cx) const {
         state.phase_values[i / 2] = phase;
         state.phased_selectors[phases[i]] *= phase;
     }
+}
+
+void Model::prepare_entries(State& state, Workspace& w, const Carrier& carrier, bool cx) const {
+    if (!share_entries) return;
+    signal_parameters(w.parameters, carrier, 0, cx);
+    const auto* params = w.parameters.data();
+    state.signal_const.resize(signal_base.size());
+    state.noise_const.resize(noise_base.size());
+    signal_entries.evaluate(programs, params, cx, state.signal_const, w.tape, nullptr, true);
+    noise_entries.evaluate(programs, params, cx, state.noise_const, w.tape, nullptr, true);
+    signal_entries.fill_tapes(programs, params, cx, w.signal_parts);
+    noise_entries.fill_tapes(programs, params, cx, w.noise_parts);
+}
+
+void Model::run(State& state, Workspace& scratch, const Cx* p, bool cx) const {
+    if (state.complete && state.matches(p, np, cx)) return;
+    prepare(state, p);
+    auto& carriers = state.carriers;
+    auto& signals = state.signals;
+    carriers.resize(nc_rows);
+    signals.resize(sweep_rows);
     for (Int row = 0; row < nc_rows; ++row) run_carrier(state, scratch, carriers[row], p, row, cx);
-    if (share_entries) {
-        signal_parameters(scratch.parameters, carriers[0], 0, cx);
-        const auto* params = scratch.parameters.data();
-        state.signal_const.resize(signal_base.size());
-        state.noise_const.resize(noise_base.size());
-        signal_entries.evaluate(programs, params, cx, state.signal_const, scratch.tape, nullptr, true);
-        noise_entries.evaluate(programs, params, cx, state.noise_const, scratch.tape, nullptr, true);
-        signal_entries.fill_tapes(programs, params, cx, scratch.signal_parts);
-        noise_entries.fill_tapes(programs, params, cx, scratch.noise_parts);
-    }
+    prepare_entries(state, scratch, carriers[0], cx);
     for (Int row = 0; row < sweep_rows; ++row)
         run_signal(state, scratch, signals[row], carriers[nc_rows == 1 ? 0 : row], row, cx);
     state.key.assign(p, p + np);
     state.complex = cx;
     state.valid = true;
+    state.complete = true;
 }
 
 void Model::copy_outputs(const State& state, Cx* carrier, Cx* signal, double* noise) const {
-    for (Int row = 0; row < nc_rows; ++row)
-        for (Int i = 0; i < nc; ++i) carrier[i * nc_rows + row] = state.carriers[row].solution[i];
+    for (Int row = 0; row < nc_rows; ++row) copy_carrier(state.carriers[row], row, carrier);
+    for (Int row = 0; row < sweep_rows; ++row) copy_signal(state.signals[row], row, signal, noise);
+}
+
+void Model::copy_carrier(const Carrier& carrier, Int row, Cx* out) const {
+    for (Int i = 0; i < nc; ++i) out[i * nc_rows + row] = carrier.solution[i];
+}
+
+void Model::copy_signal(const Signal& signal, Int row, Cx* out, double* noise) const {
+    for (Int i = 0; i < ns; ++i) out[i * sweep_rows + row] = signal.solution[i];
+    for (Int d = 0; d < nd; ++d) noise[d * sweep_rows + row] = signal.noise[d];
+}
+
+void Model::stream(Lane& lane, const Cx* p, bool cx, Cx* carrier, Cx* signal, double* noise) const {
+    auto& [state, w] = lane;
+    prepare(state, p);
+    state.carriers.resize(1);
+    state.signals.resize(1);
+    auto& c = state.carriers[0];
     for (Int row = 0; row < sweep_rows; ++row) {
-        for (Int i = 0; i < ns; ++i) signal[i * sweep_rows + row] = state.signals[row].solution[i];
-        for (Int d = 0; d < nd; ++d) noise[d * sweep_rows + row] = state.signals[row].noise[d];
+        if (row == 0 || nc_rows > 1) {
+            run_carrier(state, w, c, p, row, cx);
+            copy_carrier(c, row, carrier);
+        }
+        if (row == 0) prepare_entries(state, w, c, cx);
+        run_signal(state, w, state.signals[0], c, row, cx);
+        copy_signal(state.signals[0], row, signal, noise);
     }
+}
+
+void Model::stream_single(const Cx* p, bool cx, Cx* carrier, Cx* signal, double* noise) {
+    auto& lane = single;
+    if (!lane.state.complete && lane.state.matches(p, np, cx)) {
+        std::copy(streamed_carrier_output.begin(), streamed_carrier_output.end(), carrier);
+        std::copy(streamed_signal_output.begin(), streamed_signal_output.end(), signal);
+        std::copy(streamed_noise_output.begin(), streamed_noise_output.end(), noise);
+        return;
+    }
+    stream(lane, p, cx, carrier, signal, noise);
+    streamed_carrier_output.assign(carrier, carrier + std::size_t(nc) * nc_rows);
+    streamed_signal_output.assign(signal, signal + std::size_t(ns) * sweep_rows);
+    streamed_noise_output.assign(noise, noise + std::size_t(nd) * sweep_rows);
+    lane.state.key.assign(p, p + np);
+    lane.state.complex = cx;
+    lane.state.valid = true;
 }
 }

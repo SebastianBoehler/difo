@@ -86,11 +86,10 @@ def _bind(path):
     lib.difo_destroy.restype = None
     lib.difo_error.argtypes = []
     lib.difo_error.restype = C.c_char_p
-    for forward in (lib.difo_forward, lib.difo_forward_cached):
-        forward.argtypes = [_Ptr, _Int, C.c_bool, *([_Ptr] * 4)]
-        forward.restype = C.c_int
-    lib.difo_backward.argtypes = [_Ptr, _Int, C.c_bool, *([_Ptr] * 5)]
-    lib.difo_backward.restype = C.c_int
+    lib.difo_run_forward.argtypes = [_Ptr, _Int, C.c_bool, *([_Ptr] * 4), C.c_bool, C.c_bool]
+    lib.difo_run_forward.restype = C.c_int
+    lib.difo_run_backward.argtypes = [_Ptr, _Int, C.c_bool, *([_Ptr] * 5), C.c_bool]
+    lib.difo_run_backward.restype = C.c_int
     return lib
 
 
@@ -169,18 +168,20 @@ class Context:
             raise ValueError("Optical parameter batch exceeds the native kernel's index range")
         return p, np.ascontiguousarray(p, dtype=np.complex128), batch
 
-    def forward(self, p0, *, retain=False):
+    def forward(self, p0, *, retain=False, bounded=False):
         p, params, batch = self._parameters(p0)
         outputs = tuple(
             np.empty(p.shape[:-1] + shape, dtype=dtype)
             for shape, dtype in zip(self.shapes, (np.complex128, np.complex128, np.float64))
         )
-        forward = self.lib.difo_forward_cached if retain else self.lib.difo_forward
-        if forward(self.handle, batch, np.iscomplexobj(p), params.ctypes.data, *(a.ctypes.data for a in outputs)):
+        buffers = (a.ctypes.data for a in outputs)
+        if self.lib.difo_run_forward(
+            self.handle, batch, np.iscomplexobj(p), params.ctypes.data, *buffers, retain, bounded
+        ):
             raise RuntimeError(self.lib.difo_error().decode())
         return outputs
 
-    def backward(self, p0, ct_c, ct_sig, ct_noise):
+    def backward(self, p0, ct_c, ct_sig, ct_noise, *, bounded=False):
         p, params, batch = self._parameters(p0)
         cts = (
             np.ascontiguousarray(ct_c, dtype=np.complex128),
@@ -191,8 +192,14 @@ class Context:
             if ct.shape != p.shape[:-1] + shape:
                 raise ValueError(f"Expected optical cotangent shape {p.shape[:-1] + shape}, got {ct.shape}")
         grad = np.empty(params.shape, dtype=np.complex128)
-        if self.lib.difo_backward(
-            self.handle, batch, np.iscomplexobj(p), params.ctypes.data, *(a.ctypes.data for a in cts), grad.ctypes.data
+        if self.lib.difo_run_backward(
+            self.handle,
+            batch,
+            np.iscomplexobj(p),
+            params.ctypes.data,
+            *(a.ctypes.data for a in cts),
+            grad.ctypes.data,
+            bounded,
         ):
             raise RuntimeError(self.lib.difo_error().decode())
         return (
