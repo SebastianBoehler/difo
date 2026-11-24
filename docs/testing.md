@@ -1,13 +1,13 @@
 # Tests and scripts
 
 ```bash
-pip install -e ".[dev]"   # dfbench, pytest, ruff, build, twine
+pip install -e ".[jax,dev]"   # JAX, dfbench, pytest, ruff, build, twine
 pytest                    # CPU, ~30 min: parity, entry points, objective swap, health screen
 pytest -m "not slow"      # ~10 min
 ruff check . && ruff format --check .
 ```
 
-Without dfbench (`pip install -e ".[test]"`) the UIFO tests skip. The regression tests compare
+Without dfbench (`pip install -e ".[jax,test]"`) the integration tests skip. The regression tests compare
 with the differometor package, which the `test` and `dev` extras install;
 `tests/test_standalone.py` runs the simulator with every import of it refused.
 

@@ -9,7 +9,7 @@ import os
 import warnings
 from importlib.util import find_spec
 
-from ._lazy import jax, loaded
+from ._lazy import jax, loaded, ready
 
 _ASYNC_DISPATCH = "jax_cpu_enable_async_dispatch"
 _PROFILES = ("default", "jax", "cold", "cold-host", "cold-fused")
@@ -128,6 +128,8 @@ def _configure_profile(profile: str) -> None:
     if profile == _requested:
         return
     base = "cold" if profile.startswith("cold") else "default"
+    if base == "cold":
+        ready()
     _requested = profile
     _host_entries = profile in ("cold-host", "cold-fused")
     _fused = profile == "cold-fused"
@@ -135,10 +137,6 @@ def _configure_profile(profile: str) -> None:
         return
     if base == "cold":
         import inspect
-
-        from . import _lazy
-
-        _lazy.ready()
 
         from jax._src import xla_bridge
 

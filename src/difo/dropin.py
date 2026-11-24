@@ -27,6 +27,7 @@ import inspect
 import sys
 import threading
 import warnings
+from importlib.util import find_spec
 from time import time
 
 import numpy as np
@@ -151,7 +152,8 @@ def run_build_step(setup, changing_pairs=None, changing_values=None, optimizatio
         try:
             result = _builder_arrays(setup, changing_pairs, values, optimization_pairs)
         except Exception:  # noqa: BLE001  (an invalid setup fails the JAX build below too)
-            pass
+            if not _lazy.loaded() and find_spec("jax") is None:
+                raise
     if result is None:
         result = _builder_arrays(setup, changing_pairs, changing_values, optimization_pairs, numpy=False)
     arrays, metadata, layout = result
@@ -266,6 +268,8 @@ def simulate(
         try:
             return _lazy.as_arrays(_host.simulate(x, arrays))
         except Exception as exc:  # noqa: BLE001
+            if not _lazy.loaded() and find_spec("jax") is None:
+                raise
             # The host route only accelerates: a setup it cannot plan, or a system it cannot
             # solve (an exactly singular matrix raises on the host), goes to the JAX engine.
             warnings.warn(

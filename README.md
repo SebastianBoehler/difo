@@ -14,8 +14,9 @@ on the CPU with a native C++ kernel or on a GPU. Its optical model is checked ag
 pip install difo
 ```
 
-Python 3.11–3.13. The C++ kernel is built during installation when a compiler is available;
-without one difo runs on its JAX engine. Until the first PyPI release:
+Python 3.11–3.13. The core install uses NumPy and builds the C++ kernel when a compiler is available.
+Install `difo[jax]` for JAX transforms, GPU support, or the JAX engine on systems without a native kernel.
+Until the first PyPI release:
 `pip install "difo @ git+https://github.com/SebastianBoehler/difo"`.
 
 ## Quickstart
@@ -31,7 +32,7 @@ carrier, signal, noise, detectors, *_ = difo.run(setup, [("f", "frequency")], fr
 sensitivity = noise / np.abs(signal[detectors[0]])      # quantum-noise-limited
 ```
 
-Gradients and batches, through JAX:
+Gradients and batches with the [JAX extra](docs/host.md):
 
 ```python
 import jax

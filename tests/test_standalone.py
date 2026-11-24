@@ -1,6 +1,6 @@
 """The package without the differometor package: every import of it is refused."""
 
-from test_cold_profile import _fresh
+from conftest import fresh as _fresh
 
 _BLOCK = """
 import importlib.abc, sys
@@ -20,6 +20,7 @@ def test_simulator_runs_without_differometor():
         + """
 import numpy as np
 import difo
+from difo import _native
 from difo.setups import Setup, voyager, aligo, uifo
 from difo.simulate import run, run_build_step, run_simulation_step, run_setups, simulate
 from difo.components import power_detector, signal_detector, FUNCTIONS, F0
@@ -27,6 +28,8 @@ from difo.build import build, LINKING_FUNCTIONS, PORT_DICTS
 from difo.utils import sigmoid_bounding, inverse_sigmoid_bounding, set_value, calculate_powers
 assert Setup is difo.Setup and simulate is difo.simulate and run_build_step is difo.run_build_step
 assert 'jax' not in sys.modules
+if not _native.available():
+    difo.configure(eager="host")
 
 # a setup written by hand, the stock ones, and a random UIFO
 S = Setup()
@@ -51,18 +54,19 @@ for make in (voyager, aligo, lambda: uifo(size=2, random=True, random_seed=3)):
     assert all(np.all(np.isfinite(v)) for v in outputs)
 assert 'jax' not in sys.modules
 
-# the same through JAX: jit, grad, vmap
-import jax, jax.numpy as jnp
-x = jnp.asarray(difo.initial_parameters(arrays)).real
-static = {k: v for k, v in arrays.items() if k != 'optimized_parameters'}
-loss = lambda x: jnp.sum(jnp.log(difo.simulate(x, **static)[2]))
-value, gradient = jax.jit(jax.value_and_grad(loss))(x)
-assert np.isfinite(value) and np.all(np.isfinite(gradient)) and np.any(gradient != 0)
-batch = jax.jit(jax.vmap(loss))(jnp.stack([x, x * (1 + 1e-6)]))
-assert abs(float(batch[0]) - float(value)) < 1e-9 * abs(float(value))
-assert abs(float(jnp.sum(jnp.log(outputs[2]))) - float(value)) < 1e-9 * abs(float(value))
-bounded = sigmoid_bounding(jnp.zeros(3), jnp.asarray([[0., 0., 0.], [1., 2., 4.]]))
-assert np.allclose(bounded, [0.5, 1.0, 2.0])
+if importlib.util.find_spec("jax") is not None:
+    # the same through JAX: jit, grad, vmap
+    import jax, jax.numpy as jnp
+    x = jnp.asarray(difo.initial_parameters(arrays)).real
+    static = {k: v for k, v in arrays.items() if k != 'optimized_parameters'}
+    loss = lambda x: jnp.sum(jnp.log(difo.simulate(x, **static)[2]))
+    value, gradient = jax.jit(jax.value_and_grad(loss))(x)
+    assert np.isfinite(value) and np.all(np.isfinite(gradient)) and np.any(gradient != 0)
+    batch = jax.jit(jax.vmap(loss))(jnp.stack([x, x * (1 + 1e-6)]))
+    assert abs(float(batch[0]) - float(value)) < 1e-9 * abs(float(value))
+    assert abs(float(jnp.sum(jnp.log(outputs[2]))) - float(value)) < 1e-9 * abs(float(value))
+    bounded = sigmoid_bounding(jnp.zeros(3), jnp.asarray([[0., 0., 0.], [1., 2., 4.]]))
+    assert np.allclose(bounded, [0.5, 1.0, 2.0])
 
 # what does need the other packages says so
 for call, word in ((difo.patch_differometor, 'differometor'), (lambda: difo.visualize_setup(S), 'Plotly')):

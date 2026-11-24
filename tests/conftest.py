@@ -1,16 +1,69 @@
 import functools
+import importlib.util
 import os
+import subprocess
+import sys
+import textwrap
 
 os.environ.setdefault("JAX_PLATFORMS", "cpu")
+os.environ.setdefault("JAX_ENABLE_X64", "true")
 
-import jax  # noqa: E402
-import jax.numpy as jnp  # noqa: E402
 import numpy as np  # noqa: E402
 import pytest  # noqa: E402
 
-jax.config.update("jax_enable_x64", True)
-
 TOL_LOSS, TOL_GRAD = 1e-12, 1e-9
+HAS_JAX = importlib.util.find_spec("jax") is not None
+
+if not HAS_JAX:
+    collect_ignore = [
+        f"test_{name}.py"
+        for name in (
+            "band_objective",
+            "bands",
+            "baseline",
+            "cold_profile",
+            "default_native",
+            "dropin",
+            "finesse",
+            "footprint",
+            "fused",
+            "host",
+            "host_entries",
+            "host_linalg",
+            "lean",
+            "objective_swap",
+            "parity",
+            "physics",
+            "simulate",
+            "static_index",
+            "units",
+        )
+    ]
+
+
+def fresh(source, *, profile="default", flags="", platforms="cpu", one_core=False, timeout=60):
+    env = {
+        **os.environ,
+        "DIFO_PROFILE": profile,
+        "JAX_PLATFORMS": platforms,
+        "JAX_ENABLE_COMPILATION_CACHE": "false",
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "XLA_FLAGS": flags,
+    }
+    pin = (
+        """\
+import os
+if hasattr(os, 'sched_setaffinity'):
+    os.sched_setaffinity(0, {min(os.sched_getaffinity(0))})
+"""
+        if one_core
+        else ""
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", pin + textwrap.dedent(source)], capture_output=True, text=True, env=env, timeout=timeout
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def pytest_configure(config):
@@ -55,6 +108,7 @@ def pytest_runtest_makereport(item, call):
 
 
 def logit_x(z, bounds):
+    import jax.numpy as jnp
     from differometor.utils import sigmoid_bounding
 
     return np.asarray(sigmoid_bounding(jnp.asarray(z), jnp.asarray(bounds)))

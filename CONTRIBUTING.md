@@ -12,12 +12,12 @@ difo needs Python 3.11–3.13 and, for the native kernel, a C++17 compiler (Clan
 git clone https://github.com/SebastianBoehler/difo
 cd difo
 python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"            # pytest, ruff, dfbench and the differometor regression oracle
+pip install -e ".[jax,dev]"        # JAX, pytest, ruff, dfbench and the differometor regression oracle
 python scripts/build_native.py     # an editable install does not build the C++ kernel by itself
 python -c "from difo import _native; print('native kernel:', _native.available())"
 ```
 
-`pip install -e ".[test]"` is enough for everything except the dfbench integration; those
+`pip install -e ".[jax,test]"` is enough for everything except the dfbench integration; those
 tests skip when dfbench is missing. Without the kernel the package still works (NumPy host
 engine and JAX engine), and the kernel-only tests skip.
 

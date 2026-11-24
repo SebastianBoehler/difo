@@ -4,12 +4,13 @@ import warnings
 
 import numpy as np
 import pytest
-from conftest import problem
+from conftest import HAS_JAX, problem
 
 import difo
 from difo import grids
 
 
+@pytest.mark.skipif(not HAS_JAX, reason="grid identification also checks the dfbench JAX grid")
 def test_gravitune_grids_are_float32_logspace():
     ids = grids.grid_ids()
     assert ids[0] == grids.DEFAULT_GRID and len(ids) == 27
@@ -84,6 +85,7 @@ def test_registry_guard_messages():
     assert any("custom grid" in str(x.message) for x in w)
 
 
+@pytest.mark.skipif(not HAS_JAX, reason="needs JAX for the UIFO integration")
 def test_every_registered_grid_is_known():
     for cfg in difo.VERIFIED_CONFIGS:
         assert cfg.grid in grids.grid_ids() and cfg.size == 3
@@ -92,6 +94,7 @@ def test_every_registered_grid_is_known():
 
 
 @pytest.mark.slow  # builds UIFO problems
+@pytest.mark.skipif(not HAS_JAX, reason="needs JAX for the UIFO integration")
 def test_dense_only_entry_guards_root_and_resolves_auto(monkeypatch):
     from difo import uifo
 

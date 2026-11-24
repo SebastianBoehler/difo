@@ -39,7 +39,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - uses: astral-sh/setup-uv@v6
-      - run: uv pip install --system -e ".[test]"
+      - run: uv pip install --system -e ".[jax,test]"
       # an editable install skips the wheel build hook, so build the C++ kernel in place
       - run: python scripts/build_native.py
       - name: The native kernel loads
@@ -55,7 +55,7 @@ jobs:
         with:
           python-version: "3.12"
       - uses: astral-sh/setup-uv@v6
-      - run: uv pip install --system -e ".[test]"
+      - run: uv pip install --system -e ".[jax,test]"
       - name: The native kernel is absent
         run: python -c "from difo import _native; assert not _native.available()"
       - run: python -m pytest -m "not slow"
@@ -69,10 +69,24 @@ jobs:
         with:
           python-version: "3.11"
       - uses: astral-sh/setup-uv@v6
-      - run: uv pip install --system -e ".[dev]"
+      - run: uv pip install --system -e ".[jax,dev]"
       - run: python scripts/build_native.py
       - run: python -m pytest -m "not slow"
       - run: python -m pytest tests/test_dropin.py
+
+  test-without-jax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+      - run: uv build --wheel
+      - run: uv pip install --system dist/*.whl pytest
+      - name: The native kernel loads with JAX absent
+        run: python -c "from difo import _native; from importlib.util import find_spec; assert _native.available() and find_spec('jax') is None"
+      - run: python -m pytest
 
   # What `pip install difo` gives a user: the wheel build hook compiles the kernel.
   wheel:

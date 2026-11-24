@@ -1,41 +1,12 @@
 """Fresh process tests for startup settings and callbacks on the public solver."""
 
-import os
-import subprocess
-import sys
-import textwrap
-
 import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
+from conftest import fresh as _fresh
 
 from difo._components import COLD_FUNCTIONS, _cos_asin, upstream
-
-
-def _fresh(source, *, profile="default", flags="", platforms="cpu", one_core=False, timeout=60):
-    env = {
-        **os.environ,
-        "DIFO_PROFILE": profile,
-        "JAX_PLATFORMS": platforms,
-        "JAX_ENABLE_COMPILATION_CACHE": "false",
-        "OMP_NUM_THREADS": "1",
-        "OPENBLAS_NUM_THREADS": "1",
-        "XLA_FLAGS": flags,
-    }
-    pin = (
-        """\
-import os
-if hasattr(os, 'sched_setaffinity'):
-    os.sched_setaffinity(0, {min(os.sched_getaffinity(0))})
-"""
-        if one_core
-        else ""
-    )
-    result = subprocess.run(
-        [sys.executable, "-c", pin + textwrap.dedent(source)], capture_output=True, text=True, env=env, timeout=timeout
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_environment_profile_merges_flags_before_initialization():

@@ -25,7 +25,7 @@ take the same arguments and return the same shapes. `visualize_setup` needs Plot
   results are also closer to the exact solution of the model ([numerics.md](numerics.md)).
 * **Array types.** In a process that has not imported JAX, the build and plain `simulate` calls
   return NumPy arrays; once JAX is imported they return JAX arrays.
-* **`jit`.** Close over the build arrays and pass only `optimized_parameters` through `jit`,
+* **`jit`.** Install `difo[jax]`. Close over the build arrays and pass only `optimized_parameters` through `jit`,
   `grad` or `vmap`: the engines plan their sparse solves from the concrete index arrays.
   `run_simulation_step(arrays, jit_simulation=True)` does that for you. A call whose index
   arrays are traced (`jax.jit(df.simulate)(**arrays)`) still works: it falls back to the dense

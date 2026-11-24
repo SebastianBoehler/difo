@@ -19,13 +19,20 @@ def ready() -> None:
     global _READY
     if _READY:
         return
-    _READY = True
-    import jax
+    try:
+        import jax
+    except ModuleNotFoundError as exc:
+        if exc.name != "jax":
+            raise
+        raise ModuleNotFoundError(
+            'This operation needs JAX. Install it with pip install "difo[jax]".', name="jax"
+        ) from exc
 
     jax.config.update("jax_enable_x64", True)
     from . import _arraylib
 
     _arraylib.on_jax()
+    _READY = True
 
 
 def loaded() -> bool:
