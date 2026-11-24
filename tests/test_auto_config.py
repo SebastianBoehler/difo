@@ -18,6 +18,8 @@ def test_auto_threads_respect_cpu_budget(monkeypatch):
     assert _hardware.threads() == 3
     monkeypatch.setenv("XLA_FLAGS", "--xla_cpu_multi_thread_eigen=false")
     assert _hardware.threads() == 1
+    monkeypatch.setenv("DIFO_NATIVE_THREADS", "auto")
+    assert _hardware.threads() == 1
     monkeypatch.setattr(_hardware, "_threads", "auto")
     difo.configure(threads=2)
     assert _hardware.threads() == 2
