@@ -1,0 +1,47 @@
+"""Verify an installed artifact in an isolated Python environment."""
+
+import argparse
+import sys
+from importlib.util import find_spec
+
+import numpy as np
+
+import difo
+from difo import _native
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("engine", choices=("native", "numpy", "jax"))
+    args = parser.parse_args()
+
+    assert "jax" not in sys.modules, "importing difo must not import JAX"
+    assert difo.info()["last_call"] is None
+    assert "jax" not in sys.modules, "difo.info() must not import JAX"
+    setup, parameters = difo.setups.aligo()
+    pairs = [("f", "frequency")]
+    frequencies = np.geomspace(20, 1000, 5)
+
+    if args.engine == "jax":
+        import jax
+
+        arrays, *_ = difo.run_build_step(setup, pairs, frequencies, parameters)
+        x = difo.initial_parameters(arrays).real
+        arrays.pop("optimized_parameters")
+        outputs = jax.jit(lambda p: difo.simulate(p, **arrays))(x)
+        assert all(isinstance(output, jax.Array) for output in outputs)
+        print("JAX", jax.__version__)
+    else:
+        assert find_spec("jax") is None, "the core install must not install JAX"
+        assert _native.available() == (args.engine == "native")
+        outputs = difo.run(setup, pairs, frequencies, parameters)[:3]
+        assert difo.info()["last_call"]["engine"] == args.engine
+        assert "jax" not in sys.modules
+
+    assert all(np.isfinite(output).all() for output in outputs)
+    assert np.all(outputs[2] > 0)
+    print(f"difo {difo.__version__} with NumPy {np.__version__}: {args.engine} smoke passed")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling>=1.24"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
@@ -71,18 +71,21 @@ path = "scripts/hatch_build.py"
 
 [tool.hatch.build.targets.sdist]
 include = [
-  "src",
-  "tests",
-  "scripts",
-  "docs",
+  "src/difo",
+  "scripts/build_native.py",
+  "scripts/hatch_build.py",
+  "tests/smoke_install.py",
   "README.md",
   "CHANGELOG.md",
   "CITATION.cff",
-  "CONTRIBUTING.md",
   "LICENSE",
   "NOTICE",
   "pyproject.toml",
 ]
+
+[tool.cibuildwheel]
+test-sources = ["tests/smoke_install.py"]
+test-command = "python -I tests/smoke_install.py native"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
