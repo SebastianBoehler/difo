@@ -34,6 +34,7 @@ import fcntl
 import json
 import os
 import platform
+import signal
 import subprocess
 import sys
 import threading
@@ -160,6 +161,14 @@ def tool_env(args, tool, threads="all"):
     return env_python(root, tool), env
 
 
+def stop_group(process):
+    """Terminate the measured worker and any pool processes it started."""
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+
+
 def worker(args, tool, mode, *options, threads="all", timeout=None, rss_cap_gb=None, locked=False):
     """Run ``compare_worker.py`` in the tool's environment.  Returns the ``ROW`` it printed, or a
     row with ``error`` (and the phases reached) when it failed, timed out or outgrew the RSS cap."""
@@ -169,10 +178,13 @@ def worker(args, tool, mode, *options, threads="all", timeout=None, rss_cap_gb=N
     lock = open(LOCK, "a") if locked else None
     if lock:
         fcntl.flock(lock, fcntl.LOCK_EX)  # the lock `lockf -k /tmp/feyer-bench.lock` takes
+    process = None
     try:
         load = os.getloadavg()[0]
         started = time.time()
-        process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+        process = subprocess.Popen(
+            command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, start_new_session=True
+        )
         lines, errors, state = [], [], dict(peak=0, reason=None)
 
         def watch():
@@ -182,10 +194,10 @@ def worker(args, tool, mode, *options, threads="all", timeout=None, rss_cap_gb=N
                     state["peak"] = max(state["peak"], int(rss) / 2**20)
                     if rss_cap_gb and int(rss) / 2**20 > rss_cap_gb:
                         state["reason"] = f"exceeded the {rss_cap_gb:g} GB memory cap"
-                        process.kill()
+                        stop_group(process)
                 if timeout and time.time() - started > timeout:
                     state["reason"] = f"timeout after {timeout:.0f} s"
-                    process.kill()
+                    stop_group(process)
                 time.sleep(0.5)
 
         threading.Thread(target=watch, daemon=True).start()
@@ -196,19 +208,23 @@ def worker(args, tool, mode, *options, threads="all", timeout=None, rss_cap_gb=N
         process.wait()
         drain.join(timeout=5)
     finally:
+        if process is not None and process.poll() is None:
+            stop_group(process)
+            process.wait()
         if lock:
             fcntl.flock(lock, fcntl.LOCK_UN)
             lock.close()
     rows = [json.loads(line[4:]) for line in lines if line.startswith("ROW ")]
-    if rows and not state["reason"]:
+    if rows and process.returncode == 0 and not state["reason"]:
         row = rows[-1]
     else:
         phases = {}
         for line in lines:
             if line.startswith("MARK "):
                 phases.update(json.loads(line[5:]))
-        tail = "".join(errors).strip().splitlines()[-1:] or ["no output"]
-        row = dict(error=state["reason"] or tail[0][:300], phases=phases)
+        tail = "".join(errors).strip().splitlines()[-1:]
+        failure = tail[0][:300] if tail else f"worker exited with status {process.returncode} and no result"
+        row = dict(error=state["reason"] or failure, phases=phases)
     row.update(
         load1=round(load, 2),
         wall_s=round(time.time() - started, 2),

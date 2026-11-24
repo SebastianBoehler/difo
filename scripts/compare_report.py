@@ -123,7 +123,7 @@ def page(data, title, intro):
     report = Report(data)
     m, method, labels = data["machine"], data["method"], data["labels"]
     versions = data["versions"]
-    out = [f"# {title}", "", intro, "", "[Earlier benchmark matrices and charts](benchmarks-history.md)", ""]
+    out = [f"# {title}", "", intro, ""]
     load = data.get("load1", {})
     load_note = (
         f"One-minute system load at session start ranged from {load['min']:.1f} to {load['max']:.1f} "
@@ -454,7 +454,10 @@ def write(args):
                 raw[tool] = [row for row in map(json.loads, handle) if row["label"] == labels[tool]]
     machine = next((p["machine"] for p in probes.values() if "machine" in p), {})
     loads = [row["load1"] for rows in raw.values() for row in rows]
-    measured_dates = sorted({p["date"][:10] for p in probes.values() if "date" in p})
+    measured_dates = sorted(
+        {row["started_at"][:10] for rows in raw.values() for row in rows if "started_at" in row}
+        or {p["date"][:10] for p in probes.values() if "date" in p}
+    )
     data = dict(
         measured_on=" to ".join(dict.fromkeys(measured_dates[:1] + measured_dates[-1:])) or "unknown",
         load1=dict(min=min(loads), median=med(loads), max=max(loads)) if loads else {},
@@ -527,5 +530,5 @@ def write(args):
         json.dump(dict(data, raw=raw), handle, indent=1)
     if args.docs:
         with open(args.docs, "w") as handle:
-            handle.write(text)
+            handle.write(text + "\n[Earlier benchmark matrices and charts](benchmarks-history.md)\n")
     print(f"wrote {out}/compare.json, headline.json, REPORT.md" + (f" and {args.docs}" if args.docs else ""))
