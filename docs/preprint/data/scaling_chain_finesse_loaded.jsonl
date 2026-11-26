@@ -1,0 +1,8 @@
+{"tool": "finesse", "n": 1, "points": 100, "params": 4, "value_s": 0.00604495799052529, "loss": -41.185748358722385, "fd_value_and_grad_s_projected": 0.030224789952626452}
+{"tool": "finesse", "n": 2, "points": 100, "params": 6, "value_s": 0.004850749974139035, "loss": -34.09172083904671, "fd_value_and_grad_s_projected": 0.03395524981897324}
+{"tool": "finesse", "n": 4, "points": 100, "params": 10, "value_s": 0.01561979201505892, "loss": -34.10155356864234, "fd_value_and_grad_s_projected": 0.17181771216564812}
+{"tool": "finesse", "n": 8, "points": 100, "params": 18, "value_s": 0.020503667008597404, "loss": -34.140097101879185, "fd_value_and_grad_s_projected": 0.38956967316335067}
+{"tool": "finesse", "n": 16, "points": 100, "params": 34, "value_s": 0.0221393330139108, "loss": -34.267052059865996, "fd_value_and_grad_s_projected": 0.774876655486878}
+{"tool": "finesse", "n": 32, "points": 100, "params": 66, "value_s": 0.0734018330113031, "loss": -34.580597988829005, "fd_value_and_grad_s_projected": 4.9179228117573075}
+{"tool": "finesse", "n": 64, "points": 100, "params": 130, "value_s": 0.0838080829998944, "loss": -35.14318595354151, "fd_value_and_grad_s_projected": 10.978858872986166}
+{"tool": "finesse", "n": 128, "points": 100, "params": 258, "value_s": 0.35166783301974647, "loss": -35.56077880227889, "fd_value_and_grad_s_projected": 91.08196875211434}

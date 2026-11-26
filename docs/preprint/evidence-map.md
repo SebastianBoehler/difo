@@ -28,6 +28,23 @@ fresh process and venv per tool, medians over ≥3 processes):**
 * Raw rows: `.collab/results/bench/compare.json`. It is untracked and also holds UIFO rows.
 * Earlier revisions at batch sizes 1, 4 and 32 (`docs/benchmarks-history.md`) are superseded.
 
+* **GPU first call (new, 2026-11-26, A100 64 GB, JAX 0.9.0.1, job 65307653,
+  `data/gpu-compile/65307653/`, `scripts/compile_profile.py`).** aLIGO `jit(value_and_grad)`:
+  difo trace 3.5 s, lower 1.3 s, XLA compile 38.6 s; differometor 1.5 / 0.5 / 23.3 s. The
+  optimised program has 380 fused kernels and 6 while loops (differometor 108 and 0).
+  Refinement off: 28.7 s (210 kernels, 0 loops), so refinement is ~2/3 of the gap.
+  `--xla_gpu_autotune_level=0`: 25.5 s (differometor 16.8 s), loss bitwise identical. Persistent
+  cache (`enable_startup_caches`) in a second process: 0.9 s. Forced compilation parallelism:
+  no effect. Voyager 43.2 vs 19.6 s, UIFO 3×3 @50: 38.9 vs 17.1 s; vmap b32 aLIGO 43.7 vs 29.5 s.
+  Written up in difo-public `docs/gpu.md` § "First call: compilation". Warm calls equal at
+  these sizes. Cost: 4 GPUs × 5 min 52 s = 0.39 GPU-h.
+  Check through the public API (job 65308093, `data/gpu-compile/65308093/`, `bench_matrix.py
+  --platform cuda`, fresh process per cell; 1 GPU × 11 min 14 s = 0.19 GPU-h): first call
+  default vs `--xla_gpu_autotune_level=0`: difo aLIGO 41.4 → 28.9 s, Voyager 46.7 → 35.3 s,
+  UIFO 3×3 @50 42.9 → 31.2 s; differometor 30.1 → 18.2, 21.2 → 19.0, 18.9 → 17.1 s. Warm
+  value+grad unchanged (difo 2.9 / 5.1 / 9.5 ms; differometor 3.1 / 7.7 / 204 ms). Without
+  `--platform` and without `JAX_PLATFORMS` the fixed script inherits and records `backend: gpu`.
+
 **Missing:**
 1. **Quiet-machine rerun.** The 2026-11-24 session ran at one-minute load 5–130 (median 14).
    Rerun the public cases with nothing else running, or on a dedicated Linux node, and archive
@@ -70,6 +87,21 @@ fresh process and venv per tool, medians over ≥3 processes):**
   r·‖x‖ therefore has relative error ≈ u/r. Readouts at a dark port depend on exactly
   such components. difo refines each solve until every component has settled
   (componentwise), which removes the 1/r growth.
+
+* **Dark-port probe extended to r ≈ 2.5e-16, with Finesse 3.0.3 (new, 2026-11-26, M4 Max;
+  `data/darkport_probe_aligo_finesse.jsonl`; `scripts/darkport_probe.py --finesse` and
+  `--small --finesse`).** Below 1e-9° the whole differential offset sits on `etmy`
+  (`etmy-only`, rows marked), down to offset 0, where only the rounding asymmetry of the arms
+  remains (r floors at 2.5e-16). differometor's plain-LU error keeps growing as 1/r:
+  loss 2.8e-7 (r = 2e-11), 2.9e-5 (2e-13), 3.5e-4 (2e-14), 6.7e-3 (2e-15), 3.3e-2 / 6.8e-2 /
+  1.2e-1 at r ≈ 3e-16 … 2.5e-16 (the last is 12 % of the loss, about 6 in natural-log units);
+  its gradient error reaches 5e-2 at r = 2e-13 and O(1) (50–170 %) for r ≤ 2e-14. difo's gap to the
+  truth stays 1.6e-13 (loss) and 4.9e-9 (gradient, the C1/C2 model difference) at every r,
+  and difo agrees with Finesse's extended-precision solution to ≤ 1.1e-15 on the loss.
+  **Finesse's KLU** against its own matrices in extended precision: loss error ≤ 1e-9 at all
+  r (1e-15 … 8e-10, no 1/r trend). Finesse is not the failing tool here; differometor is.
+  The truth loss stays −53.8344 down to r = 2.5e-16 (noise and signal both scale with the
+  dark-port carrier), so the failure is purely numerical.
 
 **Missing:**
 1. The strongest published example (1.5e-3 loss and 7 % gradient error, dark-port carriers
@@ -120,7 +152,14 @@ retuning, 1–4 kHz, 100 f, 32 seeded multistart L-BFGS-B runs, M4 Max, 2026-11-
 * ITMs fixed (4 parameters): 1.3 s / 24.7 s / 9.0 s (projected Finesse FD 95 s). Same
   optimum, −54.633 (21 % lower).
 
-**Missing / honest reading:** on a 4–6 parameter problem every tool finishes in minutes, so
+**New (2026-11-26): scaled band sweep**, 24 octave bands × 64 starts, DC and
+balanced-homodyne variants (see [application-experiment.md](application-experiment.md) § "Scaled
+band sweep"). Detuned SRC optima (+7° … +23°) below ~400 Hz; quadrature freedom gains up to 16 %
+ASD at 30–215 Hz (not in every band); every tool reaches the same optima in all 48 cells; exact gradients use
+6–7× fewer calls than FD; wall clock (loaded machine, not for the paper) difo 200 / 433 s,
+differometor 2,349 / 3,997 s, Finesse FD projected ≈ 1.2 / 2.3 h.
+
+**Missing / honest reading (pilot):** on a 4–6 parameter problem every tool finishes in minutes, so
 speed alone does not decide the outcome. The paper needs the scaled-up version in
 `application-experiment.md` (band sweep × multistart × more parameters), where the gaps
 become hours against seconds. It also needs a check that the optimum is physically
@@ -138,6 +177,15 @@ admissible (optical-spring stability, arm power).
 * Frequency count: linear in both engines (Q1).
 * UIFO 2×2/3×3/4×4 rows of `docs/benchmarks.md` (373–771 unknowns). differometor exceeds
   16 GiB at 1000 f. These need decision D of the embargo audit.
+
+* **Chain with Finesse 3.0.3 (new, 2026-11-26; `scripts/scaling_chain.py --tool finesse`,
+  `data/scaling_chain_{finesse,difo}_loaded.jsonl`; machine at load 30–60, timings indicative
+  only, 3 reps).** Finesse's loss agrees with difo's to ≤ 3e-14 for N = 1 … 128. Finesse warm
+  evaluation (100 f, Xaxis): 6 ms (N = 1) → 352 ms (N = 128), roughly linear (KLU is sparse
+  too). Projected Finesse forward-difference gradient, (P + 1) × eval: 0.03 s → 91 s at
+  N = 128 (P = 258), against difo's value and gradient 1 → 45 ms (this loaded run; 16 ms
+  quiet) and differometor's 7.1 s. Rerun quiet via `run_quiet_benchmarks.sh` (step 2 now
+  includes Finesse).
 
 **Missing:**
 1. Repeat the chain with ≥ 3 processes per point on a quiet machine. Add Finesse (KLU, also

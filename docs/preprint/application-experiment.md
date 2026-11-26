@@ -118,3 +118,66 @@ Items 1–2 fit into one working day on this machine, without cluster time.
   public application.
 * If FD multistarts keep reaching fewer optima as the dimension grows, report it as a
   quality result, with step-size sensitivity, not only as cost.
+
+## Scaled band sweep (run 2026-11-26)
+
+Script: difo-public `scripts/app_band_sweep.py` (report: `app_band_sweep_report.py`). Raw
+output and the full per-band table: [`data/app-band-sweep/`](data/app-band-sweep/)
+(`report.md`, one JSON per tool and variant with every start). Protocol as in the pilot
+(L-BFGS-B in the unit box, `ftol 1e-12`, `gtol 1e-9`, `maxiter 200`, 100 log-spaced
+frequencies per band), 24 one-octave bands from 30–60 Hz to 2–4 kHz, 64 starts per band
+drawn with `default_rng([0, band])`. Two variants:
+
+* **dc**: stock aLIGO (DC readout); SRM reflectivity and tuning, squeezing angle, PRM (4 params).
+* **bhd**: aLIGO whose dark port goes through a directional beamsplitter to a 50/50 balanced
+  homodyne with a 10 mW local oscillator; the LO phase (readout quadrature) is a fifth
+  parameter; no end-mirror DC offset. At LO phase 90° and the stock design it reproduces the DC
+  readout's score (−54.39136 on 1–4 kHz). Adjoint gradients checked against central
+  differences at the stock design and three random designs (agreement to 1e-8 relative or
+  better, except 6e-5 on one coordinate at the truncation level).
+
+**Timing caveat.** The Mac ran at one-minute load 9–135 during these runs (another local
+experiment); wall times below are recorded but are **not for the paper**. The quiet rerun is
+step 5 of `scripts/run_quiet_benchmarks.sh`. Simulator-call counts do not depend on load.
+
+| variant | tool | wall (loaded) | simulator calls | bands at the global best (1e-3) |
+|---|---|---:|---:|---:|
+| dc | difo | 200 s | 68,770 | 24/24 |
+| dc | differometor 0.0.6 | 2,349 s | 71,494 | 24/24 |
+| dc | difo-FD | 591 s | 419,140 | 24/24 |
+| dc | Finesse FD (**projection**: calls × 10.2 ms) | ≈ 4,300 s | 419,140 | n/a |
+| bhd | difo | 433 s | 120,932 | 24/24 |
+| bhd | differometor 0.0.6 | 3,997 s | 122,362 | 24/24 |
+| bhd | difo-FD | 1,528 s | 825,168 | 24/24 |
+| bhd | Finesse FD (**projection**) | ≈ 8,400 s | 825,168 | n/a |
+
+The projection uses Finesse 3.0.2's warm aLIGO evaluation (10.2 ms, 100 f, `docs/benchmarks.md`);
+Finesse 3.0.3 on this loaded machine measured 9.0 ms minimum and 19.7 ms median. Finesse
+does not run BHD in this comparison, so the bhd projection reuses the DC per-call cost.
+
+**Findings.**
+* **Detuned signal recycling is selected below ~400 Hz.** In both variants the optimum leaves
+  tuned RSE (SRM tuning −90°) by +7° to +23° in the bands from 30 Hz to ~200 Hz, falls
+  smoothly to < 0.1° by ~400–800 Hz, and is tuned above ~800 Hz. The pilot's 1–4 kHz band
+  sits in the tuned region, which is why it saw no detuning. With the readout quadrature
+  free (bhd), the LO phase leaves the DC-readout value of ±90° below ~300 Hz.
+* **The readout quadrature pays at low frequency.** bhd beats dc by 0.08–0.18 in mean ln
+  sensitivity at 30–104 Hz (8–16 % lower geometric-mean ASD), ties at 62–150 Hz (both reach
+  the same optimum), gains 0.09–0.11 again at 90–215 Hz and 0.06 → 0.01 from 129 to 373 Hz,
+  and matches dc above ~400 Hz.
+* **Same optima for every tool.** All three gradient sources reach the global best in all
+  48 band-variant cells; the fraction of starts that do is similar (forward differences are
+  not worse at 4–5 parameters, unlike the pilot's 6-parameter 4/32 vs 13/32).
+* **Cost.** Exact gradients need 6–7× fewer simulator calls than forward differences.
+  difo's wall clock was 9–12× below differometor's and 20× below the Finesse FD projection
+  (loaded machine; ratios to be confirmed on the quiet run).
+* **Several optima sit on bounds** (SRM reflectivity 0.5 below 60 Hz and 130–310 Hz, PRM 0.9
+  below 105 Hz). That is the model trading arm power against radiation-pressure noise; the
+  bounds, not physics, set those values.
+
+**Still missing before the figure goes in the paper:** optical-spring stability and arm power
+of the detuned optima (not in the model; flag unstable designs), Finesse re-evaluation of the
+dc optima (`finesse_reference.reference`), quiet-machine timing, and repeats over three
+start seeds. Speed does not yet decide feasibility at this size: difo needs minutes and
+differometor about an hour. The gap matters at Voyager's 74 parameters (item 2 of the
+scaled design), where forward differences cost 75 calls per gradient.

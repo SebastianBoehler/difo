@@ -1,0 +1,19 @@
+[
+ {
+  "variant": "difo",
+  "setup": "aligo",
+  "workload": "jit",
+  "import_s": 1.0492434799962211,
+  "setup_s": 0.0021667609980795532,
+  "jax_before_build": true,
+  "build_s": 0.04498240198881831,
+  "first_s": 40.32843511800456,
+  "first_total_s": 41.42482776098768,
+  "warm_vg_ms": 2.9257999995024875,
+  "warm_value_ms": 1.4674400008516386,
+  "loss": -54.238994048093886,
+  "grad_norm": 182659.15191175163,
+  "device": "cuda:0",
+  "backend": "gpu"
+ }
+]

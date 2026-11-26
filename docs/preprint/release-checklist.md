@@ -68,3 +68,27 @@ UIFO grids from the public `setups.uifo` generator with **fresh seeds** may appe
 10. Review the scripts not yet read line by line for the snapshot: `app_detuned_sr.py`,
     `compare_worker.py`, `accuracy_competitors.py`, `make_architecture.py` (grep-clean only).
 11. `dist/` and `.collab/` of this repo were not copied; keep it that way.
+
+## Update 2026-11-26 evening (follow-up experiments)
+
+Candidate commits since the snapshot: `4efba56` (bench_matrix `--platform`, compile_profile.py,
+dark-port probe to r ≈ 1e-16 with Finesse) and `0baaa5b` (band-sweep application, Finesse in the
+chain probe, quiet-run steps 2/4/5 extended, docs/gpu.md § first-call compilation). Grep check
+(broad pattern above plus `aifac|feyer`) clean on both; no src change, so the test status above
+is unchanged. GPU use: Leonardo 65307653 (0.39 GPU-h) and 65308093 (0.19 GPU-h), 0.58 of the
+3 approved GPU-h; raw data with cluster paths only under `data/gpu-compile/` here.
+
+New or changed blockers:
+
+12. **Concurrent public work (D).** START Hack Munich 2026 "Faster Physics" forks of
+    differometor (18–22 Nov 2026; related-work.md) published sparse LU + adjoint (+ one
+    refinement step) with 13–300× claims. Decide how to cite; confirm no author overlap.
+13. **Finesse 3.0.3 (released 2026-11-24)** fixes a signal-matrix scaling accuracy issue, the
+    QuantumBHD LO sign and pd1 conjugation. The entry-by-entry reconciliation (C1–C4, accuracy
+    tables, `tests/data/finesse_reference.json`) was done on 3.0.2: rerun on 3.0.3 or scope to 3.0.2.
+14. Cite numerical prior art the related work lacked: Demmel et al. 2006 (extra-precise
+    refinement, componentwise bounds), klujax/SAX, cuDSS/Spineax; expect a cuDSS question.
+15. Application: optical-spring stability and Finesse re-evaluation of the detuned optima;
+    3 start seeds; quiet timing (all CPU timings from 2026-11-26 were at load 9–135).
+16. Blocker 3 (quiet-machine run) is unchanged and now also covers the chain with Finesse,
+    the extended dark-port probe and the band sweep (~2 h of the run, mostly differometor).
