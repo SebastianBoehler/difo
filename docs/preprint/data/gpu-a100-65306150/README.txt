@@ -1,0 +1,1 @@
+difo-public revision 825f476bd659e5965dd8aae8c5239a65c825943b (copied tree, script fixed: JAX_PLATFORMS=cuda, 115G/step). Leonardo A100-SXM-64GB, JAX 0.9.0.1, differometor 0.0.5 (0.0.6 differs only in plot.py). 65304819 invalid: bench_matrix defaulted JAX_PLATFORMS=cpu.
