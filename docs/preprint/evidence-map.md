@@ -39,7 +39,7 @@ fresh process and venv per tool, medians over ≥3 processes):**
    differometor on the same GPU (`scripts/bench_matrix.py` already covers stock setups).
    Any cluster use needs the owner's explicit request.
 4. **A second CPU** (x86-64 Linux) so the claims are not tied to Apple silicon.
-5. **Finesse version.** 3.0.2 was used. If a newer 3.x is on PyPI, either rerun with it or state the version.
+5. **Versions moved.** PyPI now has Finesse 3.0.3 and differometor 0.0.6 (2026-11-26); the benchmarks used 3.0.2 and 0.0.5. Rerun with the current versions, or justify the pinned ones (difo derives from 0.0.5).
 
 ## Q2. Exactness against extended precision
 

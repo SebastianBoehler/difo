@@ -9,6 +9,9 @@ Length target: 12–16 pages in the Elsevier preprint layout plus the program su
 
 ## CPC program summary (fields as best known; **verify against the official guide**)
 
+The guide (sciencedirect.com/journal/computer-physics-communications/publish/guide-for-authors)
+returned 403 to automated fetches; open it in a browser and copy the current field list.
+
 | field | draft |
 |---|---|
 | Program title | difo |

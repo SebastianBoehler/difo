@@ -1,5 +1,9 @@
 # Embargo audit (difo, branch `preprint-prep`, 2026-11-26)
 
+> **This folder is private planning material.** `docs/preprint/*.md` name the challenge and its
+> seeds in order to list them. Exclude the whole `docs/preprint/` folder from any public
+> snapshot. Copy `docs/preprint/data/*` and the three pilot scripts separately, after review.
+
 Scope: everything a reader could see if `SebastianBoehler/difo` were made public or mirrored
 for the preprint: the tracked tree of `main`, commit messages and file history on every
 local ref, and the published docs. Nothing was deleted; this is a list with recommended actions.
