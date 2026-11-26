@@ -1,0 +1,42 @@
+# Grep of the public candidate ../difo-public at 825f476, 2026-11-26T15:33Z
+
+## Audit grep (embargo-audit.md §4): git grep -n -i -E "learn2design|sprind|challenge|round.?3|dfbench|ferranti|galvani|h100|a100|1491006541|1428616627|2140138500"
+docs/gpu.md:55:The automatic device selection was calibrated on A100 and RTX 2080 Ti GPUs ([options.md](options.md#automatic-device-selection)).
+docs/options.md:29:and batched `MeanLogSensitivity`. The A100 favored the GPU for larger mean-log-noise
+src/difo/_autotune.py:68:def _a100_forward_crossover(threads, work, batch):
+src/difo/_autotune.py:80:    # Calibrated with compensated refinement on NVIDIA A100 and RTX 2080 Ti GPUs.
+src/difo/_autotune.py:82:    a100 = "a100" in kind
+src/difo/_autotune.py:90:    if a100 and not gradient:
+src/difo/_autotune.py:91:        return _a100_forward_crossover(threads, work, batch)
+src/difo/_autotune.py:92:    if a100 and threads >= 16 and sensitivity and batch > 1:
+src/difo/_autotune.py:95:    if sensitivity and a100:
+src/difo/_autotune.py:99:    fast_fp64 = any(name in kind for name in ("a100", "h100", "h200", "mi2", "mi3", "b100", "b200", "v100"))
+src/difo/_autotune.py:104:        return (800_000 if a100 else 650_000) * threads / 16
+tests/test_autotune_forward.py:12:_A100 = "NVIDIA A100-PCIE-40GB"
+tests/test_autotune_forward.py:19:        (_A100, 8, _ALIGO, 1, False),
+tests/test_autotune_forward.py:20:        (_A100, 8, _ALIGO, 32, True),
+tests/test_autotune_forward.py:21:        (_A100, 16, _ALIGO, 32, False),
+tests/test_autotune_forward.py:22:        (_A100, 8, _MICHELSON, 32, False),
+tests/test_autotune_forward.py:23:        (_A100, 8, _CAVITY, 64, True),
+
+Remaining hits: GPU model names in device matching (_autotune.py, its test, gpu.md/options.md calibration notes); audit category K.
+
+## Broad grep: git grep -n -i -E "learn2design|l2d|dfbench|codabench|round ?3|round-?3|galvani|ferranti|leonardo|sprind|start ?hack|gravitune|mlcloud|slurm|eurohpc|cineca|1491006541|1428616627|2140138500"
+docs/options.md:45:The native worker limit respects affinity, cgroup CPU quota, `SLURM_CPUS_PER_TASK`, and
+src/difo/_hardware.py:138:        for name in ("OMP_NUM_THREADS", "SLURM_CPUS_PER_TASK"):
+tests/test_auto_config.py:11:    for name in ("DIFO_NATIVE_THREADS", "OMP_NUM_THREADS", "SLURM_CPUS_PER_TASK", "XLA_FLAGS"):
+tests/test_auto_config.py:17:    monkeypatch.setenv("SLURM_CPUS_PER_TASK", "3")
+
+Remaining hits: the generic SLURM_CPUS_PER_TASK environment variable read by the thread-count logic.
+
+## Binary/JSON files (git grep -a -l, same broad terms)
+(none)
+
+## Personal data: git grep -n -E "/Users/|/home/|@uni-|@student"
+CODE_OF_CONDUCT.md:39:Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement a
+SECURITY.md:13:not possible, write to s.boehler@student.uni-tuebingen.de.
+pyproject.toml:12:authors = [{ name = "Sebastian Boehler", email = "s.boehler@student.uni-tuebingen.de" }]
+
+## Fresh seeds absent from both private repos (rg -uu -F -w, 2026-11-26): 147374465 751635400 1092747224 854759059 -> 0 files each
+
+Git history: one root commit, no remote.
