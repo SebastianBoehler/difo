@@ -1,0 +1,8 @@
+{"tool": "difo", "n": 1, "points": 100, "unknowns": 10, "params": 4, "value_s": 0.00031479200697503984, "value_and_grad_s": 0.0003277910000178963, "loss": -41.18574835872238}
+{"tool": "difo", "n": 2, "points": 100, "unknowns": 14, "params": 6, "value_s": 0.00042629201197996736, "value_and_grad_s": 0.0004504999960772693, "loss": -34.091720839046715}
+{"tool": "difo", "n": 4, "points": 100, "unknowns": 22, "params": 10, "value_s": 0.0007235830125864595, "value_and_grad_s": 0.0007270830101333559, "loss": -34.10155356864232}
+{"tool": "difo", "n": 8, "points": 100, "unknowns": 38, "params": 18, "value_s": 0.0013188330049160868, "value_and_grad_s": 0.0012026249896734953, "loss": -34.14009710187917}
+{"tool": "difo", "n": 16, "points": 100, "unknowns": 70, "params": 34, "value_s": 0.00243912500445731, "value_and_grad_s": 0.0021764159901067615, "loss": -34.267052059866}
+{"tool": "difo", "n": 32, "points": 100, "unknowns": 134, "params": 66, "value_s": 0.0017376249888911843, "value_and_grad_s": 0.0040985000086948276, "loss": -34.580597988829005}
+{"tool": "difo", "n": 64, "points": 100, "unknowns": 262, "params": 130, "value_s": 0.0034586669935379177, "value_and_grad_s": 0.008193374989787117, "loss": -35.14318595354154}
+{"tool": "difo", "n": 128, "points": 100, "unknowns": 518, "params": 258, "value_s": 0.006914500001585111, "value_and_grad_s": 0.016162832995178178, "loss": -35.56077880227889}
