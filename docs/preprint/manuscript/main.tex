@@ -1,0 +1,637 @@
+\documentclass[preprint,11pt]{elsarticle}
+% arXiv: pdflatex, bundled main.bbl (built with bibtex + elsarticle-num). No shell escape.
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage[margin=2.5cm]{geometry}
+\sisetup{group-separator={,},group-minimum-digits=4}
+% Open owner decisions are printed in red; none may remain in the posted version.
+\newcommand{\od}[1]{\textcolor{red}{[#1]}}
+\newcommand{\difo}{\texttt{difo}}
+\newcommand{\vect}[1]{\boldsymbol{#1}}
+
+\journal{Computer Physics Communications}
+
+\begin{document}
+\begin{frontmatter}
+
+\title{difo: exact, fast and differentiable frequency-domain simulation of laser interferometers}
+
+\author{Sebastian B\"ohler\od{name spelling, affiliation, e-mail}}
+
+\begin{abstract}
+Design optimisation of gravitational-wave detectors evaluates a frequency-domain interferometer
+model many thousands of times and needs its gradient with respect to every design parameter. We
+present \difo, a plane-wave frequency-domain simulator for carrier fields, audio-sideband
+transfer functions and quantum noise with radiation-pressure coupling, together with exact
+reverse-mode gradients. Every linear solve is a static-pattern sparse LU factorisation followed
+by iterative refinement on double-double residuals that stops only when each component of the
+solution has settled, so readouts at dark ports keep their accuracy where a plain LU solve loses
+it in proportion to the dark-port contrast. One factorisation per frequency serves the signal,
+noise and adjoint solves, and a gradient costs about two to two and a half forward evaluations
+whatever the number of parameters. The model is reconciled with Finesse~3 matrix entry by matrix
+entry; we document and correct four departures in the differentiable simulator Differometor from
+which the component code derives. On the stock Advanced LIGO and Voyager models \difo{} agrees with
+an extended-precision solution of Finesse's own matrices more closely than either Finesse or
+Differometor, and on a dark-port probe Differometor's error grows to 12\,\% of the loss while
+\difo{} stays at the level of roundoff. A native C++ kernel evaluates Advanced LIGO with its
+gradient in under a millisecond on a laptop CPU, an order of magnitude faster than Differometor;
+a JAX engine runs batched gradients on GPUs, where it handles randomly generated topologies that
+exhaust device memory in Differometor. A sweep that retunes Advanced LIGO's signal recycling in
+24 octave bands recovers detuned signal recycling below about \SI{400}{Hz} and shows that exact
+gradients need six to seven times fewer simulator calls than finite differences for the same
+optima.
+\end{abstract}
+
+\begin{keyword}
+gravitational-wave detectors \sep interferometer simulation \sep automatic differentiation \sep
+adjoint method \sep sparse LU \sep iterative refinement \sep quantum noise
+\end{keyword}
+\end{frontmatter}
+
+% ---------------------------------------------------------------------------------------------
+\section*{Program summary}
+\noindent
+\textit{Program title:} difo\\
+\textit{CPC Library link to program files:} (to be added by Technical Editor)\\
+\textit{Developer's repository link:} \od{public repository URL and Zenodo DOI; not yet public}\\
+\textit{Licensing provisions:} MIT\\
+\textit{Programming language:} Python 3.11--3.13, C++17 (native kernel); optional JAX\\
+\textit{Nature of problem:} Steady-state carrier fields, audio-sideband transfer functions and
+quantum noise of plane-wave laser interferometers with radiation-pressure coupling, and their
+derivatives with respect to all design parameters, as needed for gradient-based design
+optimisation of gravitational-wave detectors.\\
+\textit{Solution method:} One sparse complex linear system per signal frequency. Exact elimination
+of unit-pivot rows, a static-pattern sparse LU factorisation reused for the signal, noise and
+adjoint solves, and componentwise iterative refinement on double-double residuals. Reverse-mode
+gradients by the adjoint method. A native C++ kernel, multithreaded over frequencies and designs,
+and a JAX engine (jit, vmap, grad; CPU and GPU).\\
+\textit{Additional comments including restrictions and unusual features:} Plane waves only (no
+higher-order spatial modes, RF modulation or control loops). The optical model derives from
+Differometor (MIT) with four documented corrections and is checked entry by entry against
+Finesse~3.
+
+% ---------------------------------------------------------------------------------------------
+\section{Introduction}
+\label{sec:intro}
+
+A laser-interferometric gravitational-wave detector is a network of mirrors, beamsplitters and
+cavities whose response to a passing wave, and whose quantum noise, follow from linear equations
+for the optical fields at each signal frequency~\cite{bond2016}. Frequency-domain simulators such
+as Finesse~\cite{freise2004,brown2020pykat,finesse3} and Optickle~\cite{optickle} assemble and
+solve these equations and are the standard tools for detector design. Increasingly, designs are
+not only analysed but searched for: Krenn, Drori and Adhikari optimised detector topologies with
+many continuous parameters through a differentiable simulator~\cite{krenn2025}, and neural
+surrogates of Finesse have been trained because the CPU-bound simulator was the limiting
+cost~\cite{ruizgonzalez2026}. Such searches need two things at once: many evaluations per second,
+and gradients that are as accurate as the values.
+
+The open-source simulator Differometor~\cite{differometor} provides gradients by writing the
+plane-wave model in JAX~\cite{jax2018} and differentiating through a dense LU solve per frequency.
+That design has three costs. The dense solve grows with the cube of the number of unknowns, so
+large topologies become slow and exhaust memory, especially under batching. Automatic
+differentiation of the dense solve stores intermediate matrices for the reverse pass. And a plain
+LU solve controls the error of the solution vector as a whole, not of each component: an output
+read at a dark port, where the carrier is many orders of magnitude below the largest field, loses
+relative accuracy in proportion to that contrast. Gravitational-wave detectors are operated
+exactly at such dark ports.
+
+We present \difo, a simulator that keeps Differometor's interface and plane-wave scope but solves
+each system with a static-pattern sparse LU factorisation and componentwise iterative refinement
+on double-double residuals, and computes gradients by the adjoint method with the factors already
+at hand. Our contributions are:
+\begin{enumerate}
+\item a solver that returns the correctly rounded solution of the assembled float64 systems, up to
+  a few units of roundoff on the stock detector models, at a cost close to that of an unrefined
+  solve (Sections~\ref{sec:method} and \ref{sec:validation});
+\item an explanation and measurement of the dark-port error of an unrefined solve, which grows as
+  the inverse of the dark-port contrast, and its removal (Section~\ref{sec:darkport});
+\item exact adjoint gradients at about two to two and a half forward evaluations, independent of
+  the number of parameters (Section~\ref{sec:adjoint});
+\item a reconciliation of the model with Finesse~3 entry by entry, which documents four departures
+  of Differometor~0.0.5 and corrects them (Section~\ref{sec:model});
+\item measured speed, memory, scaling and GPU throughput against Differometor and Finesse on
+  public detector models, and a design application that retunes Advanced LIGO's signal recycling
+  across the detection band (Sections~\ref{sec:performance} and \ref{sec:application}).
+\end{enumerate}
+None of the ingredients is new on its own; Section~\ref{sec:related} states what is borrowed. The
+contribution is their combination in one documented, tested simulator with a precise accuracy
+claim.
+
+% ---------------------------------------------------------------------------------------------
+\section{Related work}
+\label{sec:related}
+
+\paragraph{Interferometer simulators}
+Finesse~\cite{freise2004,brown2020pykat,finesse3} models plane waves and higher-order spatial
+modes, RF modulation and quantum noise, and solves its interferometer matrix with the sparse
+solver KLU~\cite{davis2010klu}. Finesse~3 reached its first stable release in June 2026; it has
+no automatic differentiation or GPU path. Optickle~\cite{optickle} (MATLAB) covers the plane-wave,
+radiation-pressure and quantum-noise subset, and MIST~\cite{vajente2013} uses a Hermite--Gauss
+modal basis. Differometor~\cite{differometor} implements a Finesse-like plane-wave model with
+quantum noise and optomechanics in JAX and is, to our knowledge, the only public differentiable
+interferometer field solver besides \difo; \difo's component functions, setups and builder derive
+from its version~0.0.5 under the MIT licence. Differentiable modelling is also established in
+imaging optics~\cite{desdoigts2023}. Learned surrogates~\cite{ruizgonzalez2026} are the other route
+to fast gradients; they trade exactness for speed, whereas \difo{} keeps the physical model and
+makes it fast.
+
+\paragraph{Sparse direct solvers and refinement}
+Reusing the symbolic analysis of a sparse LU factorisation across matrices with a fixed pattern is
+standard in circuit simulation (KLU~\cite{davis2010klu}, NICSLU~\cite{chen2013nicslu}, and on GPUs
+GLU~\cite{peng2020glu}). In JAX, klujax~\cite{klujax} exposes KLU with reusable symbolic analysis,
+exact JVP and transpose rules and \texttt{vmap} on the CPU; the S-matrix circuit simulator
+SAX~\cite{sax} uses it, and Photontorch~\cite{laporte2019} batched circuit simulation on GPUs
+earlier. NVIDIA's cuDSS~\cite{cudss} offers same-pattern batched GPU factorisation, iterative
+refinement with a normwise stopping test and an experimental real double-double type, with JAX
+bindings in Spineax~\cite{viljoen2026}; Lineax~\cite{rader2023lineax} provides adjoint
+differentiation of linear solves in JAX. Iterative refinement with residuals in extra precision and
+componentwise error bounds goes back to Demmel et al.~\cite{demmel2006} and the extended-precision
+BLAS~\cite{li2002xblas}; Carson and Higham analysed it for ill-conditioned sparse
+systems~\cite{carson2017,carson2018}, and Higham and Mary survey mixed-precision
+refinement~\cite{higham2022}. Our double-double residuals use the accurate dot product of Ogita,
+Rump and Oishi~\cite{ogita2005}.
+
+\paragraph{Concurrent work}
+\od{Owner decision: how to cite.} Independent public forks of Differometor written during a
+hackathon in November 2026~\cite{hackathon2026} also replace its dense solve with sparse LU and a
+factor-reusing adjoint, one of them with a refinement step, and report speed-ups and accuracy gains
+over it. They are not peer reviewed and refine with a normwise criterion.
+
+\paragraph{What is new}
+To our knowledge, no existing interferometer simulator refines every solve componentwise to the
+correctly rounded float64 solution, explains and removes the dark-port error of the unrefined
+solve, and provides exact adjoint gradients and a batched GPU engine around one static-pattern
+factorisation. The physics model is Finesse's plane-wave subset; the linear algebra is established;
+the novelty lies in their combination, in the accuracy claim and its measurement, and in the
+reconciliation with Finesse.
+
+% ---------------------------------------------------------------------------------------------
+\section{Physical model}
+\label{sec:model}
+
+\paragraph{Fields and systems}
+A setup is a graph of lasers, mirrors, beamsplitters, directional beamsplitters, squeezers,
+suspended free masses and detectors connected by spaces. Following Finesse's plane-wave
+formalism~\cite{freise2004,bond2016}, every component port carries an incoming and an outgoing
+field amplitude. Couplings at the components and propagation along the spaces give a sparse
+linear system for the carrier,
+\begin{equation}
+  A_0(\vect p)\,\vect E_0 = \vect b_0(\vect p),
+  \label{eq:carrier}
+\end{equation}
+where $\vect p$ collects the design parameters (reflectivities, losses, microscopic tunings, lengths,
+powers, masses, squeezing). At each signal frequency $f$ the upper and lower audio sidebands and the
+mechanical degrees of freedom of the suspended optics obey a second sparse system,
+\begin{equation}
+  M(\vect p, f)\,\vect a(f) = \vect s(\vect p, f),
+  \label{eq:signal}
+\end{equation}
+whose matrix contains the carrier fields through radiation-pressure and displacement couplings; the
+lower sideband is stored conjugated, as in Finesse. The right-hand side injects a signal, for example a
+strain on the arm spaces or laser amplitude or frequency modulation. The signal $t(f)$ at a
+photodiode is the demodulated beat of carrier and sidebands; a balanced homodyne readout subtracts
+two such signals.
+
+\paragraph{Quantum noise}
+Vacuum and squeezed fluctuations enter at every open port with a covariance matrix $N(\vect p, f)$.
+For a readout described by the vector $\vect d$ the quantum-noise power spectral density is
+\begin{equation}
+  S(f) = \vect d^{\mathsf H} M^{-1} N M^{-\mathsf H} \vect d = \vect w^{\mathsf H} N \vect w,
+  \qquad M^{\mathsf H}\vect w = \vect d ,
+  \label{eq:noise}
+\end{equation}
+so a noise spectrum costs one transposed solve with the factors of $M$. The quantum-noise-limited
+sensitivity is $\sigma(f) = S(f)^{1/2}/|t(f)|$, and the losses used below are means of
+$\ln\sigma$ over a frequency grid.
+
+\paragraph{Reconciliation with Finesse}
+\label{sec:reconcile}
+We translate each setup into a Finesse~3 model and compare at three levels of increasing
+sharpness: Finesse's printed outputs, Finesse's own carrier, signal and noise matrices solved in
+extended precision, and the assembled matrices themselves, entry by entry after reordering. The last
+comparison involves no solve and is therefore free of conditioning: a model difference of $10^{-10}$
+is as visible as one of 10\,\%. It found four places where Differometor~0.0.5 departs from Finesse
+(Table~\ref{tab:model}). \difo{} corrects all four. Its matrix entries then agree with Finesse~3.0.2
+to $7\times10^{-13}$ or better in 30 of 34 test cases, and to $2\times10^{-10}$ in the four Voyager
+cases, where the remainder is Finesse's own float64 carrier inside its signal matrix; no entry
+exists on one side only. Differometor~0.0.6 differs from 0.0.5 only in its plotting module, so the
+findings carry over.
+
+\begin{table}[t]
+\centering\small
+\caption{Departures of Differometor~0.0.5 from Finesse~3, found by comparing assembled matrices
+entry by entry. All four are corrected in \difo. Sizes are relative output differences on the
+named setups.}
+\label{tab:model}
+\begin{tabular}{@{}lp{5.4cm}p{6.4cm}@{}}
+\toprule
+ & departure & where it shows, and how much \\
+\midrule
+C1 & lower sideband of surfaces and displacement couplings evaluated at $+f$ and conjugated
+   (Finesse uses $-f$) & quantities that cancel between the sidebands: Advanced LIGO
+   laser-amplitude coupling to the dark port $3\times10^{-4}$, Voyager laser amplitude through the
+   balanced homodyne $8\times10^{-2}$; strain outputs below $10^{-9}$ \\
+C2 & displacement-to-field coupling uses the reflection at the sideband instead of the carrier
+   frequency & radiation-pressure couplings; at most $3\times10^{-7}$ after C1 is fixed \\
+C3 & back-surface reflection of a tilted beamsplitter between two refractive indices uses Snell's
+   law with the indices exchanged & any such beamsplitter (none in the stock setups): power 5\,\%,
+   quantum noise 3\,\% in a probe setup \\
+C4 & no vacuum injected at open ports of directional beamsplitters and empty ports & quantum noise
+   of readouts these ports reach: 53\,\% low behind an empty port; Voyager without its squeezer
+   25 times too small \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---------------------------------------------------------------------------------------------
+\section{Numerical method}
+\label{sec:method}
+
+\subsection{Structure of the systems}
+Every interferometer row has a unit diagonal: an outgoing field equals the sum of incoming fields
+weighted by couplings, and a propagated field equals a phase times the field at the other end of a
+space. A maximal set $\mathcal E$ of mutually uncoupled rows, including all source rows and many
+propagation rows, therefore has $M_{\mathcal{EE}} = I$ and can be eliminated exactly, without any
+division,
+\begin{equation}
+  S = M_{\mathcal{KK}} - M_{\mathcal{KE}} M_{\mathcal{EK}}, \qquad
+  \vect a_{\mathcal E} = \vect s_{\mathcal E} - M_{\mathcal{EK}}\vect a_{\mathcal K},
+\end{equation}
+where $\mathcal K$ is the complement. The carrier systems of Advanced LIGO and Voyager have 36 and
+70 unknowns, that of a randomly generated $3\times3$ grid of Differometor's universal interferometer
+(UIFO) family 286; on such grids the elimination removes roughly half of the unknowns.
+
+\subsection{Static-pattern sparse LU}
+The sparsity pattern of $S$ depends on the topology only, not on the parameter values or the
+frequency. A minimum-degree ordering and the exact symbolic fill are computed once per topology.
+The numeric factorisation is then a fixed sequence of gather and multiply--add operations, level
+scheduled so that independent eliminations run together, with no data-dependent control flow; the
+trailing block that fill makes dense receives a partially pivoted dense LU. The same factors serve
+three solves per frequency: the signal solve~\eqref{eq:signal}, the transposed solve for the noise
+weights~\eqref{eq:noise}, and the transposed solve of the adjoint (Section~\ref{sec:adjoint}). Static
+pivots are safe because the unit diagonals dominate at audio frequencies; the refinement below
+recovers full accuracy where a static pivot grows.
+
+\subsection{Why an unrefined solve fails at a dark port}
+\label{sec:darkport-theory}
+A backward-stable LU solve returns $\hat{\vect x}$ with a small normwise error,
+$\|\hat{\vect x} - \vect x\|_\infty \lesssim c\,u\,\kappa\,\|\vect x\|_\infty$, with unit roundoff
+$u = 2^{-53}$ and a modest condition factor $\kappa$~\cite{higham2002}. A component whose magnitude is
+a fraction $r$ of the largest, $|x_i| = r\|\vect x\|_\infty$, then carries a relative error of order
+$c\,u\,\kappa/r$. Readouts at a dark port depend on exactly such components: the carrier leaking to
+the output port of a detector operated near a dark fringe is $10^{-5}$ to $10^{-16}$ of the
+circulating field, and the sidebands there are similarly small. The error of an unrefined solve
+thus grows as $1/r$, while the physical output, a ratio of noise and signal that both scale with
+the dark-port field, stays finite. Section~\ref{sec:darkport} measures this law.
+
+\subsection{Componentwise refinement on double-double residuals}
+Every solve, carrier and signal, forward and transposed, is followed by iterative
+refinement~\cite{demmel2006,carson2017}. The residual $\vect r_k = \vect b - A\hat{\vect x}_k$ is
+accumulated in double-double arithmetic with Ogita, Rump and Oishi's Dot2 algorithm~\cite{ogita2005}:
+each product is split exactly by TwoProduct and summed by TwoSum. The solution is carried as an
+unevaluated sum $\hat{\vect x}_k = \vect x^{\mathrm{hi}} + \vect x^{\mathrm{lo}}$, and the correction
+$\vect\delta_k$ solves $A\vect\delta_k = \vect r_k$ with the existing factors. Refinement stops when
+no component moves by more than a unit roundoff relative to itself,
+$\max_i |\delta_{k,i}|/|\hat x_{k,i}| \le u$; when the next correction, predicted from the rate of
+convergence as $\|\delta_k\|^2/\|\delta_{k-1}\|$, would not exceed that threshold; when a small
+correction shrinks by less than half, indicating no further progress; or after ten steps. A
+well-conditioned solve stops after one step, a dark port or a resonance after two or three. The
+test is componentwise, unlike the normwise residual tests of library solvers~\cite{cudss}, so a
+field far below the largest one is resolved as well as a bright one. The quantum-noise contraction
+of Eq.~\eqref{eq:noise} and the difference of the two photodiodes of a balanced readout are also
+summed in double-double before a single rounding.
+
+On the stock models this costs little: against the same kernel with one compensated step per solve,
+an evaluation at 100 frequencies takes 5\,\% longer on Advanced LIGO and 14\,\% on Voyager, whose
+dark ports take two steps; a value and gradient 3\,\% and 12\,\%.
+
+\subsection{Adjoint gradients}
+\label{sec:adjoint}
+Let a real loss $L$ depend on the complex solution of $A(\vect p)\vect x = \vect b(\vect p)$. With
+$\vect g = \partial L/\partial\bar{\vect x}$, the adjoint vector solves
+$A^{\mathsf H}\vect\lambda = \vect g$, and
+\begin{equation}
+  \frac{\partial L}{\partial p_k} = 2\,\mathrm{Re}\!\left[\vect\lambda^{\mathsf H}
+  \left(\frac{\partial\vect b}{\partial p_k} - \frac{\partial A}{\partial p_k}\vect x\right)\right].
+\end{equation}
+The adjoint solve reuses the LU factors and is refined like the forward solve. The parameter
+derivatives of the matrix entries are evaluated only at the entries that depend on a parameter,
+and the chain through the carrier, signal and noise systems is applied in reverse order. A gradient
+therefore costs one extra refined solve per system and frequency plus the entry derivatives,
+independent of the number of parameters, and no dense intermediate is stored. In the JAX engine the
+solves are registered as custom linear solves, so \texttt{grad}, \texttt{vmap} and higher-order
+derivatives compose; the native kernel provides first-order reverse mode through a custom
+vector--Jacobian product.
+
+\subsection{Engines}
+The same algorithm runs in three engines. The native C++17 kernel is the default on CPUs; it
+parallelises over frequencies and over the designs of a batch, and under JAX's \texttt{jit} or
+\texttt{grad} it runs as one host callback per pass. A NumPy engine runs where the compiled kernel is
+not available. The JAX engine runs on GPUs and for forward-mode and higher derivatives; it writes the
+static LU as one elementwise pass per level and moves complex data through float64 views so that
+scatters stay parallel on the GPU. The core installation needs neither JAX nor a compiler: it
+occupies \SI{21}{MiB} in two distributions, against \SI{398}{MiB} for Differometor~0.0.5 and
+\SI{243}{MiB} for Finesse~3.0.2. \difo{} keeps Differometor's setup and simulation interface, so
+existing scripts run with a changed import.
+
+% ---------------------------------------------------------------------------------------------
+\section{Validation}
+\label{sec:validation}
+
+\subsection{Against the exact solution of the assembled systems}
+The reference is the correctly rounded solution of the stored float64 systems: SciPy's SuperLU
+followed by double-double refinement until no component moves, with noise sums formed exactly. It
+separates a solver's rounding from model differences. Over grids of 9, 100 and 1000 frequencies, the
+native kernel's largest relative error on the quantum-noise-limited strain sensitivity of Advanced
+LIGO and Voyager is $3\times10^{-15}$, and on the gradient of the mean log sensitivity
+$2\times10^{-15}$ and $2\times10^{-14}$; the NumPy engine returns the reference to within one rounding
+of each output. Where an output is ill-conditioned with respect to its inputs, an error below its
+conditioning is the best any float64 code can achieve. We measure the conditioning by moving every
+input by one unit in the last place: the Voyager laser-amplitude sensitivity moves by
+$2\times10^{-6}$, and the JAX engine, whose sine and cosine round some matrix entries differently from
+NumPy's, differs from the reference by $5\times10^{-7}$ there, inside that bound. A recorded set of
+these reference solutions is part of the test suite.
+
+\subsection{Against Finesse}
+To compare three tools on equal terms we use Finesse's own assembled matrices solved in extended
+precision as the yardstick (Table~\ref{tab:accuracy}). On every case \difo{} is the closest of the three
+tools or tied with the closest; its floor of about $10^{-15}$ to $10^{-12}$ is the entry-level
+agreement of the two models, and its $9\times10^{-7}$ on the Voyager laser-amplitude sensitivity lies
+inside that output's conditioning of $2\times10^{-6}$. Differometor's errors on the laser-amplitude couplings
+($3\times10^{-4}$ on Advanced LIGO, $8\times10^{-2}$ on Voyager's homodyne) are the model departure C1,
+not rounding. Finesse's KLU solve loses up to $5\times10^{-5}$ on Advanced LIGO's laser-amplitude
+sensitivity. These comparisons used Finesse~3.0.2; version~3.0.3, released on 24 November 2026,
+rescales strain signals to improve the accuracy of its signal matrix and changes its homodyne
+detector, and the dark-port probe below already uses it. \od{Rerun the entry-by-entry
+reconciliation on 3.0.3 or keep the 3.0.2 scope stated here.}
+
+\begin{table}[t]
+\centering\small
+\caption{Largest relative error of the quantum-noise-limited sensitivity over 100 frequencies,
+measured against Finesse's own matrices solved in extended precision. Each tool runs its default
+path in its own environment. Finesse~3.0.2 prints no balanced-homodyne output, hence no Voyager entry.}
+\label{tab:accuracy}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+setup and drive & \difo & Differometor 0.0.5 & Finesse 3.0.2 \\
+\midrule
+Advanced LIGO, strain & $2\times10^{-13}$ & $1\times10^{-10}$ & $2\times10^{-12}$ \\
+Advanced LIGO, laser amplitude & $3\times10^{-11}$ & $3\times10^{-4}$ & $5\times10^{-5}$ \\
+Voyager, strain & $1\times10^{-12}$ & $2\times10^{-10}$ & -- \\
+Voyager, laser amplitude & $9\times10^{-7}$ & $8\times10^{-2}$ & -- \\
+Fabry--P\'erot, strain & $1\times10^{-14}$ & $2\times10^{-11}$ & $1\times10^{-14}$ \\
+Michelson, strain & $4\times10^{-16}$ & $5\times10^{-13}$ & $5\times10^{-16}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Gradients have no counterpart in Finesse. Forward differences with a relative step of $10^{-6}$, the
+choice of the timing comparison below, are wrong by order one on Advanced LIGO, because a relative
+step on a \SI{4}{km} arm length moves the round-trip phase by thousands of radians. This reflects the
+step size, not Finesse; a tuned per-parameter step would do much better (Section~\ref{sec:limits}).
+Differometor's \texttt{jax.grad} is within $2\times10^{-10}$ of its own refined reference on Advanced
+LIGO, and \difo's within $7\times10^{-16}$ of its reference.
+
+\subsection{A dark-port probe}
+\label{sec:darkport}
+Advanced LIGO reads out through a small differential offset of the end mirrors, $1.25\times10^{-4}$
+degrees in the stock model, which lets a little carrier reach the output port. Shrinking that offset
+sweeps the dark-port ratio $r$, the dark-port carrier amplitude over the largest carrier amplitude,
+from $2.5\times10^{-5}$ down to $2.5\times10^{-16}$, where only the rounding asymmetry of the two arms
+remains. Below $r\approx2\times10^{-10}$ the whole offset is applied to one end mirror. The physical
+loss, the mean log sensitivity over 100 frequencies, does not change: noise and signal both scale with
+the dark-port field, and the exact value stays at $-53.8344$ throughout. Any change in a simulator's
+output is numerical.
+
+Figure~\ref{fig:darkport} shows the result. Differometor's error against its own model solved with
+double-double refinement follows the $1/r$ law of Section~\ref{sec:darkport-theory}: the product of
+error and $r$ stays near $5\times10^{-18}$, about $0.05\,u$, over nine decades. The loss error reaches
+$2.9\times10^{-5}$ at $r = 2\times10^{-13}$ and 12\,\% of the loss at the smallest $r$, and the gradient
+error is of order one for $r \le 2\times10^{-14}$. \difo's distance to the same reference is flat at
+$1.6\times10^{-13}$ on the loss and $4.9\times10^{-9}$ on the gradient at every $r$; both are the size of
+the model differences C1 and C2, not solver error. Against Finesse~3.0.3's matrices solved in extended
+precision, \difo's loss agrees to $1.1\times10^{-15}$ or better at every $r$. Finesse's KLU solve stays
+below $10^{-9}$ throughout and shows no $1/r$ growth: in this probe the unrefined dense solve is the
+failing component, not sparse direct solution as such.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/darkport.pdf}
+\caption{Relative error against the dark-port ratio $r$ on Advanced LIGO (100 frequencies, Apple M4 Max
+CPU). (a) Mean log sensitivity; (b) its gradient with respect to the 46 parameters of the stock
+model. Differometor and \difo{} are measured against Differometor's model solved with double-double
+refinement, Finesse's KLU against Finesse's own matrices in extended precision. The dotted guides are
+proportional to $1/r$; the grey vertical line marks where the offset moves to one end mirror. Raw
+data: \texttt{darkport\_probe\_aligo\_finesse.jsonl}.}
+\label{fig:darkport}
+\end{figure}
+
+% ---------------------------------------------------------------------------------------------
+\section{Performance}
+\label{sec:performance}
+
+\subsection{Single designs and batches on a CPU}
+Table~\ref{tab:cpu} compares the three tools on the stock Advanced LIGO and Voyager models at 100
+frequencies, each in a fresh process and virtual environment, on an Apple M4 Max laptop CPU (10
+performance and 4 efficiency cores) using all threads. Finesse has no gradient; its column times
+forward differences with one evaluation per parameter plus one, and its batch uses a pool of 14
+processes. Across ten cases with 100 frequencies (Fabry--P\'erot, Michelson, Advanced LIGO and Voyager
+with strain and laser-amplitude drives, and a Voyager carrier-tuning sweep) the geometric-mean speed-up
+of \difo{} over Differometor is 21-fold for a warm evaluation and 26-fold for a value and gradient, and
+over Finesse 10-fold for a warm evaluation. Memory follows the same pattern: a gradient session of
+\difo{} peaks at \SI{44}{MiB} on Advanced LIGO, against \SI{642}{MiB} for Differometor and \SI{174}{MiB}
+for Finesse.
+
+\od{These timings were taken on 2026-11-24 on a machine shared with other jobs (one-minute load
+5--130). Replace with the quiet rerun (\texttt{run\_quiet\_benchmarks.sh}) with Finesse~3.0.3 and
+Differometor~0.0.6, ideally also on an x86-64 Linux CPU, before posting.}
+
+\begin{table}[t]
+\centering\small
+\caption{CPU timings at 100 frequencies, all threads, Apple M4 Max (medians over at least three
+processes; provisional, see text). Advanced LIGO has 46 optimised parameters, Voyager 74. Finesse
+gradients are forward differences.}
+\label{tab:cpu}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+setup & quantity & \difo & Differometor 0.0.5 & Finesse 3.0.2 \\
+\midrule
+Advanced LIGO & time to first result & \SI{57.7}{ms} & \SI{1.36}{s} & \SI{639}{ms} \\
+ & warm evaluation & \SI{948}{\micro s} & \SI{8.34}{ms} & \SI{10.2}{ms} \\
+ & value and gradient & \SI{860}{\micro s} & \SI{13.1}{ms} & \SI{501}{ms} \\
+ & batch of 128, designs/s & \num{9831} & \num{95.4} & \num{800} \\
+Voyager & warm evaluation & \SI{1.79}{ms} & \SI{32.3}{ms} & \SI{17.4}{ms} \\
+ & value and gradient & \SI{1.58}{ms} & \SI{53.1}{ms} & \SI{1.36}{s} \\
+ & batch of 128, designs/s & \num{4024} & \num{17.9} & \num{457} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The cost of a gradient relative to a value is best read on one thread, where scheduling does not
+blur it: on Advanced LIGO a value and gradient takes \SI{2.26}{ms} against \SI{954}{\micro s} for the
+value alone, a factor of 2.4. The evaluation time grows linearly with the number of frequencies, from
+\SI{954}{\micro s} at 100 to \SI{9.40}{ms} at 1000 on one thread; with all threads the kernel
+parallelises over frequencies and takes \SI{2.71}{ms} at 1000.
+
+\subsection{Scaling with system size}
+To vary the size of the system on a public, reproducible family we use a chain of $N$ coupled
+cavities, from 10 to 518 carrier unknowns and from 4 to 258 parameters (Fig.~\ref{fig:chain}). \difo{} and
+Finesse agree on the loss to $3\times10^{-14}$ or better at every $N$, \difo{} and Differometor to
+about $10^{-13}$. \difo's value and gradient
+grows roughly linearly, from \SI{0.33}{ms} at $N=1$ to \SI{16.2}{ms} at $N=128$, where it costs 2.3
+times a value alone. Differometor's dense \texttt{jit(value\_and\_grad)} grows between quadratically
+and cubically, to \SI{7.1}{s} at $N=128$, 440 times \difo. Finesse's sparse KLU evaluation also scales
+roughly linearly, to \SI{0.35}{s} at $N=128$, but a forward-difference gradient needs $P+1$ evaluations
+for $P$ parameters, which projects to \SI{91}{s} at $N = 128$. The gap between adjoint and finite
+differences therefore widens with the parameter count, while the gap to a dense solver widens with
+the system size.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\linewidth]{figures/chain.pdf}
+\caption{Wall time per call against system size for a chain of $N = 1,\dots,128$ coupled cavities (100
+frequencies, Apple M4 Max). \difo{} and Differometor: one run on a shared machine. Finesse: three
+repetitions on a more heavily loaded machine (indicative only); its gradient is projected as $P+1$ evaluations.
+Raw data: \texttt{scaling\_chain\_*.jsonl}.}
+\label{fig:chain}
+\end{figure}
+
+\subsection{GPU}
+On one NVIDIA A100 GPU with \SI{64}{GB} (JAX 0.9.0.1, Differometor~0.0.5) we compare \difo's JAX engine
+with Differometor through their public interfaces, on Advanced LIGO and Voyager at 100 frequencies and
+on two $3\times3$ UIFO grids generated with Differometor's public generator from fresh seeds, at 50
+frequencies (Fig.~\ref{fig:gpu}). The losses agree to within the model differences
+($4\times10^{-13}$ relative on Advanced LIGO). For one design under \texttt{jit(value\_and\_grad)}
+the warm cost is similar on the two detector models (Advanced LIGO \SI{2.9}{ms} for \difo{} against
+\SI{3.2}{ms}, Voyager \SI{5.1}{ms} against \SI{7.7}{ms}), but on the UIFO grid, with 286 carrier unknowns,
+\difo{} takes \SI{9.9}{ms} against \SI{202}{ms}. Batched over designs with
+\texttt{jit(vmap(value\_and\_grad))}, the two tools match on Advanced LIGO (about \num{1400}
+designs per second at a batch of 128), \difo{} is 1.8 times faster on Voyager (614 against 333
+designs per second), and on the UIFO grid Differometor reaches 10 designs per second at a batch of 8
+and fails at 32 and 128, where its dense batched matrices exceed the device memory or XLA's kernel
+autotuning; \difo{} sustains 176 to 201 designs per second across these batch sizes. At 1000 frequencies
+and a batch of 32 Differometor exhausts the device on Voyager, while \difo{} runs at 61 designs per
+second.
+
+The first call is slower for \difo{}: compiling \texttt{jit(value\_and\_grad)} for Advanced LIGO takes
+\SI{41}{s} against \SI{30}{s}, almost all of it in XLA's compilation of a program with 380 fused kernels
+and six loops (Differometor: 108 and none). Refinement accounts for about two thirds of the
+difference. Disabling XLA's kernel autotuning shortens the first call to \SI{29}{s} (Differometor
+\SI{18}{s}) with a bitwise identical loss, and a persistent compilation cache reduces the compilation step in later processes to
+\SI{0.9}{s}. On a CPU none of this applies: the native kernel needs no compilation, and its first
+Advanced LIGO result arrives after \SI{58}{ms}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/gpu.pdf}
+\caption{Batched value and gradient on one A100 GPU (64 GB) for Advanced LIGO and Voyager (100
+frequencies) and a $3\times3$ UIFO grid (fresh seed, 50 frequencies). Crosses: Differometor failed
+(out of device memory or XLA autotuning). Medians over ten repetitions after compilation. Raw data: the
+GPU benchmark files \texttt{b8.json}, \texttt{b32.json}, \texttt{b128.json}.}
+\label{fig:gpu}
+\end{figure}
+
+% ---------------------------------------------------------------------------------------------
+\section{Application: retuning signal recycling across the band}
+\label{sec:application}
+
+Signal recycling lets a detector trade bandwidth for peak sensitivity: detuning the signal-recycling
+cavity from resonant sideband extraction moves the sensitivity optimum and creates an optical
+spring~\cite{buonanno2001}. We ask a designer's question of the public Advanced LIGO model (125 W,
+10 dB of injected squeezing): which configuration minimises the quantum-noise-limited strain
+sensitivity in a given band, and does the choice of gradient source change the answer or only the
+time to get it?
+
+We divide 30~Hz to 4~kHz into 24 log-spaced octave bands and minimise the mean of $\ln\sigma$ over 100
+log-spaced frequencies in each band. Two variants are optimised: the stock DC readout, with the
+signal-recycling mirror's reflectivity and tuning, the squeezing angle and the power-recycling
+mirror's reflectivity free (four parameters); and a balanced-homodyne readout with a \SI{10}{mW}
+local oscillator, whose phase, the readout quadrature, is a fifth parameter. Every tool runs the same
+protocol: L-BFGS-B in the unit box with 64 seeded starts per band, the first at the stock design. Only
+the gradient source differs: \difo's adjoint, Differometor's \texttt{jax.grad}, or forward differences
+of \difo{} values, which is what a non-differentiable simulator such as Finesse provides.
+
+Figure~\ref{fig:envelope} shows the optimised sensitivities and their envelope. Below about
+\SI{400}{Hz} the optimum leaves tuned resonant sideband extraction: the signal-recycling mirror is
+detuned by up to \SI{23}{\degree} with the DC readout, the detuning falls smoothly to below
+\SI{0.1}{\degree} by about \SI{400}{Hz}, and above \SI{800}{Hz} the tuned configuration is optimal, as
+the textbook picture of detuned signal recycling leads one to expect~\cite{buonanno2001}. Freeing the
+readout quadrature helps at low frequency: the homodyne variant is 8--16\,\% lower in geometric-mean
+sensitivity than the DC readout from 30 to \SI{104}{Hz} and 9--11\,\% from 90 to \SI{215}{Hz}, ties in
+the two bands between, and matches the DC readout above about \SI{400}{Hz}. Several optima sit on the
+parameter bounds, notably the signal-recycling reflectivity of 0.5 in some low bands and the
+power-recycling reflectivity of 0.9 below \SI{105}{Hz}; there the model trades arm power against
+radiation-pressure noise, and the bounds, not physics, set the values.
+
+All three gradient sources reach the same best value, within $10^{-3}$, in all 48 band and variant
+combinations. The fraction of starts that reach it is the same to within a few percentage points:
+over the 24 bands of the DC variant the forward-difference runs reach it from 1.6 percentage points
+more starts than \difo{} (95\,\% bootstrap interval 0.3 to 2.8), and Differometor from exactly as many
+in 20 of 24 bands. The cost differs: forward differences need 6.1 times as many simulator calls as
+the adjoint for the DC variant and 6.8 times for the homodyne variant. With four or five parameters
+every tool finishes this sweep within hours on a laptop, so at this size speed changes the waiting
+time, not the result; the advantage grows with the parameter count (Fig.~\ref{fig:chain}).
+\od{Wall-clock times were recorded on a loaded machine and are omitted; add the quiet rerun. Also add
+an optical-spring stability check and a Finesse re-evaluation of the detuned optima.}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/envelope.pdf}
+\caption{Retuning Advanced LIGO per octave band. (a) Stock quantum-noise-limited sensitivity, the
+envelope of the band optima for the DC and the balanced-homodyne readout, and every fourth homodyne
+band optimum (light) within an octave of its band. (b) Detuning of the signal-recycling mirror from
+tuned resonant sideband extraction at each band optimum. Optima from \difo's runs; all three gradient
+sources reach the same optima. Raw data: \texttt{app-band-sweep/}.}
+\label{fig:envelope}
+\end{figure}
+
+% ---------------------------------------------------------------------------------------------
+\section{Limitations}
+\label{sec:limits}
+
+\difo{} models plane waves only: no higher-order spatial modes, RF modulation, control loops or
+classical noise, which Finesse covers. Its comparisons with Finesse concern that subset. The native
+kernel provides first-order reverse mode; forward mode and higher derivatives need the slower JAX
+engine. Static pivots rely on the dominance of the unit diagonals; on some systems at signal
+frequencies below about \SI{10}{Hz} pivots grow, and the refinement then needs more steps to recover
+full accuracy. Outputs that vanish by symmetry, such as the coupling of laser frequency noise to
+Voyager's balanced homodyne, are rounding noise in every code. On a GPU, \difo{} compiles for longer
+than Differometor and is not faster for single designs of the size of Advanced LIGO. The CPU timings
+in this draft come from one machine model, and the finite-difference baseline uses a single relative
+step; a per-parameter tuned step, central differences and a vendor sparse solver such as cuDSS are
+comparisons we have not yet made.
+
+% ---------------------------------------------------------------------------------------------
+\section{Code availability}
+\label{sec:availability}
+\difo{} is released under the MIT licence at \od{repository URL}, archived at \od{Zenodo DOI}. The
+repository contains the scripts that produce every number and figure in this paper, the raw benchmark
+files, and the test suite, which checks recorded reference solutions, the comparison with Finesse and
+gradients against refined references. The optical model derives from Differometor~0.0.5 (MIT) and the
+\texttt{NOTICE} file records that origin.
+
+% ---------------------------------------------------------------------------------------------
+\section*{Declaration of generative AI and AI-assisted technologies in the writing process}
+During the preparation of this work the author used AI coding and writing assistants (Anthropic Claude
+models, run through agentic coding tools) to implement and test parts of the software, to run and
+summarise benchmarks, and to edit the text. All numbers come from scripts and raw files in the
+repository. The author designed the methods, reviewed and verified the code, results and text, and
+takes full responsibility for the content of the publication. \od{Check against Elsevier's policy at
+submission and name the tools exactly.}
+
+\section*{Acknowledgements}
+We thank the authors of Differometor for releasing their simulator under the MIT licence.
+\od{Computing acknowledgement for the GPU allocation, if required by its terms; cluster name and
+allocation wording pending the embargo decision.}
+
+\bibliographystyle{elsarticle-num}
+\bibliography{refs}
+
+\end{document}

@@ -1,0 +1,190 @@
+\begin{thebibliography}{10}
+\expandafter\ifx\csname url\endcsname\relax
+  \def\url#1{\texttt{#1}}\fi
+\expandafter\ifx\csname urlprefix\endcsname\relax\def\urlprefix{URL }\fi
+\expandafter\ifx\csname href\endcsname\relax
+  \def\href#1#2{#2} \def\path#1{#1}\fi
+
+\bibitem{bond2016}
+C.~Bond, D.~Brown, A.~Freise, K.~A. Strain, Interferometer techniques for
+  gravitational-wave detection, Living Reviews in Relativity 19 (2016) 3.
+\newblock \href {https://doi.org/10.1007/s41114-016-0002-8}
+  {\path{doi:10.1007/s41114-016-0002-8}}.
+
+\bibitem{freise2004}
+A.~Freise, G.~Heinzel, H.~L{\"u}ck, R.~Schilling, B.~Willke, K.~Danzmann,
+  Frequency-domain interferometer simulation with higher-order spatial modes,
+  Classical and Quantum Gravity 21~(5) (2004) S1067--S1074.
+\newblock \href {https://doi.org/10.1088/0264-9381/21/5/102}
+  {\path{doi:10.1088/0264-9381/21/5/102}}.
+
+\bibitem{brown2020pykat}
+D.~D. Brown, P.~Jones, S.~Rowlinson, S.~Leavey, A.~C. Green, D.~T{\"o}yr{\"a},
+  A.~Freise, Pykat: {P}ython package for modelling precision optical
+  interferometers, SoftwareX 12 (2020) 100613.
+\newblock \href {https://doi.org/10.1016/j.softx.2020.100613}
+  {\path{doi:10.1016/j.softx.2020.100613}}.
+
+\bibitem{finesse3}
+{The Finesse developers}, Finesse 3: frequency-domain interferometer simulation
+  software, versions 3.0.2 and 3.0.3, Zenodo, concept DOI
+  10.5281/zenodo.821363; \url{https://finesse.ifosim.org} (2026).
+\newblock \href {https://doi.org/10.5281/zenodo.821363}
+  {\path{doi:10.5281/zenodo.821363}}.
+
+\bibitem{optickle}
+{Optickle developers}, Optickle: frequency-domain quantum-opto-mechanics
+  simulation of optical interferometers,
+  \url{https://github.com/Optickle/Optickle}, accessed 2026-11-26.
+
+\bibitem{krenn2025}
+M.~Krenn, Y.~Drori, R.~X. Adhikari, Digital discovery of interferometric
+  gravitational wave detectors, Physical Review X 15 (2025) 021012.
+\newblock \href {https://doi.org/10.1103/PhysRevX.15.021012}
+  {\path{doi:10.1103/PhysRevX.15.021012}}.
+
+\bibitem{ruizgonzalez2026}
+C.~Ruiz-Gonzalez, S.~Arlt, S.~Lehner, A.~Berzins, Y.~Drori, R.~X. Adhikari,
+  J.~Brandstetter, M.~Krenn, Neural surrogates for designing gravitational wave
+  detectors, Machine Learning: Science and Technology 7~(5) (2026) 055010.
+\newblock \href {https://doi.org/10.1088/2632-2153/ae9de9}
+  {\path{doi:10.1088/2632-2153/ae9de9}}.
+
+\bibitem{differometor}
+J.~Klimesch, Y.~Drori, R.~X. Adhikari, M.~Krenn, Differometor: A differentiable
+  interferometer simulator for the computational design of gravitational wave
+  detectors, \url{https://github.com/artificial-scientist-lab/Differometor},
+  version 0.0.6; benchmarks in this paper use version 0.0.5 (2026).
+
+\bibitem{jax2018}
+J.~Bradbury, R.~Frostig, P.~Hawkins, M.~J. Johnson, C.~Leary, D.~Maclaurin,
+  G.~Necula, A.~Paszke, J.~VanderPlas, S.~Wanderman-Milne, Q.~Zhang, {JAX}:
+  composable transformations of {P}ython+{N}um{P}y programs,
+  \url{https://github.com/jax-ml/jax} (2018).
+
+\bibitem{davis2010klu}
+T.~A. Davis, E.~Palamadai~Natarajan, Algorithm 907: {KLU}, a direct sparse
+  solver for circuit simulation problems, ACM Transactions on Mathematical
+  Software 37~(3) (2010) 1--17.
+\newblock \href {https://doi.org/10.1145/1824801.1824814}
+  {\path{doi:10.1145/1824801.1824814}}.
+
+\bibitem{vajente2013}
+G.~Vajente, Fast modal simulation of paraxial optical systems: the {MIST} open
+  source toolbox, Classical and Quantum Gravity 30~(7) (2013) 075014.
+\newblock \href {https://doi.org/10.1088/0264-9381/30/7/075014}
+  {\path{doi:10.1088/0264-9381/30/7/075014}}.
+
+\bibitem{desdoigts2023}
+L.~Desdoigts, B.~J.~S. Pope, J.~Dennis, P.~G. Tuthill, Differentiable optics
+  with {$\partial$Lux}: {I}---deep calibration of flat field and phase
+  retrieval with automatic differentiation, Journal of Astronomical Telescopes,
+  Instruments, and Systems 9~(2) (2023) 028007.
+\newblock \href {https://doi.org/10.1117/1.JATIS.9.2.028007}
+  {\path{doi:10.1117/1.JATIS.9.2.028007}}.
+
+\bibitem{chen2013nicslu}
+X.~Chen, Y.~Wang, H.~Yang, {NICSLU}: An adaptive sparse matrix solver for
+  parallel circuit simulation, IEEE Transactions on Computer-Aided Design of
+  Integrated Circuits and Systems 32~(2) (2013) 261--274.
+\newblock \href {https://doi.org/10.1109/TCAD.2012.2217964}
+  {\path{doi:10.1109/TCAD.2012.2217964}}.
+
+\bibitem{peng2020glu}
+S.~Peng, S.~X.-D. Tan, {GLU3.0}: Fast {GPU}-based parallel sparse {LU}
+  factorization for circuit simulation, IEEE Design \& Test 37~(3) (2020)
+  78--90.
+\newblock \href {https://doi.org/10.1109/MDAT.2020.2974910}
+  {\path{doi:10.1109/MDAT.2020.2974910}}.
+
+\bibitem{klujax}
+F.~Laporte, et~al., klujax: a {KLU} sparse linear solver for {JAX},
+  \url{https://github.com/flaport/klujax}, version 0.5.3 (2026).
+
+\bibitem{sax}
+F.~Laporte, {SAX}: S-parameter based frequency domain circuit simulations and
+  optimizations using {JAX}, \url{https://github.com/flaport/sax}, version
+  0.18.2 (2026).
+
+\bibitem{laporte2019}
+F.~Laporte, J.~Dambre, P.~Bienstman, Highly parallel simulation and
+  optimization of photonic circuits in time and frequency domain based on the
+  deep-learning framework {PyTorch}, Scientific Reports 9 (2019) 5918.
+\newblock \href {https://doi.org/10.1038/s41598-019-42408-2}
+  {\path{doi:10.1038/s41598-019-42408-2}}.
+
+\bibitem{cudss}
+{NVIDIA}, {cuDSS}: {CUDA} direct sparse solver library, release notes up to
+  version 1.0.0,
+  \url{https://docs.nvidia.com/cuda/cudss/latest/release_notes.html}, accessed
+  2026-11-26 (2026).
+
+\bibitem{viljoen2026}
+J.~Viljoen, J.~Haffner, L.~Peters, M.~Tomizuka, N.~Mehr, Scaling nonlinear
+  optimization: Many problems one {GPU}, arXiv:2606.26341 (2026).
+
+\bibitem{rader2023lineax}
+J.~Rader, T.~Lyons, P.~Kidger, Lineax: unified linear solves and linear
+  least-squares in {JAX} and {E}quinox, arXiv:2311.17283 (2023).
+
+\bibitem{demmel2006}
+J.~Demmel, Y.~Hida, W.~Kahan, X.~S. Li, S.~Mukherjee, E.~J. Riedy, Error bounds
+  from extra-precise iterative refinement, ACM Transactions on Mathematical
+  Software 32~(2) (2006) 325--351.
+\newblock \href {https://doi.org/10.1145/1141885.1141894}
+  {\path{doi:10.1145/1141885.1141894}}.
+
+\bibitem{li2002xblas}
+X.~S. Li, J.~W. Demmel, D.~H. Bailey, G.~Henry, Y.~Hida, J.~Iskandar, W.~Kahan,
+  S.~Y. Kang, A.~Kapur, M.~C. Martin, B.~J. Thompson, T.~Tung, D.~J. Yoo,
+  Design, implementation and testing of extended and mixed precision {BLAS},
+  ACM Transactions on Mathematical Software 28~(2) (2002) 152--205.
+\newblock \href {https://doi.org/10.1145/567806.567808}
+  {\path{doi:10.1145/567806.567808}}.
+
+\bibitem{carson2017}
+E.~Carson, N.~J. Higham, A new analysis of iterative refinement and its
+  application to accurate solution of ill-conditioned sparse linear systems,
+  SIAM Journal on Scientific Computing 39~(6) (2017) A2834--A2856.
+\newblock \href {https://doi.org/10.1137/17M1122918}
+  {\path{doi:10.1137/17M1122918}}.
+
+\bibitem{carson2018}
+E.~Carson, N.~J. Higham, Accelerating the solution of linear systems by
+  iterative refinement in three precisions, SIAM Journal on Scientific
+  Computing 40~(2) (2018) A817--A847.
+\newblock \href {https://doi.org/10.1137/17M1140819}
+  {\path{doi:10.1137/17M1140819}}.
+
+\bibitem{higham2022}
+N.~J. Higham, T.~Mary, Mixed precision algorithms in numerical linear algebra,
+  Acta Numerica 31 (2022) 347--414.
+\newblock \href {https://doi.org/10.1017/S0962492922000022}
+  {\path{doi:10.1017/S0962492922000022}}.
+
+\bibitem{ogita2005}
+T.~Ogita, S.~M. Rump, S.~Oishi, Accurate sum and dot product, SIAM Journal on
+  Scientific Computing 26~(6) (2005) 1955--1988.
+\newblock \href {https://doi.org/10.1137/030601818}
+  {\path{doi:10.1137/030601818}}.
+
+\bibitem{hackathon2026}
+{START Hack Munich 2026 participants}, Public forks of {D}ifferometor with
+  sparse {LU}, factor-reusing adjoints and iterative refinement,
+  \url{https://github.com/feyerlabs/start-hack-munich-2026} and its forks,
+  created 18--22 November 2026, not peer reviewed (2026).
+
+\bibitem{higham2002}
+N.~J. Higham, Accuracy and Stability of Numerical Algorithms, 2nd Edition,
+  SIAM, Philadelphia, 2002.
+\newblock \href {https://doi.org/10.1137/1.9780898718027}
+  {\path{doi:10.1137/1.9780898718027}}.
+
+\bibitem{buonanno2001}
+A.~Buonanno, Y.~Chen, Quantum noise in second generation, signal-recycled laser
+  interferometric gravitational-wave detectors, Physical Review D 64 (2001)
+  042006.
+\newblock \href {https://doi.org/10.1103/PhysRevD.64.042006}
+  {\path{doi:10.1103/PhysRevD.64.042006}}.
+
+\end{thebibliography}
