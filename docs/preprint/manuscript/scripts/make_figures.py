@@ -17,7 +17,8 @@ import numpy as np
 HERE = pathlib.Path(__file__).resolve()
 DATA = HERE.parents[2] / "data"
 FIG = HERE.parents[1] / "figures"
-GPU_DIR = next(DATA.glob("gpu-a100-*[0-9]"))  # raw A100 benchmark (directory name holds the run id)
+GPU_DIR = next(DATA.glob("gpu-a100-*[0-9]"))
+QUIET = next(DATA.glob("quiet-galvani-*[0-9]"))  # quiet-node CPU run (directory name holds the job id)  # raw A100 benchmark (directory name holds the run id)
 WIDTH = 6.3  # inches, close to the elsarticle preprint text width
 
 
@@ -55,24 +56,60 @@ def fig_darkport(ps, plt):
     fig.savefig(FIG / "darkport.pdf")
 
 
+def chain_runs(tool):
+    """Per N: median and range over the five fresh processes of the quiet-node chain run."""
+    runs = [jsonl(p) for p in sorted(QUIET.glob(f"chain_{tool}_rep*.jsonl"))]
+    out = {}
+    for rows in runs:
+        for x in rows:
+            out.setdefault(x["n"], []).append(x)
+    return out, len(runs)
+
+
 def fig_chain(ps, plt):
-    difo = {x["n"]: x for x in jsonl(DATA / "scaling_chain_difo.jsonl")}
-    dfm = {x["n"]: x for x in jsonl(DATA / "scaling_chain_differometor.jsonl")}
-    fin = {x["n"]: x for x in jsonl(DATA / "scaling_chain_finesse_loaded.jsonl")}
+    difo, n_proc = chain_runs("difo")
+    dfm, _ = chain_runs("differometor")
+    fin, _ = chain_runs("finesse")
     ns = sorted(difo)
-    unk = np.array([difo[n]["unknowns"] for n in ns])
+    unk = np.array([difo[n][0]["unknowns"] for n in ns])
     fig, ax = plt.subplots(figsize=(WIDTH * 0.55, 2.6))
-    ax.loglog(unk, [fin[n]["fd_value_and_grad_s_projected"] for n in ns], "s--", color=ps.G2, ms=3,
-              label="Finesse 3.0.3, forward differences (projected)")
-    ax.loglog(unk, [dfm[n]["value_and_grad_s"] for n in ns], "o-", color=ps.BLUE, ms=3,
-              label="differometor 0.0.5, jit(value_and_grad)")
-    ax.loglog(unk, [fin[n]["value_s"] for n in ns], "s:", color=ps.G3, ms=3, label="Finesse 3.0.3, one evaluation")
-    ax.loglog(unk, [difo[n]["value_and_grad_s"] for n in ns], "o-", color=ps.ACC, ms=3, label="difo, value and gradient")
+
+    def band(data, key, fmt, color, label):
+        vals = np.array([[x[key] for x in data[n]] for n in ns])
+        med = np.median(vals, axis=1)
+        ax.loglog(unk, med, fmt, color=color, ms=3, label=label)
+        ax.fill_between(unk, vals.min(axis=1), vals.max(axis=1), color=color, alpha=0.25, lw=0)
+
+    band(fin, "fd_value_and_grad_s_projected", "s--", ps.G2, "Finesse 3.0.3, forward differences (projected)")
+    band(dfm, "value_and_grad_s", "o-", ps.BLUE, "differometor 0.0.6, jit(value_and_grad)")
+    band(fin, "value_s", "s:", ps.G3, "Finesse 3.0.3, one evaluation")
+    band(difo, "value_and_grad_s", "o-", ps.ACC, "difo, value and gradient")
     ax.set_xlabel("unknowns of the carrier system (chain of N cavities)")
     ax.set_ylabel("wall time per call (s)")
     ax.legend(fontsize=6.5, loc="upper left")
     fig.tight_layout()
     fig.savefig(FIG / "chain.pdf")
+
+
+def fig_fd(ps, plt):
+    """Central-difference error against step per parameter class (aLIGO), difo and Finesse values."""
+    r = json.load(open(QUIET / "fd_aligo.json"))
+    steps = np.array(r["steps"])
+    shown = ["tuning", "reflectivity", "loss", "length", "mass", "refractive_index"]
+    classes = [c for c in shown if c in r["difo_sweep"]]
+    styles = dict(zip(shown, [(ps.ACC, "-"), (ps.BLUE, "-"), (ps.G2, "-"), (ps.ACC, "--"), (ps.BLUE, "--"), (ps.G2, "--")]))
+    fig, ax = plt.subplots(1, 2, figsize=(WIDTH, 2.5), sharey=True)
+    for a, key, title in ((ax[0], "difo_sweep", "(a) difo values"), (ax[1], "finesse_sweep", "(b) Finesse 3.0.3 values")):
+        for c in classes:
+            e = np.array([np.nan if v is None else v for v in r[key][c]["errors"]], float)
+            a.loglog(steps, np.maximum(e, 1e-12), styles[c][1], color=styles[c][0], lw=1, label=c.replace("_", " "))
+        a.set_xlabel("central-difference step $h$ (absolute, parameter units)")
+        a.set_title(title, loc="left")
+        a.set_ylim(1e-11, 1e3)
+    ax[0].set_ylabel("error of the class gradient\n(normwise, against the adjoint)")
+    ax[1].legend(fontsize=5.5, ncol=2, loc="upper left")
+    fig.tight_layout()
+    fig.savefig(FIG / "fd.pdf")
 
 
 def fig_gpu(ps, plt):
@@ -152,7 +189,7 @@ def main():
     import matplotlib.pyplot as plt
 
     FIG.mkdir(exist_ok=True)
-    for make in (fig_darkport, fig_chain, fig_gpu, fig_envelope):
+    for make in (fig_darkport, fig_chain, fig_fd, fig_gpu, fig_envelope):
         make(ps, plt)
         print("wrote", make.__name__)
 

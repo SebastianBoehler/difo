@@ -1,0 +1,2455 @@
+[
+ {
+  "case": "fabry_perot/strain",
+  "frequencies": [
+   1.0,
+   4.135185542000138,
+   17.099759466766972,
+   70.71067811865474,
+   292.40177382128667,
+   1209.1355875609793,
+   5000.0
+  ],
+  "unknowns": 25,
+  "finesse_noise_matrix_check": 7.729127724903518e-16,
+  "differences": {
+   "open_ports": [],
+   "lower_sideband_surfaces": 2,
+   "lower_sideband_optomechanical_couplings": 4
+  },
+  "operator_upstream": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    3.716606471788496e-13,
+    0
+   ],
+   "noise_matrix": [
+    0.0,
+    0
+   ],
+   "outside": 0
+  },
+  "operator_finesse": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    8.100188428652071e-16,
+    0
+   ],
+   "noise_matrix": [
+    0.0,
+    0
+   ],
+   "outside": 0
+  },
+  "vs_finesse": {
+   "finesse": {
+    "carrier": 4.527938356423577e-16,
+    "sidebands": 3.2958546334450294e-15,
+    "detector_power": 5.770863518192076e-16,
+    "detector_signal": 1.1337855827101698e-14,
+    "noise": 7.729127724903524e-16,
+    "sensitivity": 5.219071556844873e-15
+   },
+   "upstream": {
+    "carrier": 2.56962995073067e-15,
+    "sidebands": 4.483414308594266e-13,
+    "detector_power": 4.3281476386440565e-15,
+    "detector_signal": 1.6839293301978612e-11,
+    "noise": 3.0862815154572777e-15,
+    "sensitivity": 1.537463635651638e-11
+   },
+   "ours": {
+    "carrier": 1.0181570556492508e-15,
+    "sidebands": 4.5131297840057996e-13,
+    "detector_power": 1.7312590554576226e-15,
+    "detector_signal": 1.6842988311187976e-11,
+    "noise": 1.1574688034741218e-15,
+    "sensitivity": 1.5375833152247243e-11
+   },
+   "ours_finesse": {
+    "carrier": 1.0181570556492508e-15,
+    "sidebands": 6.0957305121715046e-15,
+    "detector_power": 1.7312590554576226e-15,
+    "detector_signal": 1.4334631804029684e-14,
+    "noise": 9.661409656129406e-16,
+    "sensitivity": 5.23264729581351e-15
+   },
+   "truth_upstream": {
+    "carrier": 7.159299155568902e-17,
+    "sidebands": 4.5043917525626087e-13,
+    "detector_power": 0.0,
+    "detector_signal": 1.682723559314999e-11,
+    "noise": 1.932281931225881e-16,
+    "sensitivity": 1.536246893325262e-11
+   },
+   "truth_finesse": {
+    "carrier": 7.159299155568902e-17,
+    "sidebands": 6.752892827576563e-16,
+    "detector_power": 0.0,
+    "detector_signal": 3.865067212299425e-15,
+    "noise": 1.932281931225881e-16,
+    "sensitivity": 1.93084329885806e-15
+   }
+  },
+  "vs_truth": {
+   "upstream": {
+    "carrier": 2.5934555014978636e-15,
+    "sidebands": 1.3701800767241906e-14,
+    "detector_power": 4.3281476386440565e-15,
+    "detector_signal": 2.703456117535072e-14,
+    "noise": 3.0862815154572777e-15,
+    "sensitivity": 1.7342488180414192e-14
+   },
+   "ours": {
+    "carrier": 1.0080384735756763e-15,
+    "sidebands": 6.696332320799168e-15,
+    "detector_power": 1.7312590554576226e-15,
+    "detector_signal": 1.942795872317979e-14,
+    "noise": 1.1574688034741218e-15,
+    "sensitivity": 1.3364218994828974e-14
+   },
+   "ours_finesse": {
+    "carrier": 1.0080384735756763e-15,
+    "sidebands": 5.6739242179479745e-15,
+    "detector_power": 1.7312590554576226e-15,
+    "detector_signal": 1.5064369049315084e-14,
+    "noise": 9.645573362284348e-16,
+    "sensitivity": 5.9801683380725775e-15
+   }
+  },
+  "seconds": 7.595166921615601
+ },
+ {
+  "case": "fabry_perot/laser-amplitude",
+  "frequencies": [
+   1.0,
+   4.135185542000138,
+   17.099759466766972,
+   70.71067811865474,
+   292.40177382128667,
+   1209.1355875609793,
+   5000.0
+  ],
+  "unknowns": 25,
+  "finesse_noise_matrix_check": 7.729127724903518e-16,
+  "differences": {
+   "open_ports": [],
+   "lower_sideband_surfaces": 2,
+   "lower_sideband_optomechanical_couplings": 4
+  },
+  "operator_upstream": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    3.716606471788496e-13,
+    0
+   ],
+   "noise_matrix": [
+    0.0,
+    0
+   ],
+   "outside": 0
+  },
+  "operator_finesse": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    8.100188428652071e-16,
+    0
+   ],
+   "noise_matrix": [
+    0.0,
+    0
+   ],
+   "outside": 0
+  },
+  "vs_finesse": {
+   "finesse": {
+    "carrier": 4.527938356423577e-16,
+    "sidebands": 4.7128995702912425e-15,
+    "detector_power": 5.770863518192076e-16,
+    "detector_signal": 3.0011072515954006e-15,
+    "noise": 7.729127724903524e-16,
+    "sensitivity": 2.209769431026243e-15
+   },
+   "upstream": {
+    "carrier": 2.56962995073067e-15,
+    "sidebands": 4.174306429269537e-13,
+    "detector_power": 4.3281476386440565e-15,
+    "detector_signal": 2.1814552851108777e-13,
+    "noise": 2.8933889207411976e-15,
+    "sensitivity": 2.1695102762608866e-13
+   },
+   "ours": {
+    "carrier": 1.0181570556492508e-15,
+    "sidebands": 4.173196922800014e-13,
+    "detector_power": 1.7312590554576226e-15,
+    "detector_signal": 2.207258008934603e-13,
+    "noise": 1.1574688034741218e-15,
+    "sensitivity": 2.164196105345367e-13
+   },
+   "ours_finesse": {
+    "carrier": 1.0181570556492508e-15,
+    "sidebands": 3.995985138068714e-15,
+    "detector_power": 1.7312590554576226e-15,
+    "detector_signal": 1.915323249362405e-15,
+    "noise": 1.1593691587355286e-15,
+    "sensitivity": 2.419762251354388e-15
+   },
+   "truth_upstream": {
+    "carrier": 7.159299155568902e-17,
+    "sidebands": 4.1743464787852076e-13,
+    "detector_power": 0.0,
+    "detector_signal": 2.1978298238731203e-13,
+    "noise": 1.932281931225881e-16,
+    "sensitivity": 2.164196105345367e-13
+   },
+   "truth_finesse": {
+    "carrier": 7.159299155568902e-17,
+    "sidebands": 8.156826739588786e-16,
+    "detector_power": 0.0,
+    "detector_signal": 3.4090279707199165e-16,
+    "noise": 1.932281931225881e-16,
+    "sensitivity": 3.985628186639718e-16
+   }
+  },
+  "vs_truth": {
+   "upstream": {
+    "carrier": 2.5934555014978636e-15,
+    "sidebands": 1.547179931488591e-14,
+    "detector_power": 4.3281476386440565e-15,
+    "detector_signal": 1.0228737157463528e-14,
+    "noise": 2.8933889207411976e-15,
+    "sensitivity": 6.913606432441012e-15
+   },
+   "ours": {
+    "carrier": 1.0080384735756763e-15,
+    "sidebands": 3.828532558398023e-15,
+    "detector_power": 1.7312590554576226e-15,
+    "detector_signal": 2.034518049341545e-15,
+    "noise": 1.1574688034741218e-15,
+    "sensitivity": 1.6402763897032918e-15
+   },
+   "ours_finesse": {
+    "carrier": 1.0080384735756763e-15,
+    "sidebands": 3.828532558398023e-15,
+    "detector_power": 1.7312590554576226e-15,
+    "detector_signal": 2.006615428188292e-15,
+    "noise": 1.1574688034741218e-15,
+    "sensitivity": 2.419762251354388e-15
+   }
+  },
+  "seconds": 1.888857126235962
+ },
+ {
+  "case": "fabry_perot/laser-frequency",
+  "frequencies": [
+   1.0,
+   4.135185542000138,
+   17.099759466766972,
+   70.71067811865474,
+   292.40177382128667,
+   1209.1355875609793,
+   5000.0
+  ],
+  "unknowns": 25,
+  "finesse_noise_matrix_check": 7.729127724903518e-16,
+  "differences": {
+   "open_ports": [],
+   "lower_sideband_surfaces": 2,
+   "lower_sideband_optomechanical_couplings": 4
+  },
+  "operator_upstream": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    3.716606471788496e-13,
+    0
+   ],
+   "noise_matrix": [
+    0.0,
+    0
+   ],
+   "outside": 0
+  },
+  "operator_finesse": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    8.100188428652071e-16,
+    0
+   ],
+   "noise_matrix": [
+    0.0,
+    0
+   ],
+   "outside": 0
+  },
+  "vs_finesse": {
+   "finesse": {
+    "carrier": 4.527938356423577e-16,
+    "sidebands": 4.835552707273213e-15,
+    "detector_power": 5.770863518192076e-16,
+    "detector_signal": 2.1432344181512738e-12,
+    "noise": 7.729127724903524e-16,
+    "sensitivity": 2.016669247589664e-12
+   },
+   "upstream": {
+    "carrier": 2.56962995073067e-15,
+    "sidebands": 4.1756323962000645e-13,
+    "detector_power": 4.3281476386440565e-15,
+    "detector_signal": 2.6033415208340205e-12,
+    "noise": 3.0862815154572777e-15,
+    "sensitivity": 2.4440157572512913e-12
+   },
+   "ours": {
+    "carrier": 1.0181570556492508e-15,
+    "sidebands": 4.174922425755398e-13,
+    "detector_power": 1.7312590554576226e-15,
+    "detector_signal": 1.9770666869687847e-12,
+    "noise": 1.1574688034741218e-15,
+    "sensitivity": 6.788628730036669e-13
+   },
+   "ours_finesse": {
+    "carrier": 1.0181570556492508e-15,
+    "sidebands": 3.4767121896833458e-15,
+    "detector_power": 1.7312590554576226e-15,
+    "detector_signal": 1.1751868408827989e-12,
+    "noise": 1.1593691587355286e-15,
+    "sensitivity": 1.1745744785762539e-12
+   },
+   "truth_upstream": {
+    "carrier": 7.159299155568902e-17,
+    "sidebands": 4.1748059085775884e-13,
+    "detector_power": 0.0,
+    "detector_signal": 1.2137460605158069e-12,
+    "noise": 1.932281931225881e-16,
+    "sensitivity": 2.95907485475197e-13
+   },
+   "truth_finesse": {
+    "carrier": 7.159299155568902e-17,
+    "sidebands": 1.6375079962810684e-16,
+    "detector_power": 0.0,
+    "detector_signal": 1.6821288414289483e-13,
+    "noise": 1.932281931225881e-16,
+    "sensitivity": 1.6764356887487165e-13
+   }
+  },
+  "vs_truth": {
+   "upstream": {
+    "carrier": 2.5934555014978636e-15,
+    "sidebands": 1.2190348177856099e-14,
+    "detector_power": 4.3281476386440565e-15,
+    "detector_signal": 2.2790041515372613e-12,
+    "noise": 3.0862815154572777e-15,
+    "sensitivity": 2.2567001201508446e-12
+   },
+   "ours": {
+    "carrier": 1.0080384735756763e-15,
+    "sidebands": 3.4319995091983803e-15,
+    "detector_power": 1.7312590554576226e-15,
+    "detector_signal": 1.1349166495659138e-12,
+    "noise": 1.1574688034741218e-15,
+    "sensitivity": 8.414263337309519e-13
+   },
+   "ours_finesse": {
+    "carrier": 1.0080384735756763e-15,
+    "sidebands": 3.3166203860975727e-15,
+    "detector_power": 1.7312590554576226e-15,
+    "detector_signal": 1.007070748961897e-12,
+    "noise": 1.1574688034741218e-15,
+    "sensitivity": 1.006930909701551e-12
+   }
+  },
+  "seconds": 1.4172961711883545
+ },
+ {
+  "case": "michelson/strain",
+  "frequencies": [
+   1.0,
+   4.135185542000138,
+   17.099759466766972,
+   70.71067811865474,
+   292.40177382128667,
+   1209.1355875609793,
+   5000.0
+  ],
+  "unknowns": 42,
+  "finesse_noise_matrix_check": 2.710015966246078e-16,
+  "differences": {
+   "open_ports": [],
+   "lower_sideband_surfaces": 3,
+   "lower_sideband_optomechanical_couplings": 4
+  },
+  "operator_upstream": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    1.1026024077669192e-10,
+    0
+   ],
+   "noise_matrix": [
+    0.0,
+    0
+   ],
+   "outside": 0
+  },
+  "operator_finesse": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    5.078168337734579e-16,
+    0
+   ],
+   "noise_matrix": [
+    0.0,
+    0
+   ],
+   "outside": 0
+  },
+  "vs_finesse": {
+   "finesse": {
+    "carrier": 7.526893498132611e-18,
+    "sidebands": 2.0438182895421976e-16,
+    "detector_power": 0.0,
+    "detector_signal": 2.321961114007091e-16,
+    "noise": 2.7100159662460773e-16,
+    "sensitivity": 3.9020291737463494e-16
+   },
+   "upstream": {
+    "carrier": 5.924531478223182e-17,
+    "sidebands": 3.9052162162809983e-11,
+    "detector_power": 2.8477267139542183e-16,
+    "detector_signal": 1.3807034765366214e-11,
+    "noise": 4.065023949746456e-16,
+    "sensitivity": 4.830959383201487e-13
+   },
+   "ours": {
+    "carrier": 5.924531478223182e-17,
+    "sidebands": 3.905216850982921e-11,
+    "detector_power": 2.8477267139542183e-16,
+    "detector_signal": 1.3807034765366214e-11,
+    "noise": 4.065023949746456e-16,
+    "sensitivity": 4.830959383201487e-13
+   },
+   "ours_finesse": {
+    "carrier": 5.924531478223182e-17,
+    "sidebands": 2.149764652823173e-16,
+    "detector_power": 2.8477267139542183e-16,
+    "detector_signal": 2.3174392769717773e-16,
+    "noise": 4.065023949746456e-16,
+    "sensitivity": 3.902029146519298e-16
+   },
+   "truth_upstream": {
+    "carrier": 6.143958570009227e-17,
+    "sidebands": 3.9052162162809983e-11,
+    "detector_power": 0.0,
+    "detector_signal": 1.380703295942769e-11,
+    "noise": 1.3550079832492488e-16,
+    "sensitivity": 4.832257679192671e-13
+   },
+   "truth_finesse": {
+    "carrier": 6.143958570009227e-17,
+    "sidebands": 2.1402445906940474e-16,
+    "detector_power": 0.0,
+    "detector_signal": 2.313445754870697e-16,
+    "noise": 1.3550079832492488e-16,
+    "sensitivity": 2.601074277859258e-16
+   }
+  },
+  "vs_truth": {
+   "upstream": {
+    "carrier": 8.549193660871027e-18,
+    "sidebands": 2.0438182895421976e-16,
+    "detector_power": 2.8477267139542183e-16,
+    "detector_signal": 4.626469084072768e-16,
+    "noise": 4.065023949746456e-16,
+    "sensitivity": 3.902027828637935e-16
+   },
+   "ours": {
+    "carrier": 8.549193660871027e-18,
+    "sidebands": 2.0438182895421976e-16,
+    "detector_power": 2.8477267139542183e-16,
+    "detector_signal": 2.3137281406824985e-16,
+    "noise": 4.065023949747746e-16,
+    "sensitivity": 3.902029146519299e-16
+   },
+   "ours_finesse": {
+    "carrier": 8.549193660871027e-18,
+    "sidebands": 2.0463462633277445e-16,
+    "detector_power": 2.8477267139542183e-16,
+    "detector_signal": 2.3174392769717773e-16,
+    "noise": 4.065023949747746e-16,
+    "sensitivity": 2.601352782497566e-16
+   }
+  },
+  "seconds": 4.99849796295166
+ },
+ {
+  "case": "michelson/laser-amplitude",
+  "frequencies": [
+   1.0,
+   4.135185542000138,
+   17.099759466766972,
+   70.71067811865474,
+   292.40177382128667,
+   1209.1355875609793,
+   5000.0
+  ],
+  "unknowns": 41,
+  "finesse_noise_matrix_check": 4.0650239493691175e-16,
+  "differences": {
+   "open_ports": [],
+   "lower_sideband_surfaces": 3,
+   "lower_sideband_optomechanical_couplings": 4
+  },
+  "operator_upstream": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    1.1026024077669192e-10,
+    0
+   ],
+   "noise_matrix": [
+    0.0,
+    0
+   ],
+   "outside": 0
+  },
+  "operator_finesse": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    5.078168337734579e-16,
+    0
+   ],
+   "noise_matrix": [
+    0.0,
+    0
+   ],
+   "outside": 0
+  },
+  "vs_finesse": {
+   "finesse": {
+    "carrier": 7.526893498132611e-18,
+    "sidebands": 3.7684263344178183e-16,
+    "detector_power": 0.0,
+    "detector_signal": 4.95557101464174e-15,
+    "noise": 4.065023949369116e-16,
+    "sensitivity": 1.1812417181233276e-16
+   },
+   "upstream": {
+    "carrier": 5.924531478223182e-17,
+    "sidebands": 7.79649826890337e-11,
+    "detector_power": 2.8477267139542183e-16,
+    "detector_signal": 1.5794423041276178e-09,
+    "noise": 2.7100159664985005e-16,
+    "sensitivity": 1.5792028776614832e-09
+   },
+   "ours": {
+    "carrier": 5.924531478223182e-17,
+    "sidebands": 7.79649993109901e-11,
+    "detector_power": 2.8477267139542183e-16,
+    "detector_signal": 1.5794418729015156e-09,
+    "noise": 4.065023949369116e-16,
+    "sensitivity": 1.5792024051647965e-09
+   },
+   "ours_finesse": {
+    "carrier": 5.924531478223182e-17,
+    "sidebands": 2.5894628196555746e-16,
+    "detector_power": 2.8477267139542183e-16,
+    "detector_signal": 4.2545297558937015e-15,
+    "noise": 4.065023949369116e-16,
+    "sensitivity": 4.724966872055961e-16
+   },
+   "truth_upstream": {
+    "carrier": 6.143958570009227e-17,
+    "sidebands": 7.79649882276402e-11,
+    "detector_power": 0.0,
+    "detector_signal": 1.5794418401430208e-09,
+    "noise": 1.3550079832492488e-16,
+    "sensitivity": 1.57920264141314e-09
+   },
+   "truth_finesse": {
+    "carrier": 6.143958570009227e-17,
+    "sidebands": 1.4043333874306802e-16,
+    "detector_power": 0.0,
+    "detector_signal": 3.1838552612422643e-17,
+    "noise": 1.3550079832492488e-16,
+    "sensitivity": 1.1812417181184816e-16
+   }
+  },
+  "vs_truth": {
+   "upstream": {
+    "carrier": 8.549193660871027e-18,
+    "sidebands": 8.337399376958255e-16,
+    "detector_power": 2.8477267139542183e-16,
+    "detector_signal": 2.590015373098823e-14,
+    "noise": 2.7100159664985005e-16,
+    "sensitivity": 3.543725154290868e-16
+   },
+   "ours": {
+    "carrier": 8.549193660871027e-18,
+    "sidebands": 2.512149131779236e-16,
+    "detector_power": 2.8477267139542183e-16,
+    "detector_signal": 4.856933883560607e-15,
+    "noise": 4.065023949369116e-16,
+    "sensitivity": 4.724966872030446e-16
+   },
+   "ours_finesse": {
+    "carrier": 8.549193660871027e-18,
+    "sidebands": 2.5124545738627e-16,
+    "detector_power": 2.8477267139542183e-16,
+    "detector_signal": 4.254374363878706e-15,
+    "noise": 4.065023949369116e-16,
+    "sensitivity": 4.724966872055961e-16
+   }
+  },
+  "seconds": 4.611575126647949
+ },
+ {
+  "case": "michelson/laser-frequency",
+  "frequencies": [
+   1.0,
+   4.135185542000138,
+   17.099759466766972,
+   70.71067811865474,
+   292.40177382128667,
+   1209.1355875609793,
+   5000.0
+  ],
+  "unknowns": 41,
+  "finesse_noise_matrix_check": 4.0650239493691175e-16,
+  "differences": {
+   "open_ports": [],
+   "lower_sideband_surfaces": 3,
+   "lower_sideband_optomechanical_couplings": 4
+  },
+  "operator_upstream": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    1.1026024077669192e-10,
+    0
+   ],
+   "noise_matrix": [
+    0.0,
+    0
+   ],
+   "outside": 0
+  },
+  "operator_finesse": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    5.078168337734579e-16,
+    0
+   ],
+   "noise_matrix": [
+    0.0,
+    0
+   ],
+   "outside": 0
+  },
+  "vs_finesse": {
+   "finesse": {
+    "carrier": 7.526893498132611e-18,
+    "sidebands": 2.810037859529239e-16,
+    "detector_power": 0.0,
+    "detector_signal": 2.537959313986181e-09,
+    "noise": 4.065023949369116e-16,
+    "sensitivity": 3.0086355199611534e-11
+   },
+   "upstream": {
+    "carrier": 5.924531478223182e-17,
+    "sidebands": 7.79649995583599e-11,
+    "detector_power": 2.8477267139542183e-16,
+    "detector_signal": 5.297082066989636e-07,
+    "noise": 4.0649915773465545e-16,
+    "sensitivity": 5.288889121757564e-07
+   },
+   "ours": {
+    "carrier": 5.924531478223182e-17,
+    "sidebands": 7.796499355956348e-11,
+    "detector_power": 2.8477267139542183e-16,
+    "detector_signal": 5.292659794176691e-07,
+    "noise": 4.065023949369116e-16,
+    "sensitivity": 5.292457096759613e-07
+   },
+   "ours_finesse": {
+    "carrier": 5.924531478223182e-17,
+    "sidebands": 1.770992455895343e-16,
+    "detector_power": 2.8477267139542183e-16,
+    "detector_signal": 2.956763049896068e-09,
+    "noise": 4.065023949369116e-16,
+    "sensitivity": 3.5563237601779086e-10
+   },
+   "truth_upstream": {
+    "carrier": 6.143958570009227e-17,
+    "sidebands": 7.796501386938843e-11,
+    "detector_power": 0.0,
+    "detector_signal": 5.296657513587879e-07,
+    "noise": 1.3550079832492488e-16,
+    "sensitivity": 5.296013119894072e-07
+   },
+   "truth_finesse": {
+    "carrier": 6.143958570009227e-17,
+    "sidebands": 1.7276150106822736e-16,
+    "detector_power": 0.0,
+    "detector_signal": 5.790297710404194e-13,
+    "noise": 1.3550079832492488e-16,
+    "sensitivity": 1.1971915999677405e-15
+   }
+  },
+  "vs_truth": {
+   "upstream": {
+    "carrier": 8.549193660871027e-18,
+    "sidebands": 5.004651966876377e-16,
+    "detector_power": 2.8477267139542183e-16,
+    "detector_signal": 2.1213077984626906e-08,
+    "noise": 4.0649915773465545e-16,
+    "sensitivity": 7.124001909388683e-10
+   },
+   "ours": {
+    "carrier": 8.549193660871027e-18,
+    "sidebands": 1.714274154578467e-16,
+    "detector_power": 2.8477267139542183e-16,
+    "detector_signal": 3.661222691949409e-09,
+    "noise": 4.065023949369116e-16,
+    "sensitivity": 3.556025017735578e-10
+   },
+   "ours_finesse": {
+    "carrier": 8.549193660871027e-18,
+    "sidebands": 1.714274154578467e-16,
+    "detector_power": 2.8477267139542183e-16,
+    "detector_signal": 2.956928311650302e-09,
+    "noise": 4.065023949369116e-16,
+    "sensitivity": 3.5563237601779086e-10
+   }
+  },
+  "seconds": 1.5495092868804932
+ },
+ {
+  "case": "recycled_michelson/strain",
+  "frequencies": [
+   1.0,
+   4.135185542000138,
+   17.099759466766972,
+   70.71067811865474,
+   292.40177382128667,
+   1209.1355875609793,
+   5000.0
+  ],
+  "unknowns": 68,
+  "finesse_noise_matrix_check": 3.7948482897162225e-14,
+  "differences": {
+   "open_ports": [],
+   "lower_sideband_surfaces": 5,
+   "lower_sideband_optomechanical_couplings": 10
+  },
+  "operator_upstream": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    1.1149875968432129e-10,
+    0
+   ],
+   "noise_matrix": [
+    1.1906250207378242e-16,
+    0
+   ],
+   "outside": 0
+  },
+  "operator_finesse": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    6.961137822706613e-13,
+    0
+   ],
+   "noise_matrix": [
+    1.1906250207378242e-16,
+    0
+   ],
+   "outside": 0
+  },
+  "vs_finesse": {
+   "finesse": {
+    "carrier": 2.2453857186363734e-17,
+    "sidebands": 9.576848391605655e-15,
+    "detector_power": 2.889469752090802e-13,
+    "detector_signal": 1.708911561075967e-13,
+    "noise": 3.7948482897160786e-14,
+    "sensitivity": 1.1153021094764533e-13
+   },
+   "upstream": {
+    "carrier": 3.4070300039919887e-17,
+    "sidebands": 4.7333091634847634e-11,
+    "detector_power": 3.5805077473244143e-16,
+    "detector_signal": 2.80682283035711e-11,
+    "noise": 2.152486078343799e-12,
+    "sensitivity": 2.5388389483342605e-11
+   },
+   "ours": {
+    "carrier": 1.3611699248526364e-17,
+    "sidebands": 4.733267007938951e-11,
+    "detector_power": 5.370761620986621e-16,
+    "detector_signal": 2.8071765703632998e-11,
+    "noise": 2.1719655903650095e-12,
+    "sensitivity": 2.5369306367400992e-11
+   },
+   "ours_finesse": {
+    "carrier": 1.3611699248526364e-17,
+    "sidebands": 3.5766142881508716e-16,
+    "detector_power": 5.370761620986621e-16,
+    "detector_signal": 1.1409550385378595e-14,
+    "noise": 1.3945559742457767e-14,
+    "sensitivity": 1.3994285023849034e-14
+   },
+   "truth_upstream": {
+    "carrier": 1.0446287931897835e-17,
+    "sidebands": 4.733276674575719e-11,
+    "detector_power": 5.370761620986621e-16,
+    "detector_signal": 2.8069225259232547e-11,
+    "noise": 2.158020030622552e-12,
+    "sensitivity": 2.5382876583181693e-11
+   },
+   "truth_finesse": {
+    "carrier": 1.0446287931897835e-17,
+    "sidebands": 2.6415855272049718e-16,
+    "detector_power": 5.370761620986621e-16,
+    "detector_signal": 2.33612210264289e-16,
+    "noise": 2.2135809115012327e-16,
+    "sensitivity": 1.9738137660085544e-16
+   }
+  },
+  "vs_truth": {
+   "upstream": {
+    "carrier": 3.330737037098462e-17,
+    "sidebands": 1.0014924085573517e-15,
+    "detector_power": 8.951269368311041e-16,
+    "detector_signal": 5.047155069896063e-15,
+    "noise": 5.533952278741139e-15,
+    "sensitivity": 5.723684817803803e-15
+   },
+   "ours": {
+    "carrier": 1.1113184654218704e-17,
+    "sidebands": 3.7104385590586816e-16,
+    "detector_power": 0.0,
+    "detector_signal": 1.1423670614852625e-14,
+    "noise": 1.3945559742427672e-14,
+    "sensitivity": 1.3570215781046545e-14
+   },
+   "ours_finesse": {
+    "carrier": 1.1113184654218704e-17,
+    "sidebands": 3.7104385590586816e-16,
+    "detector_power": 0.0,
+    "detector_signal": 1.1452573657390565e-14,
+    "noise": 1.4166917833607892e-14,
+    "sensitivity": 1.3994285023849034e-14
+   }
+  },
+  "seconds": 6.516855001449585
+ },
+ {
+  "case": "recycled_michelson/laser-amplitude",
+  "frequencies": [
+   1.0,
+   4.135185542000138,
+   17.099759466766972,
+   70.71067811865474,
+   292.40177382128667,
+   1209.1355875609793,
+   5000.0
+  ],
+  "unknowns": 67,
+  "finesse_noise_matrix_check": 3.750722146812544e-14,
+  "differences": {
+   "open_ports": [],
+   "lower_sideband_surfaces": 5,
+   "lower_sideband_optomechanical_couplings": 10
+  },
+  "operator_upstream": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    1.1149875968432129e-10,
+    0
+   ],
+   "noise_matrix": [
+    1.1906250207378242e-16,
+    0
+   ],
+   "outside": 0
+  },
+  "operator_finesse": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    6.961137822706613e-13,
+    0
+   ],
+   "noise_matrix": [
+    1.1906250207378242e-16,
+    0
+   ],
+   "outside": 0
+  },
+  "vs_finesse": {
+   "finesse": {
+    "carrier": 2.2453857186363734e-17,
+    "sidebands": 2.0097528459210041e-16,
+    "detector_power": 2.889469752090802e-13,
+    "detector_signal": 2.9393552074037255e-13,
+    "noise": 3.750722146812403e-14,
+    "sensitivity": 2.1268145759107335e-13
+   },
+   "upstream": {
+    "carrier": 3.4070300039919887e-17,
+    "sidebands": 1.1070619480743553e-10,
+    "detector_power": 3.5805077473244143e-16,
+    "detector_signal": 9.362266698504403e-08,
+    "noise": 2.152486078343799e-12,
+    "sensitivity": 9.362350579855608e-08
+   },
+   "ours": {
+    "carrier": 1.3611699248526364e-17,
+    "sidebands": 1.1070619480743553e-10,
+    "detector_power": 5.370761620986621e-16,
+    "detector_signal": 9.362231624891823e-08,
+    "noise": 2.1719655903650095e-12,
+    "sensitivity": 9.362317329062338e-08
+   },
+   "ours_finesse": {
+    "carrier": 1.3611699248526364e-17,
+    "sidebands": 2.0102702569623604e-16,
+    "detector_power": 5.370761620986621e-16,
+    "detector_signal": 3.1548640775918794e-13,
+    "noise": 1.3945559742457767e-14,
+    "sensitivity": 2.0678144357599733e-13
+   },
+   "truth_upstream": {
+    "carrier": 1.0446287931897835e-17,
+    "sidebands": 1.1070619653001179e-10,
+    "detector_power": 5.370761620986621e-16,
+    "detector_signal": 9.362257342482525e-08,
+    "noise": 2.158020030622552e-12,
+    "sensitivity": 9.362341617453366e-08
+   },
+   "truth_finesse": {
+    "carrier": 1.0446287931897835e-17,
+    "sidebands": 1.25607396694702e-17,
+    "detector_power": 5.370761620986621e-16,
+    "detector_signal": 1.6148968216320809e-15,
+    "noise": 2.2135809115012327e-16,
+    "sensitivity": 1.5855500006919388e-15
+   }
+  },
+  "vs_truth": {
+   "upstream": {
+    "carrier": 3.330737037098462e-17,
+    "sidebands": 1.0041124206158493e-15,
+    "detector_power": 8.951269368311041e-16,
+    "detector_signal": 2.0302226793545333e-12,
+    "noise": 5.533952278741139e-15,
+    "sensitivity": 5.901159045615217e-13
+   },
+   "ours": {
+    "carrier": 1.1113184654218704e-17,
+    "sidebands": 2.0097336799909087e-16,
+    "detector_power": 0.0,
+    "detector_signal": 3.46640913076106e-13,
+    "noise": 1.3945559742427672e-14,
+    "sensitivity": 2.4288388754767647e-13
+   },
+   "ours_finesse": {
+    "carrier": 1.1113184654218704e-17,
+    "sidebands": 2.00977967791608e-16,
+    "detector_power": 0.0,
+    "detector_signal": 3.154700843985134e-13,
+    "noise": 1.4166917833607892e-14,
+    "sensitivity": 2.06360014003492e-13
+   }
+  },
+  "seconds": 5.284634828567505
+ },
+ {
+  "case": "recycled_michelson/laser-frequency",
+  "frequencies": [
+   1.0,
+   4.135185542000138,
+   17.099759466766972,
+   70.71067811865474,
+   292.40177382128667,
+   1209.1355875609793,
+   5000.0
+  ],
+  "unknowns": 67,
+  "finesse_noise_matrix_check": 3.750722146812544e-14,
+  "differences": {
+   "open_ports": [],
+   "lower_sideband_surfaces": 5,
+   "lower_sideband_optomechanical_couplings": 10
+  },
+  "operator_upstream": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    1.1149875968432129e-10,
+    0
+   ],
+   "noise_matrix": [
+    1.1906250207378242e-16,
+    0
+   ],
+   "outside": 0
+  },
+  "operator_finesse": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    6.961137822706613e-13,
+    0
+   ],
+   "noise_matrix": [
+    1.1906250207378242e-16,
+    0
+   ],
+   "outside": 0
+  },
+  "vs_finesse": {
+   "finesse": {
+    "carrier": 2.2453857186363734e-17,
+    "sidebands": 2.169462877787276e-16,
+    "detector_power": 2.889469752090802e-13,
+    "detector_signal": 2.297718055635771e-08,
+    "noise": 3.750722146812403e-14,
+    "sensitivity": 6.815004697581827e-10
+   },
+   "upstream": {
+    "carrier": 3.4070300039919887e-17,
+    "sidebands": 1.1070619570760246e-10,
+    "detector_power": 3.5805077473244143e-16,
+    "detector_signal": 3.8448103917410346e-07,
+    "noise": 2.152486078343799e-12,
+    "sensitivity": 3.843780965565273e-07
+   },
+   "ours": {
+    "carrier": 1.3611699248526364e-17,
+    "sidebands": 1.107061940880554e-10,
+    "detector_power": 5.370761620986621e-16,
+    "detector_signal": 3.844788451480341e-07,
+    "noise": 2.1719655903650095e-12,
+    "sensitivity": 3.843759139685948e-07
+   },
+   "ours_finesse": {
+    "carrier": 1.3611699248526364e-17,
+    "sidebands": 2.168470518410302e-16,
+    "detector_power": 5.370761620986621e-16,
+    "detector_signal": 9.162817397005809e-10,
+    "noise": 1.3945559742457767e-14,
+    "sensitivity": 1.8681032155380364e-12
+   },
+   "truth_upstream": {
+    "carrier": 1.0446287931897835e-17,
+    "sidebands": 1.1070619578205908e-10,
+    "detector_power": 5.370761620986621e-16,
+    "detector_signal": 3.8447986631517434e-07,
+    "noise": 2.158020030622552e-12,
+    "sensitivity": 3.843769222630955e-07
+   },
+   "truth_finesse": {
+    "carrier": 1.0446287931897835e-17,
+    "sidebands": 1.6386842885789383e-17,
+    "detector_power": 5.370761620986621e-16,
+    "detector_signal": 2.1908759024536735e-12,
+    "noise": 2.2135809115012327e-16,
+    "sensitivity": 1.862932591945266e-12
+   }
+  },
+  "vs_truth": {
+   "upstream": {
+    "carrier": 3.330737037098462e-17,
+    "sidebands": 4.3373380532262523e-16,
+    "detector_power": 8.951269368311041e-16,
+    "detector_signal": 7.867281779863728e-09,
+    "noise": 5.533952278741139e-15,
+    "sensitivity": 2.963607426266979e-09
+   },
+   "ours": {
+    "carrier": 1.1113184654218704e-17,
+    "sidebands": 2.168470518410302e-16,
+    "detector_power": 0.0,
+    "detector_signal": 5.116511430417106e-09,
+    "noise": 1.3945559742427672e-14,
+    "sensitivity": 1.920886029198545e-12
+   },
+   "ours_finesse": {
+    "carrier": 1.1113184654218704e-17,
+    "sidebands": 2.168470518410302e-16,
+    "detector_power": 0.0,
+    "detector_signal": 9.164153008016977e-10,
+    "noise": 1.4166917833607892e-14,
+    "sensitivity": 3.731035807490253e-12
+   }
+  },
+  "seconds": 1.9958739280700684
+ },
+ {
+  "case": "aligo/strain",
+  "frequencies": [
+   5.0,
+   11.856868528308274,
+   28.11706625951745,
+   66.6760716081662,
+   158.11388300841895,
+   374.94710466622786,
+   889.1397050194613,
+   2108.482517142911,
+   5000.0
+  ],
+  "unknowns": 82,
+  "finesse_noise_matrix_check": 1.1708040584359882e-10,
+  "differences": {
+   "open_ports": [],
+   "lower_sideband_surfaces": 7,
+   "lower_sideband_optomechanical_couplings": 8
+  },
+  "operator_upstream": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    1.1151043078830515e-10,
+    0
+   ],
+   "noise_matrix": [
+    1.794299837778031e-16,
+    0
+   ],
+   "outside": 0
+  },
+  "operator_finesse": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    2.2473877376643342e-13,
+    0
+   ],
+   "noise_matrix": [
+    1.794299837778031e-16,
+    0
+   ],
+   "outside": 0
+  },
+  "vs_finesse": {
+   "finesse": {
+    "carrier": 2.2151058890317892e-13,
+    "sidebands": 4.108618807233339e-08,
+    "detector_power": 4.4331372099885714e-13,
+    "detector_signal": 1.2553097415024375e-10,
+    "noise": 1.1708040585730665e-10,
+    "sensitivity": 1.3247759201729235e-12
+   },
+   "upstream": {
+    "carrier": 4.518207751587565e-13,
+    "sidebands": 2.5936806585675636e-09,
+    "detector_power": 9.030552231810897e-13,
+    "detector_signal": 2.220472287350203e-10,
+    "noise": 4.331057051558942e-11,
+    "sensitivity": 4.410598423894677e-11
+   },
+   "ours": {
+    "carrier": 5.180905116289019e-13,
+    "sidebands": 7.548485408168599e-10,
+    "detector_power": 1.0353047709810686e-12,
+    "detector_signal": 2.22155808607402e-10,
+    "noise": 6.874803773204274e-11,
+    "sensitivity": 6.601807909962392e-11
+   },
+   "ours_finesse": {
+    "carrier": 5.180905116289019e-13,
+    "sidebands": 9.668368381503207e-11,
+    "detector_power": 1.0353047709810686e-12,
+    "detector_signal": 1.2932730302497901e-12,
+    "noise": 7.231973640546726e-11,
+    "sensitivity": 7.150603128530355e-11
+   },
+   "truth_upstream": {
+    "carrier": 1.1553743971836768e-14,
+    "sidebands": 8.558842253847383e-10,
+    "detector_power": 0.0,
+    "detector_signal": 2.2209566725026181e-10,
+    "noise": 9.191738334456746e-12,
+    "sensitivity": 2.8676307854899366e-11
+   },
+   "truth_finesse": {
+    "carrier": 1.1553743971836768e-14,
+    "sidebands": 7.452236416165175e-12,
+    "detector_power": 0.0,
+    "detector_signal": 2.2156350101566722e-13,
+    "noise": 4.4772741721095527e-13,
+    "sensitivity": 2.262989047766212e-13
+   }
+  },
+  "vs_truth": {
+   "upstream": {
+    "carrier": 4.516753742990152e-13,
+    "sidebands": 2.4517631658822363e-09,
+    "detector_power": 9.030552231810897e-13,
+    "detector_signal": 1.550456510059218e-11,
+    "noise": 3.9479617166087354e-11,
+    "sensitivity": 3.8579742174751085e-11
+   },
+   "ours": {
+    "carrier": 5.179628311267595e-13,
+    "sidebands": 1.9429169262723997e-10,
+    "detector_power": 1.0353047709810686e-12,
+    "detector_signal": 1.0362500293030795e-12,
+    "noise": 7.25789910811155e-11,
+    "sensitivity": 7.154432116321103e-11
+   },
+   "ours_finesse": {
+    "carrier": 5.179628311267595e-13,
+    "sidebands": 1.0319880440533721e-10,
+    "detector_power": 1.0353047709810686e-12,
+    "detector_signal": 1.3921280915573435e-12,
+    "noise": 7.257798843898172e-11,
+    "sensitivity": 7.154305538250283e-11
+   }
+  },
+  "seconds": 7.386786937713623
+ },
+ {
+  "case": "aligo/laser-amplitude",
+  "frequencies": [
+   5.0,
+   11.856868528308274,
+   28.11706625951745,
+   66.6760716081662,
+   158.11388300841895,
+   374.94710466622786,
+   889.1397050194613,
+   2108.482517142911,
+   5000.0
+  ],
+  "unknowns": 81,
+  "finesse_noise_matrix_check": 1.1902638854162696e-11,
+  "differences": {
+   "open_ports": [],
+   "lower_sideband_surfaces": 7,
+   "lower_sideband_optomechanical_couplings": 8
+  },
+  "operator_upstream": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    1.1151043078830515e-10,
+    0
+   ],
+   "noise_matrix": [
+    1.794299837778031e-16,
+    0
+   ],
+   "outside": 0
+  },
+  "operator_finesse": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    2.2473877376643342e-13,
+    0
+   ],
+   "noise_matrix": [
+    1.794299837778031e-16,
+    0
+   ],
+   "outside": 0
+  },
+  "vs_finesse": {
+   "finesse": {
+    "carrier": 2.2151058890317892e-13,
+    "sidebands": 2.3557335166941306e-09,
+    "detector_power": 4.4331372099885714e-13,
+    "detector_signal": 2.2736884833679966e-08,
+    "noise": 1.1902638854021024e-11,
+    "sensitivity": 2.0213413433825356e-09
+   },
+   "upstream": {
+    "carrier": 4.518207751587565e-13,
+    "sidebands": 2.6010416025282184e-09,
+    "detector_power": 9.030552231810897e-13,
+    "detector_signal": 0.0002995336794020412,
+    "noise": 1.7197752030079454e-11,
+    "sensitivity": 0.00029962342485641806
+   },
+   "ours": {
+    "carrier": 5.180905116289019e-13,
+    "sidebands": 9.456839324546576e-10,
+    "detector_power": 1.0353047709810686e-12,
+    "detector_signal": 0.0002995353033972629,
+    "noise": 6.874861067055307e-11,
+    "sensitivity": 0.00029962504911634655
+   },
+   "ours_finesse": {
+    "carrier": 5.180905116289019e-13,
+    "sidebands": 1.8291292592989304e-11,
+    "detector_power": 1.0353047709810686e-12,
+    "detector_signal": 3.5939840230052383e-09,
+    "noise": 7.232016610935e-11,
+    "sensitivity": 2.4276439062421594e-09
+   },
+   "truth_upstream": {
+    "carrier": 1.1553743971836768e-14,
+    "sidebands": 8.480193934815167e-10,
+    "detector_power": 0.0,
+    "detector_signal": 0.00029953531029461864,
+    "noise": 9.191738334456746e-12,
+    "sensitivity": 0.00029962505638537015
+   },
+   "truth_finesse": {
+    "carrier": 1.1553743971836768e-14,
+    "sidebands": 8.708617898972286e-12,
+    "detector_power": 0.0,
+    "detector_signal": 1.5915874677938112e-11,
+    "noise": 4.4772741721095527e-13,
+    "sensitivity": 1.6152416406833998e-11
+   }
+  },
+  "vs_truth": {
+   "upstream": {
+    "carrier": 4.516753742990152e-13,
+    "sidebands": 2.4591829361988057e-09,
+    "detector_power": 9.030552231810897e-13,
+    "detector_signal": 7.758274567519884e-08,
+    "noise": 2.1028705379349714e-11,
+    "sensitivity": 7.243750732663653e-08
+   },
+   "ours": {
+    "carrier": 5.179628311267595e-13,
+    "sidebands": 1.220368265205485e-10,
+    "detector_power": 1.0353047709810686e-12,
+    "detector_signal": 4.723369232076055e-09,
+    "noise": 7.257956401962585e-11,
+    "sensitivity": 4.708619581798112e-09
+   },
+   "ours_finesse": {
+    "carrier": 5.179628311267595e-13,
+    "sidebands": 1.6713118048334464e-11,
+    "detector_power": 1.0353047709810686e-12,
+    "detector_signal": 3.601239352519515e-09,
+    "noise": 7.257841814286448e-11,
+    "sensitivity": 2.4188164489975632e-09
+   }
+  },
+  "seconds": 5.78982400894165
+ },
+ {
+  "case": "aligo/laser-frequency",
+  "frequencies": [
+   5.0,
+   11.856868528308274,
+   28.11706625951745,
+   66.6760716081662,
+   158.11388300841895,
+   374.94710466622786,
+   889.1397050194613,
+   2108.482517142911,
+   5000.0
+  ],
+  "unknowns": 81,
+  "finesse_noise_matrix_check": 1.1902638854162696e-11,
+  "differences": {
+   "open_ports": [],
+   "lower_sideband_surfaces": 7,
+   "lower_sideband_optomechanical_couplings": 8
+  },
+  "operator_upstream": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    1.1151043078830515e-10,
+    0
+   ],
+   "noise_matrix": [
+    1.794299837778031e-16,
+    0
+   ],
+   "outside": 0
+  },
+  "operator_finesse": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    2.2473877376643342e-13,
+    0
+   ],
+   "noise_matrix": [
+    1.794299837778031e-16,
+    0
+   ],
+   "outside": 0
+  },
+  "vs_finesse": {
+   "finesse": {
+    "carrier": 2.2151058890317892e-13,
+    "sidebands": 2.3557085687123982e-09,
+    "detector_power": 4.4331372099885714e-13,
+    "detector_signal": 9.334285704751265e-09,
+    "noise": 1.1902638854021024e-11,
+    "sensitivity": 2.6873325432087054e-09
+   },
+   "upstream": {
+    "carrier": 4.518207751587565e-13,
+    "sidebands": 2.322004887422347e-09,
+    "detector_power": 9.030552231810897e-13,
+    "detector_signal": 5.319973257124598e-06,
+    "noise": 4.6354879290251136e-11,
+    "sensitivity": 5.319944710429914e-06
+   },
+   "ours": {
+    "carrier": 5.180905116289019e-13,
+    "sidebands": 1.0196758404994552e-09,
+    "detector_power": 1.0353047709810686e-12,
+    "detector_signal": 5.3199744653745155e-06,
+    "noise": 6.874861067055307e-11,
+    "sensitivity": 5.319946888715936e-06
+   },
+   "ours_finesse": {
+    "carrier": 5.180905116289019e-13,
+    "sidebands": 2.965263600927367e-10,
+    "detector_power": 1.0353047709810686e-12,
+    "detector_signal": 2.4629033962694763e-09,
+    "noise": 7.232016610935e-11,
+    "sensitivity": 2.3905136017134014e-09
+   },
+   "truth_upstream": {
+    "carrier": 1.1553743971836768e-14,
+    "sidebands": 8.649666735044986e-10,
+    "detector_power": 0.0,
+    "detector_signal": 5.319975140987527e-06,
+    "noise": 9.191738334456746e-12,
+    "sensitivity": 5.319947046325605e-06
+   },
+   "truth_finesse": {
+    "carrier": 1.1553743971836768e-14,
+    "sidebands": 8.153737035514049e-11,
+    "detector_power": 0.0,
+    "detector_signal": 3.3349071924466093e-11,
+    "noise": 4.4772741721095527e-13,
+    "sensitivity": 5.541038349996746e-12
+   }
+  },
+  "vs_truth": {
+   "upstream": {
+    "carrier": 4.516753742990152e-13,
+    "sidebands": 2.459290088704802e-09,
+    "detector_power": 9.030552231810897e-13,
+    "detector_signal": 1.2012327843406214e-08,
+    "noise": 4.252392594073741e-11,
+    "sensitivity": 1.1975253761258388e-08
+   },
+   "ours": {
+    "carrier": 5.179628311267595e-13,
+    "sidebands": 8.453500680039614e-10,
+    "detector_power": 1.0353047709810686e-12,
+    "detector_signal": 8.53874909879007e-10,
+    "noise": 7.257956401962585e-11,
+    "sensitivity": 8.447414105242136e-10
+   },
+   "ours_finesse": {
+    "carrier": 5.179628311267595e-13,
+    "sidebands": 2.151382500170946e-10,
+    "detector_power": 1.0353047709810686e-12,
+    "detector_signal": 2.46009149375447e-09,
+    "noise": 7.257841814286448e-11,
+    "sensitivity": 2.3960546400501216e-09
+   }
+  },
+  "seconds": 2.386146068572998
+ },
+ {
+  "case": "voyager/strain",
+  "frequencies": [
+   5.0,
+   11.856868528308274,
+   28.11706625951745,
+   66.6760716081662,
+   158.11388300841895,
+   374.94710466622786,
+   889.1397050194613,
+   2108.482517142911,
+   5000.0
+  ],
+  "unknowns": 161,
+  "finesse_noise_matrix_check": 0.0,
+  "differences": {
+   "open_ports": [
+    [
+     "dbs1",
+     "bottom"
+    ],
+    [
+     "dbs2",
+     "bottom"
+    ]
+   ],
+   "lower_sideband_surfaces": 10,
+   "lower_sideband_optomechanical_couplings": 14
+  },
+  "operator_upstream": {
+   "carrier_matrix": [
+    2.2204460492503128e-16,
+    0
+   ],
+   "signal_matrix": [
+    2.2148955090082855e-10,
+    0
+   ],
+   "noise_matrix": [
+    1.794299837778031e-16,
+    36
+   ],
+   "outside": 0
+  },
+  "operator_finesse": {
+   "carrier_matrix": [
+    2.2204460492503128e-16,
+    0
+   ],
+   "signal_matrix": [
+    2.2148955090082855e-10,
+    0
+   ],
+   "noise_matrix": [
+    1.794299837778031e-16,
+    0
+   ],
+   "outside": 0
+  },
+  "vs_finesse": {
+   "finesse": {
+    "carrier": 5.923898887061304e-13,
+    "sidebands": 7.270576491753845e-10,
+    "detector_power": 3.469481646770015e-16,
+    "detector_signal": 1.9292482973918709e-13,
+    "noise": 0.0,
+    "sensitivity": 1.4340273417210408e-13
+   },
+   "upstream": {
+    "carrier": 1.084043114174573e-12,
+    "sidebands": 2.3661171525030692e-09,
+    "detector_power": 1.3357504340064556e-14,
+    "detector_signal": 1.1555166026454337e-09,
+    "noise": 9.026365564091748e-11,
+    "sensitivity": 1.7871700532068068e-10
+   },
+   "ours": {
+    "carrier": 1.0787113236265059e-12,
+    "sidebands": 2.3661446783547407e-09,
+    "detector_power": 1.3704452504741558e-14,
+    "detector_signal": 1.1555184431711317e-09,
+    "noise": 9.026879870845305e-11,
+    "sensitivity": 1.7871780563267858e-10
+   },
+   "ours_finesse": {
+    "carrier": 1.0787113236265059e-12,
+    "sidebands": 5.503884744728766e-12,
+    "detector_power": 1.3704452504741558e-14,
+    "detector_signal": 5.706472022102412e-13,
+    "noise": 1.0153086891104654e-12,
+    "sensitivity": 1.1067254197562459e-12
+   },
+   "truth_upstream": {
+    "carrier": 6.192777769321626e-15,
+    "sidebands": 2.366114449207103e-09,
+    "detector_power": 1.3357504340064556e-14,
+    "detector_signal": 1.1555157484341199e-09,
+    "noise": 9.025851257338193e-11,
+    "sensitivity": 1.797871558471838e-10
+   },
+   "truth_finesse": {
+    "carrier": 6.192777769321626e-15,
+    "sidebands": 4.635087145625365e-12,
+    "detector_power": 1.3357504340064556e-14,
+    "detector_signal": 6.012809334024641e-13,
+    "noise": 1.1221080222178156e-12,
+    "sensitivity": 1.425154279237802e-12
+   }
+  },
+  "vs_truth": {
+   "upstream": {
+    "carrier": 1.0840256932996106e-12,
+    "sidebands": 4.130170797425418e-10,
+    "detector_power": 0.0,
+    "detector_signal": 1.1519622093442017e-12,
+    "noise": 2.3808947749384695e-12,
+    "sensitivity": 2.5752008345630163e-12
+   },
+   "ours": {
+    "carrier": 1.0786938165856198e-12,
+    "sidebands": 4.9711163301542955e-11,
+    "detector_power": 3.4694816467699684e-16,
+    "detector_signal": 1.0834378737199156e-12,
+    "noise": 2.1940126287915954e-12,
+    "sensitivity": 2.6675822304254856e-12
+   },
+   "ours_finesse": {
+    "carrier": 1.0786938165856198e-12,
+    "sidebands": 6.405921161547794e-12,
+    "detector_power": 3.4694816467699684e-16,
+    "detector_signal": 1.0821243865454826e-12,
+    "noise": 2.0917574524475298e-12,
+    "sensitivity": 2.5318796989976564e-12
+   }
+  },
+  "seconds": 10.089781045913696
+ },
+ {
+  "case": "voyager/laser-amplitude",
+  "frequencies": [
+   5.0,
+   11.856868528308274,
+   28.11706625951745,
+   66.6760716081662,
+   158.11388300841895,
+   374.94710466622786,
+   889.1397050194613,
+   2108.482517142911,
+   5000.0
+  ],
+  "unknowns": 156,
+  "finesse_noise_matrix_check": 0.0,
+  "differences": {
+   "open_ports": [
+    [
+     "dbs1",
+     "bottom"
+    ],
+    [
+     "dbs2",
+     "bottom"
+    ]
+   ],
+   "lower_sideband_surfaces": 10,
+   "lower_sideband_optomechanical_couplings": 14
+  },
+  "operator_upstream": {
+   "carrier_matrix": [
+    2.2204460492503128e-16,
+    0
+   ],
+   "signal_matrix": [
+    2.2148952155969835e-10,
+    0
+   ],
+   "noise_matrix": [
+    1.794299837778031e-16,
+    36
+   ],
+   "outside": 0
+  },
+  "operator_finesse": {
+   "carrier_matrix": [
+    2.2204460492503128e-16,
+    0
+   ],
+   "signal_matrix": [
+    2.2148952155969835e-10,
+    0
+   ],
+   "noise_matrix": [
+    1.794299837778031e-16,
+    0
+   ],
+   "outside": 0
+  },
+  "vs_finesse": {
+   "finesse": {
+    "carrier": 5.923898887061304e-13,
+    "sidebands": 1.4324268846134766e-09,
+    "detector_power": 3.469481646770015e-16,
+    "detector_signal": 1.599192111250452e-06,
+    "noise": 0.0,
+    "sensitivity": 3.028583008539575e-07
+   },
+   "upstream": {
+    "carrier": 1.084043114174573e-12,
+    "sidebands": 1.009502297166732e-09,
+    "detector_power": 1.3357504340064556e-14,
+    "detector_signal": 1.4042606607520344e-05,
+    "noise": 9.026166477606501e-11,
+    "sensitivity": 0.08076749032130508
+   },
+   "ours": {
+    "carrier": 1.0787113236265059e-12,
+    "sidebands": 4.239496716831575e-10,
+    "detector_power": 1.3704452504741558e-14,
+    "detector_signal": 4.4032327089274834e-07,
+    "noise": 9.026415335713061e-11,
+    "sensitivity": 0.08076681590359414
+   },
+   "ours_finesse": {
+    "carrier": 1.0787113236265059e-12,
+    "sidebands": 1.4256595924727223e-10,
+    "detector_power": 1.3704452504741558e-14,
+    "detector_signal": 8.598025068172327e-07,
+    "noise": 1.176999686809761e-12,
+    "sensitivity": 8.610080283891927e-07
+   },
+   "truth_upstream": {
+    "carrier": 6.192777769321626e-15,
+    "sidebands": 2.6836807466689507e-10,
+    "detector_power": 1.3357504340064556e-14,
+    "detector_signal": 4.4032678140954127e-07,
+    "noise": 9.025851257338193e-11,
+    "sensitivity": 0.08076740764759527
+   },
+   "truth_finesse": {
+    "carrier": 6.192777769321626e-15,
+    "sidebands": 1.2209756863809275e-12,
+    "detector_power": 1.3357504340064556e-14,
+    "detector_signal": 3.412031979743756e-08,
+    "noise": 1.1221080222178156e-12,
+    "sensitivity": 1.736404848623361e-07
+   }
+  },
+  "vs_truth": {
+   "upstream": {
+    "carrier": 1.0840256932996106e-12,
+    "sidebands": 1.0051624565491978e-09,
+    "detector_power": 0.0,
+    "detector_signal": 1.4041097889991546e-05,
+    "noise": 2.3947239333299547e-12,
+    "sensitivity": 1.4083959218448034e-05
+   },
+   "ours": {
+    "carrier": 1.0786938165856198e-12,
+    "sidebands": 4.0886701608793327e-10,
+    "detector_power": 3.4694816467699684e-16,
+    "detector_signal": 2.412149734949563e-07,
+    "noise": 2.070703040717359e-12,
+    "sensitivity": 6.437369671687761e-07
+   },
+   "ours_finesse": {
+    "carrier": 1.0786938165856198e-12,
+    "sidebands": 1.4250610136806226e-10,
+    "detector_power": 3.4694816467699684e-16,
+    "detector_signal": 8.577718079844562e-07,
+    "noise": 2.2534484501466515e-12,
+    "sensitivity": 8.603603602448466e-07
+   }
+  },
+  "seconds": 7.288664102554321
+ },
+ {
+  "case": "voyager/laser-frequency",
+  "frequencies": [
+   5.0,
+   11.856868528308274,
+   28.11706625951745,
+   66.6760716081662,
+   158.11388300841895,
+   374.94710466622786,
+   889.1397050194613,
+   2108.482517142911,
+   5000.0
+  ],
+  "unknowns": 156,
+  "finesse_noise_matrix_check": 0.0,
+  "differences": {
+   "open_ports": [
+    [
+     "dbs1",
+     "bottom"
+    ],
+    [
+     "dbs2",
+     "bottom"
+    ]
+   ],
+   "lower_sideband_surfaces": 10,
+   "lower_sideband_optomechanical_couplings": 14
+  },
+  "operator_upstream": {
+   "carrier_matrix": [
+    2.2204460492503128e-16,
+    0
+   ],
+   "signal_matrix": [
+    2.2148952155969835e-10,
+    0
+   ],
+   "noise_matrix": [
+    1.794299837778031e-16,
+    36
+   ],
+   "outside": 0
+  },
+  "operator_finesse": {
+   "carrier_matrix": [
+    2.2204460492503128e-16,
+    0
+   ],
+   "signal_matrix": [
+    2.2148952155969835e-10,
+    0
+   ],
+   "noise_matrix": [
+    1.794299837778031e-16,
+    0
+   ],
+   "outside": 0
+  },
+  "vs_finesse": {
+   "finesse": {
+    "carrier": 5.923898887061304e-13,
+    "sidebands": 1.4324165781972446e-09,
+    "detector_power": 3.469481646770015e-16,
+    "detector_signal": 218.63676140179183,
+    "noise": 0.0,
+    "sensitivity": 0.9954436330354796
+   },
+   "upstream": {
+    "carrier": 1.084043114174573e-12,
+    "sidebands": 9.755754585505454e-10,
+    "detector_power": 1.3357504340064556e-14,
+    "detector_signal": 2943.91005723687,
+    "noise": 9.026498288415247e-11,
+    "sensitivity": 845.8905349882359
+   },
+   "ours": {
+    "carrier": 1.0787113236265059e-12,
+    "sidebands": 2.6836700428551584e-10,
+    "detector_power": 1.3704452504741558e-14,
+    "detector_signal": 2361.684258620181,
+    "noise": 9.026415335713061e-11,
+    "sensitivity": 847.9735618265075
+   },
+   "ours_finesse": {
+    "carrier": 1.0787113236265059e-12,
+    "sidebands": 4.20533819452189e-10,
+    "detector_power": 1.3704452504741558e-14,
+    "detector_signal": 131.58798582269992,
+    "noise": 1.176999686809761e-12,
+    "sensitivity": 1.9427874348426468
+   },
+   "truth_upstream": {
+    "carrier": 6.192777769321626e-15,
+    "sidebands": 2.683680746722204e-10,
+    "detector_power": 1.3357504340064556e-14,
+    "detector_signal": 2262.8093897584727,
+    "noise": 9.025851257338193e-11,
+    "sensitivity": 1729778.6534231422
+   },
+   "truth_finesse": {
+    "carrier": 6.192777769321626e-15,
+    "sidebands": 3.5175676434797285e-11,
+    "detector_power": 1.3357504340064556e-14,
+    "detector_signal": 7.568329076283474,
+    "noise": 1.1221080222178156e-12,
+    "sensitivity": 0.8478604827676376
+   }
+  },
+  "vs_truth": {
+   "upstream": {
+    "carrier": 1.0840256932996106e-12,
+    "sidebands": 1.0062162309722528e-09,
+    "detector_power": 0.0,
+    "detector_signal": 2044.131560995196,
+    "noise": 2.3924444017269624e-12,
+    "sensitivity": 0.9995104055402014
+   },
+   "ours": {
+    "carrier": 1.0786938165856198e-12,
+    "sidebands": 9.058213500836365e-11,
+    "detector_power": 3.4694816467699684e-16,
+    "detector_signal": 2039.1185432388886,
+    "noise": 2.070703040717359e-12,
+    "sensitivity": 0.9995092013250668
+   },
+   "ours_finesse": {
+    "carrier": 1.0786938165856198e-12,
+    "sidebands": 3.8545086994321136e-10,
+    "detector_power": 3.4694816467699684e-16,
+    "detector_signal": 18.86793139587139,
+    "noise": 2.2534484501466515e-12,
+    "sensitivity": 1.9376931055195192
+   }
+  },
+  "seconds": 3.129019021987915
+ },
+ {
+  "case": "probe-refractive/strain",
+  "frequencies": [
+   1.0,
+   4.135185542000138,
+   17.099759466766972,
+   70.71067811865474,
+   292.40177382128667,
+   1209.1355875609793,
+   5000.0
+  ],
+  "unknowns": 59,
+  "finesse_noise_matrix_check": 3.169644158686082e-16,
+  "differences": {
+   "open_ports": [],
+   "lower_sideband_surfaces": 6,
+   "lower_sideband_optomechanical_couplings": 8
+  },
+  "operator_upstream": {
+   "carrier_matrix": [
+    0.21903096981875897,
+    0
+   ],
+   "signal_matrix": [
+    0.27588414064873884,
+    0
+   ],
+   "noise_matrix": [
+    0.0,
+    0
+   ],
+   "outside": 0
+  },
+  "operator_finesse": {
+   "carrier_matrix": [
+    0.0,
+    0
+   ],
+   "signal_matrix": [
+    8.040769775900918e-16,
+    0
+   ],
+   "noise_matrix": [
+    0.0,
+    0
+   ],
+   "outside": 0
+  },
+  "vs_finesse": {
+   "finesse": {
+    "carrier": 1.0856652918671519e-16,
+    "sidebands": 1.8012122932152613e-15,
+    "detector_power": 3.8956113893253606e-16,
+    "detector_signal": 1.3636606265091107e-15,
+    "noise": 3.169644158686083e-16,
+    "sensitivity": 8.637631709786643e-16
+   },
+   "upstream": {
+    "carrier": 0.08758124630725946,
+    "sidebands": 0.14618914202233377,
+    "detector_power": 0.05408843847706996,
+    "detector_signal": 0.039302769238022284,
+    "noise": 0.02625039416980063,
+    "sensitivity": 0.012072041141497715
+   },
+   "ours": {
+    "carrier": 0.08758124630725941,
+    "sidebands": 0.1461891420223337,
+    "detector_power": 0.05408843847707035,
+    "detector_signal": 0.03930276923802362,
+    "noise": 0.026250394169800472,
+    "sensitivity": 0.012072041141498758
+   },
+   "ours_finesse": {
+    "carrier": 1.570092458683775e-16,
+    "sidebands": 7.635158740213073e-16,
+    "detector_power": 1.9478056946626803e-16,
+    "detector_signal": 7.3497667341344e-16,
+    "noise": 3.1696552063724605e-16,
+    "sensitivity": 3.7373662432580486e-16
+   },
+   "truth_upstream": {
+    "carrier": 0.08758124630725939,
+    "sidebands": 0.1461891420223343,
+    "detector_power": 0.05408843847707035,
+    "detector_signal": 0.03930276923802333,
+    "noise": 0.02625039416980063,
+    "sensitivity": 0.012072041141498758
+   },
+   "truth_finesse": {
+    "carrier": 0.0,
+    "sidebands": 5.813796101873173e-16,
+    "detector_power": 0.0,
+    "detector_signal": 3.5853035858836873e-16,
+    "noise": 0.0,
+    "sensitivity": 3.736598260310676e-16
+   }
+  },
+  "vs_truth": {
+   "upstream": {
+    "carrier": 3.5108334685767007e-16,
+    "sidebands": 1.9701445242301156e-15,
+    "detector_power": 3.6957158878942605e-16,
+    "detector_signal": 1.171604059945035e-15,
+    "noise": 3.0886001883859697e-16,
+    "sensitivity": 1.0538554608799086e-15
+   },
+   "ours": {
+    "carrier": 2.248030287623391e-16,
+    "sidebands": 7.798967945372858e-16,
+    "detector_power": 0.0,
+    "detector_signal": 6.514507035499144e-16,
+    "noise": 1.544462287079736e-16,
+    "sensitivity": 3.7740067767474226e-16
+   },
+   "ours_finesse": {
+    "carrier": 1.570092458683775e-16,
+    "sidebands": 7.870141488564092e-16,
+    "detector_power": 1.9478056946626803e-16,
+    "detector_signal": 8.706060228307559e-16,
+    "noise": 3.1696552063724605e-16,
+    "sensitivity": 4.981871045300433e-16
+   }
+  },
+  "seconds": 8.47585916519165
+ },
+ {
+  "case": "probe-refractive/laser-amplitude",
+  "frequencies": [
+   1.0,
+   4.135185542000138,
+   17.099759466766972,
+   70.71067811865474,
+   292.40177382128667,
+   1209.1355875609793,
+   5000.0
+  ],
+  "unknowns": 58,
+  "finesse_noise_matrix_check": 3.169644158686082e-16,
+  "differences": {
+   "open_ports": [],
+   "lower_sideband_surfaces": 6,
+   "lower_sideband_optomechanical_couplings": 8
+  },
+  "operator_upstream": {
+   "carrier_matrix": [
+    0.21903096981875897,
+    0
+   ],
+   "signal_matrix": [
+    0.27588414064873884,
+    0
+   ],
+   "noise_matrix": [
+    0.0,
+    0
+   ],
+   "outside": 0
+  },
+  "operator_finesse": {
+   "carrier_matrix": [
+    0.0,
+    0
+   ],
+   "signal_matrix": [
+    8.040769775900918e-16,
+    0
+   ],
+   "noise_matrix": [
+    0.0,
+    0
+   ],
+   "outside": 0
+  },
+  "vs_finesse": {
+   "finesse": {
+    "carrier": 1.0856652918671519e-16,
+    "sidebands": 4.572178254219405e-16,
+    "detector_power": 3.8956113893253606e-16,
+    "detector_signal": 7.522013663581639e-16,
+    "noise": 3.169644158686083e-16,
+    "sensitivity": 3.949930933321894e-16
+   },
+   "upstream": {
+    "carrier": 0.08758124630725946,
+    "sidebands": 0.09749724419577531,
+    "detector_power": 0.05408843847706996,
+    "detector_signal": 0.042250952080764875,
+    "noise": 0.02625039416980063,
+    "sensitivity": 0.014855979712096573
+   },
+   "ours": {
+    "carrier": 0.08758124630725941,
+    "sidebands": 0.09749724419577516,
+    "detector_power": 0.05408843847707035,
+    "detector_signal": 0.04225095208076629,
+    "noise": 0.026250394169800472,
+    "sensitivity": 0.01485597971209777
+   },
+   "ours_finesse": {
+    "carrier": 1.570092458683775e-16,
+    "sidebands": 5.617333549722721e-16,
+    "detector_power": 1.9478056946626803e-16,
+    "detector_signal": 5.138133667352097e-16,
+    "noise": 3.1696552063724605e-16,
+    "sensitivity": 3.9361241090540885e-16
+   },
+   "truth_upstream": {
+    "carrier": 0.08758124630725939,
+    "sidebands": 0.0974972441957749,
+    "detector_power": 0.05408843847707035,
+    "detector_signal": 0.04225095208076612,
+    "noise": 0.02625039416980063,
+    "sensitivity": 0.01485597971209777
+   },
+   "truth_finesse": {
+    "carrier": 0.0,
+    "sidebands": 4.782987168225453e-16,
+    "detector_power": 0.0,
+    "detector_signal": 3.018001239324149e-16,
+    "noise": 0.0,
+    "sensitivity": 0.0
+   }
+  },
+  "vs_truth": {
+   "upstream": {
+    "carrier": 3.5108334685767007e-16,
+    "sidebands": 2.1500523027580347e-15,
+    "detector_power": 3.6957158878942605e-16,
+    "detector_signal": 1.2805947997857975e-15,
+    "noise": 3.088599037870227e-16,
+    "sensitivity": 1.2159173417472781e-15
+   },
+   "ours": {
+    "carrier": 2.248030287623391e-16,
+    "sidebands": 4.021398830883445e-16,
+    "detector_power": 0.0,
+    "detector_signal": 3.5440716835171137e-16,
+    "noise": 1.544462287079736e-16,
+    "sensitivity": 2.0005700134338527e-16
+   },
+   "ours_finesse": {
+    "carrier": 1.570092458683775e-16,
+    "sidebands": 3.5527136788005e-16,
+    "detector_power": 1.9478056946626803e-16,
+    "detector_signal": 3.6392222765751398e-16,
+    "noise": 3.1696552063724605e-16,
+    "sensitivity": 3.9361241090540885e-16
+   }
+  },
+  "seconds": 7.249846696853638
+ },
+ {
+  "case": "probe-open-nothing/strain",
+  "frequencies": [
+   1.0,
+   4.135185542000138,
+   17.099759466766972,
+   70.71067811865474,
+   292.40177382128667,
+   1209.1355875609793,
+   5000.0
+  ],
+  "unknowns": 31,
+  "finesse_noise_matrix_check": 2.509107154226394e-16,
+  "differences": {
+   "open_ports": [
+    [
+     "out",
+     "right"
+    ]
+   ],
+   "lower_sideband_surfaces": 2,
+   "lower_sideband_optomechanical_couplings": 2
+  },
+  "operator_upstream": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    3.097209833000276e-11,
+    0
+   ],
+   "noise_matrix": [
+    0.0,
+    14
+   ],
+   "outside": 0
+  },
+  "operator_finesse": {
+   "carrier_matrix": [
+    6.123233995736766e-17,
+    0
+   ],
+   "signal_matrix": [
+    2.938523097200196e-16,
+    0
+   ],
+   "noise_matrix": [
+    0.0,
+    0
+   ],
+   "outside": 0
+  },
+  "vs_finesse": {
+   "finesse": {
+    "carrier": 1.1640901939583086e-16,
+    "sidebands": 1.0263104944591505e-15,
+    "detector_power": 0.0,
+    "detector_signal": 6.562738763426549e-16,
+    "noise": 2.5091071542263937e-16,
+    "sensitivity": 8.894658434753697e-16
+   },
+   "upstream": {
+    "carrier": 2.3281803879166173e-16,
+    "sidebands": 3.316380505779498e-11,
+    "detector_power": 8.543996699124402e-16,
+    "detector_signal": 1.3539598748526402e-11,
+    "noise": 0.5275815458857804,
+    "sensitivity": 0.527581545885779
+   },
+   "ours": {
+    "carrier": 2.3281803879166173e-16,
+    "sidebands": 3.316380505779498e-11,
+    "detector_power": 7.32342574210663e-16,
+    "detector_signal": 1.353905536230309e-11,
+    "noise": 0.5275815458857799,
+    "sensitivity": 0.527581545885779
+   },
+   "ours_finesse": {
+    "carrier": 2.3281803879166173e-16,
+    "sidebands": 6.534895440733676e-16,
+    "detector_power": 7.32342574210663e-16,
+    "detector_signal": 7.839784833198709e-16,
+    "noise": 3.766784483939362e-16,
+    "sensitivity": 7.115726747802958e-16
+   },
+   "truth_upstream": {
+    "carrier": 1.0411939222526772e-16,
+    "sidebands": 3.316394222486244e-11,
+    "detector_power": 0.0,
+    "detector_signal": 1.3539346430829782e-11,
+    "noise": 0.52758154588578,
+    "sensitivity": 0.5275815458857789
+   },
+   "truth_finesse": {
+    "carrier": 1.0411939222526772e-16,
+    "sidebands": 2.1589042008739873e-16,
+    "detector_power": 0.0,
+    "detector_signal": 1.6132819081463425e-16,
+    "noise": 1.254553792690809e-16,
+    "sensitivity": 1.781104961025773e-16
+   }
+  },
+  "vs_truth": {
+   "upstream": {
+    "carrier": 2.3281803879166173e-16,
+    "sidebands": 1.4522542736103362e-15,
+    "detector_power": 8.543996699124402e-16,
+    "detector_signal": 1.1918661967692701e-15,
+    "noise": 1.0522103915915601e-15,
+    "sensitivity": 1.1197078669269267e-15
+   },
+   "ours": {
+    "carrier": 2.3281803879166173e-16,
+    "sidebands": 5.782198444392177e-16,
+    "detector_power": 7.32342574210663e-16,
+    "detector_signal": 7.917600981849141e-16,
+    "noise": 3.9867033676764877e-16,
+    "sensitivity": 5.5985392177629e-16
+   },
+   "ours_finesse": {
+    "carrier": 2.3281803879166173e-16,
+    "sidebands": 5.782198444392177e-16,
+    "detector_power": 7.32342574210663e-16,
+    "detector_signal": 7.830003438456263e-16,
+    "noise": 3.766784483939362e-16,
+    "sensitivity": 7.115726747802958e-16
+   }
+  },
+  "seconds": 10.40350604057312
+ },
+ {
+  "case": "probe-voyager-no-squeezer/strain",
+  "frequencies": [
+   5.0,
+   11.856868528308274,
+   28.11706625951745,
+   66.6760716081662,
+   158.11388300841895,
+   374.94710466622786,
+   889.1397050194613,
+   2108.482517142911,
+   5000.0
+  ],
+  "unknowns": 157,
+  "finesse_noise_matrix_check": 0.0,
+  "differences": {
+   "open_ports": [
+    [
+     "dbs1",
+     "bottom"
+    ],
+    [
+     "dbs2",
+     "bottom"
+    ],
+    [
+     "dbs2",
+     "top"
+    ]
+   ],
+   "lower_sideband_surfaces": 10,
+   "lower_sideband_optomechanical_couplings": 14
+  },
+  "operator_upstream": {
+   "carrier_matrix": [
+    2.2204460492503128e-16,
+    0
+   ],
+   "signal_matrix": [
+    2.2148955090082855e-10,
+    0
+   ],
+   "noise_matrix": [
+    0.0,
+    54
+   ],
+   "outside": 0
+  },
+  "operator_finesse": {
+   "carrier_matrix": [
+    2.2204460492503128e-16,
+    0
+   ],
+   "signal_matrix": [
+    2.2148955090082855e-10,
+    0
+   ],
+   "noise_matrix": [
+    0.0,
+    0
+   ],
+   "outside": 0
+  },
+  "vs_finesse": {
+   "finesse": {
+    "carrier": 5.923898887061304e-13,
+    "sidebands": 7.270576491753845e-10,
+    "detector_power": 3.469481646770015e-16,
+    "detector_signal": 1.9292482973918709e-13,
+    "noise": 0.0,
+    "sensitivity": 1.4335506341917927e-13
+   },
+   "upstream": {
+    "carrier": 1.0840431143288683e-12,
+    "sidebands": 2.3661172515968648e-09,
+    "detector_power": 1.3704452504741558e-14,
+    "detector_signal": 1.155516628459016e-09,
+    "noise": 0.9592122331209547,
+    "sensitivity": 0.9592122331245627
+   },
+   "ours": {
+    "carrier": 1.078711323626506e-12,
+    "sidebands": 2.3661446783547407e-09,
+    "detector_power": 1.3704452504741558e-14,
+    "detector_signal": 1.1555184431711317e-09,
+    "noise": 0.9592122331209545,
+    "sensitivity": 0.959212233124562
+   },
+   "ours_finesse": {
+    "carrier": 1.078711323626506e-12,
+    "sidebands": 5.503884744728766e-12,
+    "detector_power": 1.3704452504741558e-14,
+    "detector_signal": 5.706472022102412e-13,
+    "noise": 1.1080225919631641e-12,
+    "sensitivity": 5.448358582110735e-13
+   },
+   "truth_upstream": {
+    "carrier": 6.192777769321626e-15,
+    "sidebands": 2.366114449207103e-09,
+    "detector_power": 1.3357504340064556e-14,
+    "detector_signal": 1.1555157484341199e-09,
+    "noise": 0.9592122331209545,
+    "sensitivity": 0.9592122331246062
+   },
+   "truth_finesse": {
+    "carrier": 6.192777769321626e-15,
+    "sidebands": 4.635087145625365e-12,
+    "detector_power": 1.3357504340064556e-14,
+    "detector_signal": 6.012809334024641e-13,
+    "noise": 1.078936010555018e-12,
+    "sensitivity": 5.945168019786777e-13
+   }
+  },
+  "vs_truth": {
+   "upstream": {
+    "carrier": 1.0840256932996106e-12,
+    "sidebands": 1.0888971839871197e-10,
+    "detector_power": 3.4694816467699684e-16,
+    "detector_signal": 1.1851740220589042e-12,
+    "noise": 2.2404107775165356e-12,
+    "sensitivity": 1.1779930985471777e-12
+   },
+   "ours": {
+    "carrier": 1.0786938165856198e-12,
+    "sidebands": 4.9711163301542955e-11,
+    "detector_power": 3.4694816467699684e-16,
+    "detector_signal": 1.0834378737199156e-12,
+    "noise": 2.0355098055261432e-12,
+    "sensitivity": 1.0830890091113068e-12
+   },
+   "ours_finesse": {
+    "carrier": 1.0786938165856198e-12,
+    "sidebands": 6.405921161547794e-12,
+    "detector_power": 3.4694816467699684e-16,
+    "detector_signal": 1.0821243865454826e-12,
+    "noise": 2.1181469402629194e-12,
+    "sensitivity": 1.134608007223517e-12
+   }
+  },
+  "seconds": 12.785426139831543
+ }
+]

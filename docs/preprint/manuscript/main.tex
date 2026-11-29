@@ -218,11 +218,19 @@ sharpness: Finesse's printed outputs, Finesse's own carrier, signal and noise ma
 extended precision, and the assembled matrices themselves, entry by entry after reordering. The last
 comparison involves no solve and is therefore free of conditioning: a model difference of $10^{-10}$
 is as visible as one of 10\,\%. It found four places where Differometor~0.0.5 departs from Finesse
-(Table~\ref{tab:model}). \difo{} corrects all four. Its matrix entries then agree with Finesse~3.0.2
-to $7\times10^{-13}$ or better in 30 of 34 test cases, and to $2\times10^{-10}$ in the four Voyager
-cases, where the remainder is Finesse's own float64 carrier inside its signal matrix; no entry
-exists on one side only. Differometor~0.0.6 differs from 0.0.5 only in its plotting module, so the
-findings carry over.
+(Table~\ref{tab:model}). \difo{} corrects all four. Against Finesse~3.0.3, the version used
+throughout this paper, its carrier and noise matrices then agree entry by entry to
+$2\times10^{-15}$ or better in all 34 test cases, and its signal matrices for laser-amplitude and
+laser-frequency drives to $5\times10^{-11}$, or $2\times10^{-10}$ on Voyager, where the remainder is
+Finesse's own float64 carrier inside its signal matrix; no entry exists on one side only. Two
+differences are new in 3.0.3. It rescales the injection entries of strain signals, which changes
+those entries but none of the outputs. And it changes the signal-sideband entries of a space with a
+refractive index other than one: on the suite's refractive-index probe \difo{} agreed with 3.0.2 to
+$4\times10^{-16}$ and differs from 3.0.3 by $6\times10^{-3}$ in the sensitivity. All stock models have
+unit indices, so no value in this paper is affected, but derivatives with respect to a refractive
+index follow 3.0.2's convention (Section~\ref{sec:fd}). The 3.0.2 results are archived with the
+data. Differometor~0.0.6 differs from 0.0.5 only in its plotting module, so the findings carry over
+and we benchmark 0.0.6.
 
 \begin{table}[t]
 \centering\small
@@ -392,12 +400,71 @@ Michelson, strain & $4\times10^{-16}$ & $5\times10^{-13}$ & $5\times10^{-16}$ \\
 \end{tabular}
 \end{table}
 
-Gradients have no counterpart in Finesse. Forward differences with a relative step of $10^{-6}$, the
-choice of the timing comparison below, are wrong by order one on Advanced LIGO, because a relative
-step on a \SI{4}{km} arm length moves the round-trip phase by thousands of radians. This reflects the
-step size, not Finesse; a tuned per-parameter step would do much better (Section~\ref{sec:limits}).
 Differometor's \texttt{jax.grad} is within $2\times10^{-10}$ of its own refined reference on Advanced
 LIGO, and \difo's within $7\times10^{-16}$ of its reference.
+
+\subsection{Against tuned finite differences}
+\label{sec:fd}
+Finesse has no gradient, and the obvious substitute, finite differences, is only as good as its
+step. A single relative step of $10^{-6}$, the choice of the timing comparison below, is wrong by
+order one on Advanced LIGO, and so is the textbook rule $h_i=\epsilon^{1/3}\max(|x_i|,1)$ (relative
+error 1.3; Table~\ref{tab:fd}), because the parameters span from reflectivities within $4\times10^{-5}$
+of one to kilometre lengths. To give finite differences their best case we sweep an absolute
+central-difference step from $10^{-15}$ to 1 separately for each class of parameter (tunings,
+reflectivities, losses, lengths, masses, powers, refractive indices, squeezing), using a second-order
+one-sided formula where a central step would leave the physical range, and keep for each class the
+step with the smallest error against \difo's adjoint gradient (Fig.~\ref{fig:fd}). This choice uses
+the answer and is therefore optimistic. To check that the tuned steps transfer, we apply them
+unchanged to four further designs.
+
+The tuned differences are good: with \difo's values they reach a normwise relative error of
+$8\times10^{-8}$ on Advanced LIGO (46 parameters), $5\times10^{-8}$ on Voyager (74) and
+$3\times10^{-9}$ on a fresh-seed $3\times3$ UIFO grid (189), and between $2\times10^{-9}$ and
+$2\times10^{-7}$ on the held-out designs. With Finesse's values the errors are $2\times10^{-6}$ on
+Advanced LIGO and $3\times10^{-9}$ on the UIFO grid. On Advanced LIGO every class reaches
+$2\times10^{-7}$ or better except the refractive indices, where Finesse~3.0.3's changed convention
+(Section~\ref{sec:reconcile}) leaves $3\times10^{-3}$. Finesse's recipe of Voyager has no
+balanced-homodyne output, so we report only its cost there. The price of a gradient is $2P$
+evaluations: on the quiet node of Section~\ref{sec:performance}, 108 to 186 times \difo's adjoint
+with \difo's own values, and 990 to \num{3750} times with Finesse's (Table~\ref{tab:fd}). The adjoint
+gradient, within $10^{-15}$ of the exact one on the detector models, thus gives six to eight more
+correct digits than the best tuned differences on those models, needs no step search, and costs two
+to three orders of magnitude less time.
+
+\begin{table}[t]
+\centering\small
+\caption{Gradient of the mean log sensitivity (100 frequencies): normwise relative error against
+\difo's adjoint gradient at the stock design (held-out designs in brackets) and wall time per
+gradient on one quiet Xeon Gold 5220 node, 32 cores (medians of seven gradients; the spread of the
+repetitions is within 3\,\% except one 23\,\% outlier of the first Advanced LIGO adjoint call). FD:
+central differences, $2P$ evaluations, with the per-class steps of Fig.~\ref{fig:fd}; rule:
+$h_i=\epsilon^{1/3}\max(|x_i|,1)$.}
+\label{tab:fd}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+ & Advanced LIGO & Voyager & UIFO $3\times3$ \\
+\midrule
+parameters $P$ & 46 & 74 & 189 \\
+FD, \difo{} values, tuned & $8\times10^{-8}$ ($0.9$--$2\times10^{-7}$) & $5\times10^{-8}$ ($0.3$--$1\times10^{-7}$) & $3\times10^{-9}$ ($2$--$3\times10^{-9}$) \\
+FD, \difo{} values, rule & 1.3 & 1.2 & $1\times10^{-8}$ \\
+FD, Finesse 3.0.3 values, tuned & $2\times10^{-6}$ & -- & $3\times10^{-9}$ \\
+\midrule
+time, \difo{} adjoint & \SI{2.4}{ms} & \SI{5.5}{ms} & \SI{24}{ms} \\
+time, FD with \difo{} values & \SI{0.26}{s} & \SI{1.03}{s} & \SI{4.0}{s} \\
+time, FD with Finesse values & \SI{2.35}{s} & \SI{6.6}{s} & \SI{90}{s} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fd.pdf}
+\caption{Error of central differences against the step, per parameter class, on Advanced LIGO (100
+frequencies), measured against \difo's adjoint gradient: (a) with \difo's values, (b) with
+Finesse~3.0.3's. Truncation error falls to the right of each minimum and rounding error to the left;
+the optimum step differs by up to eight decades between classes. Raw data: \texttt{fd\_aligo.json}.}
+\label{fig:fd}
+\end{figure}
 
 \subsection{A dark-port probe}
 \label{sec:darkport}
@@ -578,8 +645,25 @@ in 20 of 24 bands. The cost differs: forward differences need 6.1 times as many 
 the adjoint for the DC variant and 6.8 times for the homodyne variant. With four or five parameters
 every tool finishes this sweep within hours on a laptop, so at this size speed changes the waiting
 time, not the result; the advantage grows with the parameter count (Fig.~\ref{fig:chain}).
-\od{Wall-clock times were recorded on a loaded machine and are omitted; add the quiet rerun. Also add
-an optical-spring stability check and a Finesse re-evaluation of the detuned optima.}
+%WALLCLOCK%
+
+The optima are confirmed by an independent simulator. Evaluated with Finesse~3.0.3 on the same
+setups, all 48 band optima reproduce \difo's value to $7\times10^{-15}$ or better, both from Finesse's
+sparse solve and from its matrices solved in extended precision. %SEEDS%
+
+The detuned optima are sensitivity limits, not operating points. A detuned signal-recycling cavity
+turns radiation pressure into an optical spring, which is dynamically unstable and must be held by a
+control loop~\cite{buonanno2002}. A frequency-domain solver returns the strain response on the real
+frequency axis whether or not this loop is stable, so its poles can be recovered by rational
+approximation: we fit \difo's strain-to-readout response from \SI{0.3}{Hz} to \SI{3}{kHz} with the AAA
+algorithm~\cite{nakatsukasa2018} and locate its poles. On a suspended Fabry--P\'erot cavity the check
+returns the expected behaviour for both signs of detuning, an anti-restoring real pole pair for one
+and a weakly anti-damped complex pair for the other, with the cavity poles stable. On the band optima
+it finds, for each of the eleven bands of either readout whose optimum is detuned by more than one
+degree (bands below \SI{370}{Hz}), a complex pole pair in the unstable half plane at 23 to \SI{85}{Hz}
+with e-folding times between 5 and \SI{150}{ms}. The tuned optima above carry only the weak
+instability near \SI{1}{Hz} that the stock model also shows. Operating the detuned configurations
+therefore requires a control loop, which \difo{}, like the comparison in this section, does not model.
 
 \begin{figure}[t]
 \centering
@@ -603,10 +687,10 @@ engine. Static pivots rely on the dominance of the unit diagonals; on some syste
 frequencies below about \SI{10}{Hz} pivots grow, and the refinement then needs more steps to recover
 full accuracy. Outputs that vanish by symmetry, such as the coupling of laser frequency noise to
 Voyager's balanced homodyne, are rounding noise in every code. On a GPU, \difo{} compiles for longer
-than Differometor and is not faster for single designs of the size of Advanced LIGO. The CPU timings
-in this draft come from one machine model, and the finite-difference baseline uses a single relative
-step; a per-parameter tuned step, central differences and a vendor sparse solver such as cuDSS are
-comparisons we have not yet made.
+than Differometor and is not faster for single designs of the size of Advanced LIGO. %LIMITS-TIMING%
+The optical-spring check of Section~\ref{sec:application} uses \difo's response only; control loops,
+which a detuned detector needs, are outside the model. A vendor sparse solver on the GPU, such as
+cuDSS, is a comparison we have not made.
 
 % ---------------------------------------------------------------------------------------------
 \section{Code availability}
