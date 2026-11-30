@@ -1,0 +1,135 @@
+{
+ "difo": {
+  "install": ".",
+  "site_packages_mb": 51.219855308532715,
+  "files": 998,
+  "distributions": 2,
+  "names": [
+   "difo-0.2.0.dist",
+   "numpy-2.5.5.dist"
+  ],
+  "largest_mb": {
+   "numpy": 27.4,
+   "numpy.libs": 22.7,
+   "difo": 0.9,
+   "numpy-2.5.5.dist-info": 0.2,
+   "difo-0.2.0.dist-info": 0.0,
+   ".": 0.0
+  }
+ },
+ "difo-jax": {
+  "install": ".[jax]",
+  "site_packages_mb": 477.6337947845459,
+  "files": 3276,
+  "distributions": 7,
+  "names": [
+   "difo-0.2.0.dist",
+   "jax-0.12.1.dist",
+   "jaxlib-0.12.1.dist",
+   "ml_dtypes-0.7.0.dist",
+   "numpy-2.5.5.dist",
+   "opt_einsum-3.4.0.dist",
+   "scipy-1.18.1.dist"
+  ],
+  "largest_mb": {
+   "jaxlib": 303.4,
+   "scipy": 76.8,
+   "scipy.libs": 29.8,
+   "numpy": 27.4,
+   "numpy.libs": 22.7,
+   "jax": 13.6,
+   "ml_dtypes": 2.0,
+   "difo": 0.9
+  }
+ },
+ "differometor": {
+  "install": "differometor==0.0.6",
+  "site_packages_mb": 594.222526550293,
+  "files": 7048,
+  "distributions": 22,
+  "names": [
+   "absl_py-2.5.1.dist",
+   "contourpy-1.4.0.dist",
+   "cycler-0.12.1.dist",
+   "differometor-0.0.6.dist",
+   "fonttools-4.69.1.dist",
+   "jax-0.12.1.dist",
+   "jaxlib-0.12.1.dist",
+   "kiwisolver-1.5.1.dist",
+   "matplotlib-3.11.2.dist",
+   "ml_dtypes-0.7.0.dist",
+   "narwhals-2.29.0.dist",
+   "numpy-2.5.5.dist",
+   "opt_einsum-3.4.0.dist",
+   "optax-0.2.9.dist",
+   "packaging-26.4.dist",
+   "pillow-13.0.0.dist",
+   "plotly-7.2.0.dist",
+   "pyparsing-3.3.3.dist",
+   "python_dateutil-4.0.0.dist",
+   "scipy-1.18.1.dist",
+   "tqdm-4.70.1.dist",
+   "tzdata-2026.6.dist"
+  ],
+  "largest_mb": {
+   "jaxlib": 303.4,
+   "scipy": 76.8,
+   "plotly": 33.5,
+   "scipy.libs": 29.8,
+   "numpy": 27.4,
+   "fontTools": 27.2,
+   "matplotlib": 23.0,
+   "numpy.libs": 22.7
+  }
+ },
+ "finesse": {
+  "install": "finesse==3.0.3",
+  "site_packages_mb": 472.4149875640869,
+  "files": 7493,
+  "distributions": 32,
+  "names": [
+   "click-8.5.1.dist",
+   "click_default_group-1.2.4.dist",
+   "colorama-0.4.6.dist",
+   "contourpy-1.4.0.dist",
+   "control-0.10.2.dist",
+   "cycler-0.12.1.dist",
+   "deprecated-3.0.1.dist",
+   "dill-0.4.1.dist",
+   "finesse-3.0.3.dist",
+   "fonttools-4.69.1.dist",
+   "h5py-3.16.0.dist",
+   "kiwisolver-1.5.1.dist",
+   "matplotlib-3.11.2.dist",
+   "mpmath-1.3.0.dist",
+   "multiprocess-0.70.19.dist",
+   "networkx-3.7.dist",
+   "numpy-2.5.5.dist",
+   "packaging-26.4.dist",
+   "pathos-0.3.5.dist",
+   "pillow-13.0.0.dist",
+   "pox-0.3.7.dist",
+   "ppft-1.7.8.dist",
+   "pyparsing-3.3.3.dist",
+   "pyspellchecker-0.9.1.dist",
+   "python_dateutil-4.0.0.dist",
+   "quantiphy-2.23.dist",
+   "scipy-1.18.1.dist",
+   "sly-0.5.dist",
+   "sympy-1.14.0.dist",
+   "tqdm-4.70.1.dist",
+   "tzdata-2026.6.dist",
+   "wrapt-2.5.2.dist"
+  ],
+  "largest_mb": {
+   "finesse": 148.5,
+   "scipy": 76.8,
+   "scipy.libs": 29.8,
+   "numpy": 27.4,
+   "fontTools": 27.2,
+   "sympy": 25.4,
+   "finesse.libs": 24.0,
+   "matplotlib": 23.0
+  }
+ }
+}

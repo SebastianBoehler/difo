@@ -1,0 +1,4 @@
+{"step":"envs","seconds":52,"exit":0}
+{"step":"prepare","seconds":39,"exit":0}
+{"step":"compare-accuracy","seconds":24311,"exit":0}
+{"step":"band-seeds","seconds":32104,"exit":0}

@@ -368,34 +368,36 @@ NumPy's, differs from the reference by $5\times10^{-7}$ there, inside that bound
 these reference solutions is part of the test suite.
 
 \subsection{Against Finesse}
-To compare three tools on equal terms we use Finesse's own assembled matrices solved in extended
-precision as the yardstick (Table~\ref{tab:accuracy}). On every case \difo{} is the closest of the three
-tools or tied with the closest; its floor of about $10^{-15}$ to $10^{-12}$ is the entry-level
-agreement of the two models, and its $9\times10^{-7}$ on the Voyager laser-amplitude sensitivity lies
-inside that output's conditioning of $2\times10^{-6}$. Differometor's errors on the laser-amplitude couplings
-($3\times10^{-4}$ on Advanced LIGO, $8\times10^{-2}$ on Voyager's homodyne) are the model departure C1,
-not rounding. Finesse's KLU solve loses up to $5\times10^{-5}$ on Advanced LIGO's laser-amplitude
-sensitivity. These comparisons used Finesse~3.0.2; version~3.0.3, released on 24 November 2026,
-rescales strain signals to improve the accuracy of its signal matrix and changes its homodyne
-detector, and the dark-port probe below already uses it. \od{Rerun the entry-by-entry
-reconciliation on 3.0.3 or keep the 3.0.2 scope stated here.}
+To compare three tools on equal terms we use Finesse~3.0.3's own assembled matrices solved in
+extended precision as the yardstick (Table~\ref{tab:accuracy}). On every case \difo{} is the closest of
+the three tools or tied with the closest; its floor of about $10^{-15}$ to $10^{-12}$ is the
+entry-level agreement of the two models, and its $9\times10^{-7}$ on the Voyager laser-amplitude
+sensitivity lies inside that output's conditioning of $2\times10^{-6}$. Differometor's errors on the
+laser-amplitude couplings ($3\times10^{-4}$ on Advanced LIGO, $8\times10^{-2}$ on Voyager's homodyne)
+are the model departure C1, not rounding; on the random grids it loses up to $2\times10^{-8}$ to its
+unrefined dense solve. Finesse's KLU solve loses up to $3\times10^{-5}$ on Advanced LIGO's
+laser-amplitude sensitivity and $1\times10^{-10}$ on its strain sensitivity. The archived Finesse~3.0.2
+run gives the same picture ($5\times10^{-5}$ and $2\times10^{-12}$ for Finesse on these two outputs).
 
 \begin{table}[t]
 \centering\small
 \caption{Largest relative error of the quantum-noise-limited sensitivity over 100 frequencies,
-measured against Finesse's own matrices solved in extended precision. Each tool runs its default
-path in its own environment. Finesse~3.0.2 prints no balanced-homodyne output, hence no Voyager entry.}
+measured against Finesse~3.0.3's own matrices solved in extended precision. Each tool runs its
+default path in its own environment. The Finesse model built by the comparison prints no
+balanced-homodyne output, hence no Finesse entry for Voyager. UIFO: the largest error over four
+random $3\times3$ grids with fresh seeds.}
 \label{tab:accuracy}
 \begin{tabular}{@{}lccc@{}}
 \toprule
-setup and drive & \difo & Differometor 0.0.5 & Finesse 3.0.2 \\
+setup and drive & \difo & Differometor 0.0.6 & Finesse 3.0.3 \\
 \midrule
-Advanced LIGO, strain & $2\times10^{-13}$ & $1\times10^{-10}$ & $2\times10^{-12}$ \\
-Advanced LIGO, laser amplitude & $3\times10^{-11}$ & $3\times10^{-4}$ & $5\times10^{-5}$ \\
+Advanced LIGO, strain & $2\times10^{-13}$ & $1\times10^{-10}$ & $1\times10^{-10}$ \\
+Advanced LIGO, laser amplitude & $3\times10^{-11}$ & $3\times10^{-4}$ & $3\times10^{-5}$ \\
 Voyager, strain & $1\times10^{-12}$ & $2\times10^{-10}$ & -- \\
 Voyager, laser amplitude & $9\times10^{-7}$ & $8\times10^{-2}$ & -- \\
-Fabry--P\'erot, strain & $1\times10^{-14}$ & $2\times10^{-11}$ & $1\times10^{-14}$ \\
-Michelson, strain & $4\times10^{-16}$ & $5\times10^{-13}$ & $5\times10^{-16}$ \\
+Fabry--P\'erot, strain & $7\times10^{-15}$ & $2\times10^{-11}$ & $1\times10^{-14}$ \\
+Michelson, strain & $5\times10^{-16}$ & $5\times10^{-13}$ & $5\times10^{-16}$ \\
+UIFO $3\times3$, strain & $5\times10^{-15}$ & $2\times10^{-8}$ & $8\times10^{-15}$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -645,11 +647,22 @@ in 20 of 24 bands. The cost differs: forward differences need 6.1 times as many 
 the adjoint for the DC variant and 6.8 times for the homodyne variant. With four or five parameters
 every tool finishes this sweep within hours on a laptop, so at this size speed changes the waiting
 time, not the result; the advantage grows with the parameter count (Fig.~\ref{fig:chain}).
-%WALLCLOCK%
+On the quiet node of Section~\ref{sec:performance}, one run at a time with 32 cores, the DC sweep
+of 24 bands with 64 starts each takes \SI{169}{s} with \difo's adjoint, \SI{1225}{s} with forward
+differences of \difo{} values and \SI{3414}{s} with Differometor; the homodyne sweep takes \SI{425}{s}
+and \SI{3582}{s} with the first two. Differometor's homodyne sweep did not finish: it completed five
+bands in \SI{9.5}{h}, at 5,300 to \SI{7,800}{s} per band against about \SI{130}{s} per band for its DC
+sweep, and was stopped. With two threads per process instead of 32 (on a shared node, so not a
+timing) the same sweep completed in \SI{8.9}{h}, which points to oversubscription of the threads of
+XLA's CPU backend rather than to the problem. Forward differences with Finesse's evaluations
+(\SI{23}{ms} each on this node) would take about \SI{2.7}{h} and \SI{5.3}{h}.
 
 The optima are confirmed by an independent simulator. Evaluated with Finesse~3.0.3 on the same
 setups, all 48 band optima reproduce \difo's value to $7\times10^{-15}$ or better, both from Finesse's
-sparse solve and from its matrices solved in extended precision. %SEEDS%
+sparse solve and from its matrices solved in extended precision. Repeating the sweep from two further start seeds, with all three
+gradient sources, changes no optimum: over the 17 completed runs the best value of each band agrees
+to $7\times10^{-6}$ in the mean of $\ln\sigma$, and the fraction of starts that reach it stays near
+24\,\% for the DC readout and 62\,\% for the homodyne for every seed and source.
 
 The detuned optima are sensitivity limits, not operating points. A detuned signal-recycling cavity
 turns radiation pressure into an optical spring, which is dynamically unstable and must be held by a

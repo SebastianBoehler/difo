@@ -1,0 +1,2 @@
+slurm_job=3178347 node=galvani-cn057 cpus=24
+Model name:          Intel(R) Xeon(R) Gold 5220 CPU @ 2.20GHz
