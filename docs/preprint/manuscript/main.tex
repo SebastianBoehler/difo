@@ -507,47 +507,59 @@ data: \texttt{darkport\_probe\_aligo\_finesse.jsonl}.}
 \label{sec:performance}
 
 \subsection{Single designs and batches on a CPU}
-Table~\ref{tab:cpu} compares the three tools on the stock Advanced LIGO and Voyager models at 100
-frequencies, each in a fresh process and virtual environment, on an Apple M4 Max laptop CPU (10
-performance and 4 efficiency cores) using all threads. Finesse has no gradient; its column times
-forward differences with one evaluation per parameter plus one, and its batch uses a pool of 14
-processes. Across ten cases with 100 frequencies (Fabry--P\'erot, Michelson, Advanced LIGO and Voyager
-with strain and laser-amplitude drives, and a Voyager carrier-tuning sweep) the geometric-mean speed-up
-of \difo{} over Differometor is 21-fold for a warm evaluation and 26-fold for a value and gradient, and
-over Finesse 10-fold for a warm evaluation. Memory follows the same pattern: a gradient session of
-\difo{} peaks at \SI{44}{MiB} on Advanced LIGO, against \SI{642}{MiB} for Differometor and \SI{174}{MiB}
-for Finesse.
+\label{sec:cpu}
+All CPU timings in this section and in Sections~\ref{sec:fd} and~\ref{sec:application} were taken on
+one exclusively allocated node with two Intel Xeon Gold 5220 processors (Cascade Lake, 2.2 to
+\SI{3.9}{GHz}, Linux), with every measured process pinned to one hardware thread on each of 32
+physical cores; nothing else ran on the node, whose load was 0.0 before the first measurement. Each
+tool runs in a fresh process and its own virtual environment (\difo{} built from source, Differometor
+0.0.6 with JAX 0.12.1, Finesse 3.0.3, all on Python 3.12), five processes per cell, and warm figures
+are medians over calls on distinct designs. Every tool is timed on one thread and on all 32, and we
+report its faster setting: Differometor's JAX CPU backend slows down by up to 15 times with 32
+threads on Voyager, which would otherwise dominate the comparison.
 
-\od{These timings were taken on 2026-11-24 on a machine shared with other jobs (one-minute load
-5--130). Replace with the quiet rerun (\texttt{run\_quiet\_benchmarks.sh}) with Finesse~3.0.3 and
-Differometor~0.0.6, ideally also on an x86-64 Linux CPU, before posting.}
+Table~\ref{tab:cpu} compares the three tools on the stock Advanced LIGO and Voyager models at 100
+frequencies. Finesse has no gradient; its column times forward differences with one evaluation per
+parameter plus one, and its batch uses a pool of 32 processes. Across seven cases with 100
+frequencies (Fabry--P\'erot, Michelson, Advanced LIGO and Voyager with strain and laser-amplitude
+drives, and a random $3\times3$ UIFO grid) the geometric-mean speed-up of \difo{} over Differometor is
+16-fold for a warm evaluation (5- to 320-fold) and 24-fold for a value and gradient (10- to 180-fold);
+over Finesse it is 9-fold for a warm evaluation and 460-fold for a gradient, where Finesse needs
+forward differences. Memory follows the same pattern: a gradient session of \difo{} peaks at
+\SI{35}{MiB} on Advanced LIGO, against \SI{756}{MiB} for Differometor and \SI{149}{MiB} for Finesse.
+For the timings of Table~\ref{tab:cpu} the slowest of the five processes is at most 13\,\% slower than
+the fastest, which changes no ratio.
+\od{Apple-silicon quiet rerun pending: the owner runs \texttt{docs/preprint/mac/run\_idle\_mac.sh}
+overnight on an idle M4 Max; then add a laptop column or one sentence with its ratios.}
 
 \begin{table}[t]
 \centering\small
-\caption{CPU timings at 100 frequencies, all threads, Apple M4 Max (medians over at least three
-processes; provisional, see text). Advanced LIGO has 46 optimised parameters, Voyager 74. Finesse
-gradients are forward differences.}
+\caption{CPU timings at 100 frequencies on one quiet Xeon Gold 5220 node (medians over five fresh
+processes; each tool at its faster thread setting, 1 or 32). Advanced LIGO has 46 optimised
+parameters, Voyager 74. Finesse gradients are forward differences ($P+1$ runs); its batch uses a
+pool of 32 processes. Differometor's Voyager batch exceeds the \SI{24}{GiB} memory cap of the
+benchmark.}
 \label{tab:cpu}
 \begin{tabular}{@{}llrrr@{}}
 \toprule
-setup & quantity & \difo & Differometor 0.0.5 & Finesse 3.0.2 \\
+setup & quantity & \difo & Differometor 0.0.6 & Finesse 3.0.3 \\
 \midrule
-Advanced LIGO & time to first result & \SI{57.7}{ms} & \SI{1.36}{s} & \SI{639}{ms} \\
- & warm evaluation & \SI{948}{\micro s} & \SI{8.34}{ms} & \SI{10.2}{ms} \\
- & value and gradient & \SI{860}{\micro s} & \SI{13.1}{ms} & \SI{501}{ms} \\
- & batch of 128, designs/s & \num{9831} & \num{95.4} & \num{800} \\
-Voyager & warm evaluation & \SI{1.79}{ms} & \SI{32.3}{ms} & \SI{17.4}{ms} \\
- & value and gradient & \SI{1.58}{ms} & \SI{53.1}{ms} & \SI{1.36}{s} \\
- & batch of 128, designs/s & \num{4024} & \num{17.9} & \num{457} \\
+Advanced LIGO & time to first result & \SI{186}{ms} & \SI{3.57}{s} & \SI{1.23}{s} \\
+ & warm evaluation & \SI{2.63}{ms} & \SI{23.4}{ms} & \SI{23.3}{ms} \\
+ & value and gradient & \SI{2.39}{ms} & \SI{43.2}{ms} & \SI{1.17}{s} \\
+ & batch of 128, designs/s & \num{6713} & \num{47.3} & \num{669} \\
+Voyager & warm evaluation & \SI{5.01}{ms} & \SI{90.8}{ms} & \SI{41.3}{ms} \\
+ & value and gradient & \SI{4.75}{ms} & \SI{151}{ms} & \SI{3.37}{s} \\
+ & batch of 128, designs/s & \num{3421} & -- & \num{385} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 The cost of a gradient relative to a value is best read on one thread, where scheduling does not
-blur it: on Advanced LIGO a value and gradient takes \SI{2.26}{ms} against \SI{954}{\micro s} for the
-value alone, a factor of 2.4. The evaluation time grows linearly with the number of frequencies, from
-\SI{954}{\micro s} at 100 to \SI{9.40}{ms} at 1000 on one thread; with all threads the kernel
-parallelises over frequencies and takes \SI{2.71}{ms} at 1000.
+blur it: on Advanced LIGO a value and gradient takes \SI{6.06}{ms} against \SI{2.76}{ms} for the value
+alone, a factor of 2.2. With 32 threads the gradient, whose adjoint solves parallelise over
+frequencies, takes \SI{2.39}{ms}, while a single evaluation at 100 frequencies gains little from more
+threads.
 
 \subsection{Scaling with system size}
 To vary the size of the system on a public, reproducible family we use a chain of $N$ coupled
@@ -595,7 +607,7 @@ and six loops (Differometor: 108 and none). Refinement accounts for about two th
 difference. Disabling XLA's kernel autotuning shortens the first call to \SI{29}{s} (Differometor
 \SI{18}{s}) with a bitwise identical loss, and a persistent compilation cache reduces the compilation step in later processes to
 \SI{0.9}{s}. On a CPU none of this applies: the native kernel needs no compilation, and its first
-Advanced LIGO result arrives after \SI{58}{ms}.
+Advanced LIGO result arrives \SI{186}{ms} after the interpreter starts on the CPU node of Section~\ref{sec:cpu}.
 
 \begin{figure}[t]
 \centering
