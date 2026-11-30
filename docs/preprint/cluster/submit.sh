@@ -19,10 +19,10 @@ LIVE=$(scontrol show config | awk -F= '/^ClusterName/{gsub(/ /,"",$2); print $2}
 [ "$LIVE" = "$CLUSTER" ] || { echo "not $CLUSTER"; exit 5; }
 NONCE=$(python3 -c 'import uuid;print(uuid.uuid4().hex[:12])')
 squeue -u "$USER" -h -o "%k" | grep -q -- "$NONCE" && exit 6
-SCRIPT=$(cat "$BASE/cluster/job.sbatch")
+SCRIPT=$(cat "$BASE/cluster/${DIFO_SBATCH:-job.sbatch}")
 SHA=$(printf '%s\n' "$SCRIPT" | sha256sum | cut -c1-64)
 SRCSHA=$(sha256sum "$SRC" | cut -c1-64)
-RUNNER_SHA=$(sha256sum "$BASE/cluster/run_quiet_node.sh" | cut -c1-64)
+RUNNER_SHA=$(sha256sum "$BASE/cluster/${DIFO_RUNNER:-run_quiet_node.sh}" | cut -c1-64)
 mkdir -m 700 "$RUN"
 REPLY=$(printf '%s\n' "$SCRIPT" | sbatch --hold --parsable --job-name="difo-quiet-$TASK" --account="$ACCOUNT" \
   --partition="$PARTITION" --qos="$QOS" --comment="$NONCE" \
