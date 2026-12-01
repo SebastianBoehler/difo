@@ -1,0 +1,8 @@
+{"tool": "differometor", "n": 1, "points": 100, "unknowns": 10, "params": 4, "value_and_grad_s": 0.012240384705364704, "loss": -41.18574835871939}
+{"tool": "differometor", "n": 2, "points": 100, "unknowns": 14, "params": 6, "value_and_grad_s": 0.01935511827468872, "loss": -34.091720839048186}
+{"tool": "differometor", "n": 4, "points": 100, "unknowns": 22, "params": 10, "value_and_grad_s": 0.04718109965324402, "loss": -34.101553568643666}
+{"tool": "differometor", "n": 8, "points": 100, "unknowns": 38, "params": 18, "value_and_grad_s": 0.12844448443502188, "loss": -34.14009710188027}
+{"tool": "differometor", "n": 16, "points": 100, "unknowns": 70, "params": 34, "value_and_grad_s": 0.43208850733935833, "loss": -34.26705205986665}
+{"tool": "differometor", "n": 32, "points": 100, "unknowns": 134, "params": 66, "value_and_grad_s": 1.6115409713238478, "loss": -34.58059798882982}
+{"tool": "differometor", "n": 64, "points": 100, "unknowns": 262, "params": 130, "value_and_grad_s": 7.186611535958946, "loss": -35.14318595354388}
+{"tool": "differometor", "n": 128, "points": 100, "unknowns": 518, "params": 258, "value_and_grad_s": 37.709559480659664, "loss": -35.56077880227956}

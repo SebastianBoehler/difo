@@ -40,13 +40,15 @@ entry; we document and correct four departures in the differentiable simulator D
 which the component code derives. On the stock Advanced LIGO and Voyager models \difo{} agrees with
 an extended-precision solution of Finesse's own matrices more closely than either Finesse or
 Differometor, and on a dark-port probe Differometor's error grows to 12\,\% of the loss while
-\difo{} stays at the level of roundoff. A native C++ kernel evaluates Advanced LIGO with its
-gradient in under a millisecond on a laptop CPU, an order of magnitude faster than Differometor;
-a JAX engine runs batched gradients on GPUs, where it handles randomly generated topologies that
+\difo{} stays at the level of roundoff. On a quiet 32-core server node a native C++ kernel evaluates
+Advanced LIGO with its gradient in \SI{2.4}{ms}, 18 times faster than Differometor; finite differences
+with a step tuned per parameter class reach a relative gradient error of $10^{-7}$ but cost 100 to
+\num{3750} times as long, depending on whether \difo{} or Finesse supplies the values; a JAX engine runs batched gradients on GPUs, where it handles randomly generated topologies that
 exhaust device memory in Differometor. A sweep that retunes Advanced LIGO's signal recycling in
-24 octave bands recovers detuned signal recycling below about \SI{400}{Hz} and shows that exact
-gradients need six to seven times fewer simulator calls than finite differences for the same
-optima.
+24 octave bands recovers detuned signal recycling below about \SI{400}{Hz}, confirmed by Finesse to
+$10^{-14}$, shows that exact gradients need six to seven times fewer simulator calls than finite
+differences for the same optima, and finds the anti-damped optical spring that makes the detuned
+optima need active control.
 \end{abstract}
 
 \begin{keyword}
@@ -345,8 +347,8 @@ parallelises over frequencies and over the designs of a batch, and under JAX's \
 not available. The JAX engine runs on GPUs and for forward-mode and higher derivatives; it writes the
 static LU as one elementwise pass per level and moves complex data through float64 views so that
 scatters stay parallel on the GPU. The core installation needs neither JAX nor a compiler: it
-occupies \SI{21}{MiB} in two distributions, against \SI{398}{MiB} for Differometor~0.0.5 and
-\SI{243}{MiB} for Finesse~3.0.2. \difo{} keeps Differometor's setup and simulation interface, so
+occupies \SI{51}{MiB} in two distributions on Linux x86-64 (\SI{21}{MiB} on macOS), against
+\SI{594}{MiB} in 22 distributions for Differometor~0.0.6 and \SI{472}{MiB} in 32 for Finesse~3.0.3. \difo{} keeps Differometor's setup and simulation interface, so
 existing scripts run with a changed import.
 
 % ---------------------------------------------------------------------------------------------
@@ -434,7 +436,7 @@ correct digits than the best tuned differences on those models, needs no step se
 to three orders of magnitude less time.
 
 \begin{table}[t]
-\centering\small
+\centering\footnotesize
 \caption{Gradient of the mean log sensitivity (100 frequencies): normwise relative error against
 \difo's adjoint gradient at the stock design (held-out designs in brackets) and wall time per
 gradient on one quiet Xeon Gold 5220 node, 32 cores (medians of seven gradients; the spread of the
@@ -565,24 +567,26 @@ on one thread; with 32 threads it takes \SI{7.5}{ms} there.
 
 \subsection{Scaling with system size}
 To vary the size of the system on a public, reproducible family we use a chain of $N$ coupled
-cavities, from 10 to 518 carrier unknowns and from 4 to 258 parameters (Fig.~\ref{fig:chain}). \difo{} and
-Finesse agree on the loss to $3\times10^{-14}$ or better at every $N$, \difo{} and Differometor to
-about $10^{-13}$. \difo's value and gradient
-grows roughly linearly, from \SI{0.33}{ms} at $N=1$ to \SI{16.2}{ms} at $N=128$, where it costs 2.3
-times a value alone. Differometor's dense \texttt{jit(value\_and\_grad)} grows between quadratically
-and cubically, to \SI{7.1}{s} at $N=128$, 440 times \difo. Finesse's sparse KLU evaluation also scales
-roughly linearly, to \SI{0.35}{s} at $N=128$, but a forward-difference gradient needs $P+1$ evaluations
-for $P$ parameters, which projects to \SI{91}{s} at $N = 128$. The gap between adjoint and finite
-differences therefore widens with the parameter count, while the gap to a dense solver widens with
-the system size.
+cavities, from 10 to 518 carrier unknowns and from 4 to 258 parameters (Fig.~\ref{fig:chain}), timed
+on the quiet node in five fresh processes per tool. \difo{} and Finesse agree on the loss to
+$1\times10^{-15}$ or better at every $N$, \difo{} and Differometor to $7\times10^{-14}$. \difo's value
+and gradient grows roughly linearly, from \SI{0.9}{ms} at $N=1$ to \SI{42}{ms} at $N=128$, where it
+costs 2.5 times a value alone. Differometor's dense \texttt{jit(value\_and\_grad)} grows between
+quadratically and cubically, to \SI{38}{s} at $N=128$ on one thread, 890 times \difo; with 32 threads
+it is slower from $N=16$ on and varies by a factor of up to six between processes. Finesse's sparse
+KLU evaluation also scales roughly linearly, to \SI{0.43}{s} at $N=128$, but a forward-difference
+gradient needs $P+1$ evaluations for $P$ parameters, which projects to \SI{111}{s} at $N=128$. The gap
+between adjoint and finite differences therefore widens with the parameter count, while the gap to a
+dense solver widens with the system size. The slowest of the five processes is within 6\,\% of the
+fastest for \difo, Finesse and single-thread Differometor at every $N$.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.62\linewidth]{figures/chain.pdf}
 \caption{Wall time per call against system size for a chain of $N = 1,\dots,128$ coupled cavities (100
-frequencies, Apple M4 Max). \difo{} and Differometor: one run on a shared machine. Finesse: three
-repetitions on a more heavily loaded machine (indicative only); its gradient is projected as $P+1$ evaluations.
-Raw data: \texttt{scaling\_chain\_*.jsonl}.}
+frequencies, quiet Xeon Gold 5220 node). Lines: medians of five fresh processes; shading: their range.
+Differometor at its faster thread setting per size (one thread from $N=16$ on); the Finesse gradient is
+projected as $P+1$ evaluations. Raw data: \texttt{chain\_*.jsonl}.}
 \label{fig:chain}
 \end{figure}
 
@@ -714,7 +718,10 @@ engine. Static pivots rely on the dominance of the unit diagonals; on some syste
 frequencies below about \SI{10}{Hz} pivots grow, and the refinement then needs more steps to recover
 full accuracy. Outputs that vanish by symmetry, such as the coupling of laser frequency noise to
 Voyager's balanced homodyne, are rounding noise in every code. On a GPU, \difo{} compiles for longer
-than Differometor and is not faster for single designs of the size of Advanced LIGO. %LIMITS-TIMING%
+than Differometor and is not faster for single designs of the size of Advanced LIGO. The CPU timings come from one x86-64 node;
+Differometor's JAX CPU backend is sensitive to its thread count there, so each tool is reported at
+its faster setting. \difo{} follows Finesse~3.0.2's treatment of signal sidebands in spaces with a
+refractive index other than one, which Finesse~3.0.3 changed (Section~\ref{sec:reconcile}).
 The optical-spring check of Section~\ref{sec:application} uses \difo's response only; control loops,
 which a detuned detector needs, are outside the model. A vendor sparse solver on the GPU, such as
 cuDSS, is a comparison we have not made.
@@ -739,8 +746,8 @@ submission and name the tools exactly.}
 
 \section*{Acknowledgements}
 We thank the authors of Differometor for releasing their simulator under the MIT licence.
-\od{Computing acknowledgement for the GPU allocation, if required by its terms; cluster name and
-allocation wording pending the embargo decision.}
+\od{Computing acknowledgement for the GPU allocation and the CPU node used for the timings, if
+required by their terms; cluster names and allocation wording pending the embargo decision.}
 
 \bibliographystyle{elsarticle-num}
 \bibliography{refs}

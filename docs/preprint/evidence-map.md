@@ -1,5 +1,20 @@
 # Evidence map for the preprint
 
+**Update 2026-12-01 (quiet-node reruns).** Paper numbers now come from one exclusive Galvani node
+(2x Xeon Gold 5220, 32 pinned cores; job 3177671, follow-up 3180934 for differometor on one thread)
+and a companion untimed job (3178347), all with Finesse 3.0.3 and differometor 0.0.6:
+`data/quiet-galvani-3177671/`, `data/followup-galvani-3180934/`, `data/untimed-galvani-3178347/`
+(each with a README). Resolved below: quiet x86 CPU timings (Q1.1, Q1.4), versions (Q1.5), the
+3.0.3 reconciliation (`data/finesse-3.0.3/`, 3.0.2 archived in `data/finesse-3.0.2/` without UIFO
+rows), the tuned FD baseline (Q3.1, `fd_*.json`), quiet chain repeats with Finesse (Q5.1), band-sweep
+wall clock, seeds 1-2, Finesse re-evaluation and optical-spring check (Q4,
+`data/app-band-sweep/checks/`). Still open: Apple-silicon quiet rerun (`mac/run_idle_mac.sh`, owner
+runs it overnight), batch-size sweep (Q1.2), Q2 items 1-3, Q3 items 2-3, Q5 items 2-3, and
+refractive-index convention change in Finesse 3.0.3 (signal entries of spaces with n != 1; probe
+sensitivity differs by 6e-3; stock models unaffected). differometor's JAX CPU backend
+oversubscribes with 32 threads on this node (up to 15x slower; homodyne band sweep stopped); the
+paper reports each tool at its faster thread setting.
+
 For each paper question: measured evidence already in the repo (file, number, hardware),
 whether it is public-safe (see [embargo-audit.md](embargo-audit.md)), and what is missing.
 "M4 Max" = Apple M4 Max laptop CPU (10P + 4E cores, 36 GB), macOS 27.2.1, Python 3.12.13.

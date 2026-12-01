@@ -18,7 +18,8 @@ HERE = pathlib.Path(__file__).resolve()
 DATA = HERE.parents[2] / "data"
 FIG = HERE.parents[1] / "figures"
 GPU_DIR = next(DATA.glob("gpu-a100-*[0-9]"))
-QUIET = next(DATA.glob("quiet-galvani-*[0-9]"))  # quiet-node CPU run (directory name holds the job id)  # raw A100 benchmark (directory name holds the run id)
+QUIET = next(DATA.glob("quiet-galvani-*[0-9]"))  # quiet-node CPU run (directory name holds the job id)
+FOLLOW = next(DATA.glob("followup-galvani-*[0-9]"))  # same node, differometor on one thread  # raw A100 benchmark (directory name holds the run id)
 WIDTH = 6.3  # inches, close to the elsarticle preprint text width
 
 
@@ -56,9 +57,9 @@ def fig_darkport(ps, plt):
     fig.savefig(FIG / "darkport.pdf")
 
 
-def chain_runs(tool):
-    """Per N: median and range over the five fresh processes of the quiet-node chain run."""
-    runs = [jsonl(p) for p in sorted(QUIET.glob(f"chain_{tool}_rep*.jsonl"))]
+def chain_runs(tool, folder=None, pattern=None):
+    """Per N: the rows of the five fresh processes of a quiet-node chain run."""
+    runs = [jsonl(p) for p in sorted((folder or QUIET).glob(pattern or f"chain_{tool}_rep*.jsonl"))]
     out = {}
     for rows in runs:
         for x in rows:
@@ -68,7 +69,11 @@ def chain_runs(tool):
 
 def fig_chain(ps, plt):
     difo, n_proc = chain_runs("difo")
-    dfm, _ = chain_runs("differometor")
+    dfm32, _ = chain_runs("differometor")
+    dfm1, _ = chain_runs("differometor", FOLLOW, "chain_differometor_1t_rep*.jsonl")
+    # differometor at its faster thread setting per size (its 32-thread XLA backend oversubscribes)
+    dfm = {n: min((dfm1.get(n), dfm32.get(n)), key=lambda r: np.median([x["value_and_grad_s"] for x in r]) if r else np.inf)
+           for n in set(dfm1) | set(dfm32)}
     fin, _ = chain_runs("finesse")
     ns = sorted(difo)
     unk = np.array([difo[n][0]["unknowns"] for n in ns])

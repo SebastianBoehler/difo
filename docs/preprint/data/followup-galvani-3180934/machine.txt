@@ -1,0 +1,2 @@
+slurm_job=3180934 node=galvani-cn060 pinned_core=0 load=111.68 146.61 137.35
+Model name:          Intel(R) Xeon(R) Gold 5220 CPU @ 2.20GHz

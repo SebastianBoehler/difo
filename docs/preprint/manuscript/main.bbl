@@ -187,4 +187,17 @@ A.~Buonanno, Y.~Chen, Quantum noise in second generation, signal-recycled laser
 \newblock \href {https://doi.org/10.1103/PhysRevD.64.042006}
   {\path{doi:10.1103/PhysRevD.64.042006}}.
 
+\bibitem{buonanno2002}
+A.~Buonanno, Y.~Chen, Signal recycled laser-interferometer gravitational-wave
+  detectors as optical springs, Physical Review D 65 (2002) 042001.
+\newblock \href {https://doi.org/10.1103/PhysRevD.65.042001}
+  {\path{doi:10.1103/PhysRevD.65.042001}}.
+
+\bibitem{nakatsukasa2018}
+Y.~Nakatsukasa, O.~S\`ete, L.~N. Trefethen, The {AAA} algorithm for rational
+  approximation, SIAM Journal on Scientific Computing 40~(3) (2018)
+  A1494--A1522.
+\newblock \href {https://doi.org/10.1137/16M1106122}
+  {\path{doi:10.1137/16M1106122}}.
+
 \end{thebibliography}

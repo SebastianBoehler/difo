@@ -128,3 +128,14 @@ easier to verify. Before the snapshot: `git grep -i -E "learn2design|sprind|chal
 `docs/benchmarks.md` is in `.collab/results/bench/compare.json`. For the paper, re-run or
 export only the public cases (aLIGO, Voyager, FP, Michelson, laser modes, tuning sweep)
 into a tracked data file; check it with the grep above first.
+
+## Addendum 2026-12-01: quiet-node reruns
+
+New private-only material: `cluster/` (Slurm scripts with cluster, account and controller paths) and
+the data folders `data/quiet-galvani-3177671/`, `data/untimed-galvani-3178347/`,
+`data/followup-galvani-3180934/` (cluster name in folder names, READMEs and argv paths). Their
+contents are public setups only (aLIGO, Voyager, cavity chain, fresh-seed UIFO grids 147374465,
+751635400, 1092747224, 854759059); the seed grep is clean. Before any public data release, rename
+the folders and strip cluster paths (same owner decision as `data/gpu-*`). The manuscript and
+`difo-arxiv.tar.gz` grep clean (2026-12-01). `data/finesse-3.0.2/` is the archived 3.0.2 run with
+every UIFO case removed (its UIFO seeds included a challenge seed).
