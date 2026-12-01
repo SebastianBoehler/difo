@@ -25,3 +25,6 @@
 [2026-11-30T02:32:07Z] start band-difo-fd-bhd-s0 (load 11.49 11.04 9.99)
 [2026-11-30T03:31:49Z] start band-differometor-bhd-s0 (load 7.99 7.71 7.68)
 [2026-11-30T13:02:29Z] start compare-run (load 33.36 33.58 33.60)
+[2026-12-01T06:43:21Z] start compare-accuracy (load 27.15 28.86 23.32)
+[2026-12-01T07:04:39Z] start compare-report (load 22.12 19.94 19.53)
+[2026-12-01T07:04:40Z] start band-seeds (load 22.12 19.94 19.53)

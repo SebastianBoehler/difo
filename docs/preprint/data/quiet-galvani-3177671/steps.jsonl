@@ -24,3 +24,6 @@
 {"step":"band-difo-bhd-s0","start_load":"9.30 9.07 8.99","end_load":"11.49 11.04 9.99","seconds":424.6,"exit":0}
 {"step":"band-difo-fd-bhd-s0","start_load":"11.49 11.04 9.99","end_load":"7.99 7.71 7.68","seconds":3581.9,"exit":0}
 {"step":"band-differometor-bhd-s0","start_load":"7.99 7.71 7.68","end_load":"33.36 33.58 33.60","seconds":34240.8,"exit":143}
+{"step":"compare-run","start_load":"33.36 33.58 33.60","end_load":"27.15 28.86 23.32","seconds":63651.4,"exit":1}
+{"step":"compare-accuracy","start_load":"27.15 28.86 23.32","end_load":"22.12 19.94 19.53","seconds":1278.6,"exit":0}
+{"step":"compare-report","start_load":"22.12 19.94 19.53","end_load":"22.12 19.94 19.53","seconds":0.5,"exit":0}

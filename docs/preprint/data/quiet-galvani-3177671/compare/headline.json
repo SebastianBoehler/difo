@@ -1,0 +1,506 @@
+{
+ "aligo": {
+  "case": "aligo",
+  "label": "aLIGO, strain",
+  "points": 100,
+  "threads": "all",
+  "parameters": 46.0,
+  "machine": "Intel(R) Xeon(R) Gold 5220 CPU @ 2.20GHz",
+  "difo_commit": "unknown",
+  "rows": [
+   {
+    "id": "import",
+    "label": "Import",
+    "unit": "s",
+    "better": "lower",
+    "note": "",
+    "difo": 0.13361927680671215,
+    "differometor": 0.6879507200792432,
+    "finesse": 1.164519926533103
+   },
+   {
+    "id": "build",
+    "label": "Model build",
+    "unit": "s",
+    "better": "lower",
+    "note": "",
+    "difo": 0.008218587376177311,
+    "differometor": 0.7025373745709658,
+    "finesse": 0.03108690120279789
+   },
+   {
+    "id": "first_result",
+    "label": "Time to first result",
+    "unit": "s",
+    "better": "lower",
+    "note": "worker start to first output",
+    "difo": 0.1866915998980403,
+    "differometor": 3.5651054913178086,
+    "finesse": 1.2262414945289493
+   },
+   {
+    "id": "warm_eval",
+    "label": "Warm evaluation",
+    "unit": "ms",
+    "better": "lower",
+    "note": "",
+    "difo": 2.630830742418766,
+    "differometor": 23.705478757619858,
+    "finesse": 23.338275030255318
+   },
+   {
+    "id": "gradient",
+    "label": "Value and gradient",
+    "unit": "ms",
+    "better": "lower",
+    "note": "Finesse: forward differences, N + 1 runs",
+    "difo": 2.385825850069523,
+    "differometor": 43.17726939916611,
+    "finesse": 1173.8261617720127
+   },
+   {
+    "id": "batch",
+    "label": "Batched evaluations",
+    "unit": "designs/s",
+    "better": "higher",
+    "note": "",
+    "difo": 6713.087820791232,
+    "differometor": 47.04833191443284,
+    "finesse": 669.1552778855935
+   },
+   {
+    "id": "batch_gradient",
+    "label": "Batched gradients",
+    "unit": "designs/s",
+    "better": "higher",
+    "note": "Finesse: no automatic differentiation",
+    "difo": 3546.4106606576775,
+    "differometor": 22.525954792289234,
+    "finesse": null
+   },
+   {
+    "id": "memory_eval",
+    "label": "Peak memory, warm evaluation session",
+    "unit": "MiB",
+    "better": "lower",
+    "note": "",
+    "difo": 34.39453125,
+    "differometor": 571.28125,
+    "finesse": 141.01953125
+   },
+   {
+    "id": "memory_gradient",
+    "label": "Peak memory, gradient",
+    "unit": "MiB",
+    "better": "lower",
+    "note": "",
+    "difo": 34.6953125,
+    "differometor": 755.7109375,
+    "finesse": 148.89453125
+   },
+   {
+    "id": "cpu_first",
+    "label": "CPU seconds to first result",
+    "unit": "s",
+    "better": "lower",
+    "note": "",
+    "difo": 3.950657905,
+    "differometor": 17.810274753,
+    "finesse": 8.086077337
+   },
+   {
+    "id": "install_size",
+    "label": "Install size",
+    "unit": "MiB",
+    "better": "lower",
+    "note": "site-packages of a fresh venv",
+    "difo": 51.219855308532715,
+    "differometor": 594.222526550293,
+    "finesse": 472.4149875640869
+   },
+   {
+    "id": "install_distributions",
+    "label": "Installed distributions",
+    "unit": "",
+    "better": "lower",
+    "note": "",
+    "difo": 2,
+    "differometor": 22,
+    "finesse": 32
+   },
+   {
+    "id": "accuracy",
+    "label": "Largest sensitivity error vs. extended-precision truth",
+    "unit": "relative",
+    "better": "lower",
+    "note": "maximum over the accuracy frequency grid",
+    "difo": 2.2292836352464315e-13,
+    "differometor": 1.2779846383215167e-10,
+    "finesse": 1.166481605893633e-10
+   }
+  ]
+ },
+ "voyager": {
+  "case": "voyager",
+  "label": "Voyager, strain",
+  "points": 100,
+  "threads": "all",
+  "parameters": 74.0,
+  "machine": "Intel(R) Xeon(R) Gold 5220 CPU @ 2.20GHz",
+  "difo_commit": "unknown",
+  "rows": [
+   {
+    "id": "import",
+    "label": "Import",
+    "unit": "s",
+    "better": "lower",
+    "note": "",
+    "difo": 0.13418715074658394,
+    "differometor": 0.6856115944683552,
+    "finesse": 1.1706483736634254
+   },
+   {
+    "id": "build",
+    "label": "Model build",
+    "unit": "s",
+    "better": "lower",
+    "note": "",
+    "difo": 0.0105047095566988,
+    "differometor": 0.7238082671537995,
+    "finesse": 0.0498323542997241
+   },
+   {
+    "id": "first_result",
+    "label": "Time to first result",
+    "unit": "s",
+    "better": "lower",
+    "note": "worker start to first output",
+    "difo": 0.19449163973331451,
+    "differometor": 5.630571943707764,
+    "finesse": 1.266094028018415
+   },
+   {
+    "id": "warm_eval",
+    "label": "Warm evaluation",
+    "unit": "ms",
+    "better": "lower",
+    "note": "",
+    "difo": 5.008862353861332,
+    "differometor": 1288.6114725843072,
+    "finesse": 41.40227474272251
+   },
+   {
+    "id": "gradient",
+    "label": "Value and gradient",
+    "unit": "ms",
+    "better": "lower",
+    "note": "Finesse: forward differences, N + 1 runs",
+    "difo": 4.745025187730789,
+    "differometor": 2199.6040269732475,
+    "finesse": 3371.4326908811927
+   },
+   {
+    "id": "batch",
+    "label": "Batched evaluations",
+    "unit": "designs/s",
+    "better": "higher",
+    "note": "",
+    "difo": 3421.1419888785153,
+    "differometor": null,
+    "finesse": 385.0417003756984
+   },
+   {
+    "id": "batch_gradient",
+    "label": "Batched gradients",
+    "unit": "designs/s",
+    "better": "higher",
+    "note": "Finesse: no automatic differentiation",
+    "difo": 1782.5719049898541,
+    "differometor": null,
+    "finesse": null
+   },
+   {
+    "id": "memory_eval",
+    "label": "Peak memory, warm evaluation session",
+    "unit": "MiB",
+    "better": "lower",
+    "note": "",
+    "difo": 36.97265625,
+    "differometor": 833.046875,
+    "finesse": 163.5546875
+   },
+   {
+    "id": "memory_gradient",
+    "label": "Peak memory, gradient",
+    "unit": "MiB",
+    "better": "lower",
+    "note": "",
+    "difo": 37.79296875,
+    "differometor": 1091.98828125,
+    "finesse": 164.83984375
+   },
+   {
+    "id": "cpu_first",
+    "label": "CPU seconds to first result",
+    "unit": "s",
+    "better": "lower",
+    "note": "",
+    "difo": 3.963098004,
+    "differometor": 82.514595474,
+    "finesse": 8.167334149
+   },
+   {
+    "id": "install_size",
+    "label": "Install size",
+    "unit": "MiB",
+    "better": "lower",
+    "note": "site-packages of a fresh venv",
+    "difo": 51.219855308532715,
+    "differometor": 594.222526550293,
+    "finesse": 472.4149875640869
+   },
+   {
+    "id": "install_distributions",
+    "label": "Installed distributions",
+    "unit": "",
+    "better": "lower",
+    "note": "",
+    "difo": 2,
+    "differometor": 22,
+    "finesse": 32
+   },
+   {
+    "id": "accuracy",
+    "label": "Largest sensitivity error vs. extended-precision truth",
+    "unit": "relative",
+    "better": "lower",
+    "note": "maximum over the accuracy frequency grid",
+    "difo": 1.4486032577599257e-12,
+    "differometor": 1.8195898463440027e-10,
+    "finesse": null
+   }
+  ]
+ },
+ "uifo3-147374465": {
+  "case": "uifo3-147374465",
+  "label": "random UIFO 3\u00d73 (seed 147374465), strain",
+  "points": 100,
+  "threads": "all",
+  "parameters": 189.0,
+  "machine": "Intel(R) Xeon(R) Gold 5220 CPU @ 2.20GHz",
+  "difo_commit": "unknown",
+  "rows": [
+   {
+    "id": "import",
+    "label": "Import",
+    "unit": "s",
+    "better": "lower",
+    "note": "",
+    "difo": 0.24313393607735634,
+    "differometor": 0.515464817173779,
+    "finesse": 1.1548549439758062
+   },
+   {
+    "id": "build",
+    "label": "Model build",
+    "unit": "s",
+    "better": "lower",
+    "note": "",
+    "difo": 0.04693688079714775,
+    "differometor": 0.8238192712888122,
+    "finesse": 0.32790449261665344
+   },
+   {
+    "id": "first_result",
+    "label": "Time to first result",
+    "unit": "s",
+    "better": "lower",
+    "note": "worker start to first output",
+    "difo": 0.34945192746818066,
+    "differometor": 15.579583990387619,
+    "finesse": 1.724514089524746
+   },
+   {
+    "id": "warm_eval",
+    "label": "Warm evaluation",
+    "unit": "ms",
+    "better": "lower",
+    "note": "",
+    "difo": 10.177282616496086,
+    "differometor": 6845.564441755414,
+    "finesse": 209.87672358751297
+   },
+   {
+    "id": "gradient",
+    "label": "Value and gradient",
+    "unit": "ms",
+    "better": "lower",
+    "note": "Finesse: forward differences, N + 1 runs",
+    "difo": 23.900163359940052,
+    "differometor": null,
+    "finesse": 44669.13568135351
+   },
+   {
+    "id": "batch",
+    "label": "Batched evaluations",
+    "unit": "designs/s",
+    "better": "higher",
+    "note": "",
+    "difo": 557.7943919069294,
+    "differometor": null,
+    "finesse": 89.8162489858746
+   },
+   {
+    "id": "batch_gradient",
+    "label": "Batched gradients",
+    "unit": "designs/s",
+    "better": "higher",
+    "note": "Finesse: no automatic differentiation",
+    "difo": 312.7371473297784,
+    "differometor": null,
+    "finesse": null
+   },
+   {
+    "id": "memory_eval",
+    "label": "Peak memory, warm evaluation session",
+    "unit": "MiB",
+    "better": "lower",
+    "note": "",
+    "difo": 62.4140625,
+    "differometor": 4851.8671875,
+    "finesse": 200.86328125
+   },
+   {
+    "id": "memory_gradient",
+    "label": "Peak memory, gradient",
+    "unit": "MiB",
+    "better": "lower",
+    "note": "",
+    "difo": 62.4140625,
+    "differometor": null,
+    "finesse": 203.37890625
+   },
+   {
+    "id": "cpu_first",
+    "label": "CPU seconds to first result",
+    "unit": "s",
+    "better": "lower",
+    "note": "",
+    "difo": 3.119019682,
+    "differometor": 214.22558947,
+    "finesse": 8.263036071
+   },
+   {
+    "id": "install_size",
+    "label": "Install size",
+    "unit": "MiB",
+    "better": "lower",
+    "note": "site-packages of a fresh venv",
+    "difo": 51.219855308532715,
+    "differometor": 594.222526550293,
+    "finesse": 472.4149875640869
+   },
+   {
+    "id": "install_distributions",
+    "label": "Installed distributions",
+    "unit": "",
+    "better": "lower",
+    "note": "",
+    "difo": 2,
+    "differometor": 22,
+    "finesse": 32
+   },
+   {
+    "id": "accuracy",
+    "label": "Largest sensitivity error vs. extended-precision truth",
+    "unit": "relative",
+    "better": "lower",
+    "note": "maximum over the accuracy frequency grid",
+    "difo": 5.466619064430221e-15,
+    "differometor": 2.6582213956641222e-08,
+    "finesse": 7.524766748367745e-15
+   }
+  ]
+ },
+ "ratios": {
+  "first_s": {
+   "differometor": {
+    "geomean": 29.529403862626847,
+    "low": 16.26984404438235,
+    "high": 60.416591754730156,
+    "cases": 11
+   },
+   "finesse": {
+    "geomean": 6.08586120888295,
+    "low": 4.934910795939941,
+    "high": 6.625085831525341,
+    "cases": 11
+   }
+  },
+  "eval_ms": {
+   "differometor": {
+    "geomean": 91.59847085098845,
+    "low": 5.227050327946804,
+    "high": 672.6318507319057,
+    "cases": 11
+   },
+   "finesse": {
+    "geomean": 10.90138033107054,
+    "low": 4.845279588620259,
+    "high": 20.62207875089657,
+    "cases": 11
+   }
+  },
+  "grad_ms": {
+   "differometor": {
+    "geomean": 86.73553857104402,
+    "low": 9.930811455653242,
+    "high": 2032.13685632517,
+    "cases": 8
+   },
+   "finesse": {
+    "geomean": 669.670407533771,
+    "low": 109.84505155938169,
+    "high": 1948.471218448376,
+    "cases": 11
+   }
+  },
+  "batch_per_s": {
+   "differometor": {
+    "geomean": 94.09973509912204,
+    "low": 57.935225176264794,
+    "high": 142.68492734238433,
+    "cases": 4
+   },
+   "finesse": {
+    "geomean": 7.0316341349656755,
+    "low": 4.517421128388171,
+    "high": 10.032182428573744,
+    "cases": 11
+   }
+  },
+  "batch_grad_per_s": {
+   "differometor": {
+    "geomean": 114.56351473329262,
+    "low": 81.9487073165463,
+    "high": 157.43664112615704,
+    "cases": 4
+   }
+  }
+ },
+ "machine": {
+  "platform": "Linux-4.18.0-553.168.1.el8_10.x86_64-x86_64-with-glibc2.28",
+  "machine": "x86_64",
+  "cpus": 72,
+  "usable_cpus": 32,
+  "memory_gb": 376,
+  "cpu": "Intel(R) Xeon(R) Gold 5220 CPU @ 2.20GHz",
+  "os": "Linux-4.18.0-553.168.1.el8_10.x86_64-x86_64-with-glibc2.28"
+ },
+ "labels": {
+  "difo": "unknown",
+  "differometor": "0.0.6",
+  "finesse": "3.0.3"
+ },
+ "date": "2026-12-01T08:04:40"
+}

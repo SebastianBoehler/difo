@@ -1,0 +1,322 @@
+{
+ "aligo": {
+  "truth": {
+   "case": "aligo",
+   "noise_matrix_check": 5.302356280596678e-12,
+   "load1": 27.15,
+   "wall_s": 17.76,
+   "watched_rss_gb": 0.28,
+   "rss_cap_gb": null,
+   "started_at": "2026-12-01T07:43:21+01:00"
+  },
+  "difo": {
+   "power": 0.0,
+   "signal": 2.2193536093805665e-13,
+   "noise": 4.4308214882402735e-13,
+   "sensitivity": 2.2292836352464315e-13,
+   "label": "unknown"
+  },
+  "differometor": {
+   "power": 9.021097393719745e-13,
+   "signal": 2.220480946794741e-10,
+   "noise": 1.2737970684372461e-10,
+   "sensitivity": 1.2779846383215167e-10,
+   "label": "0.0.6"
+  },
+  "finesse": {
+   "power": 4.4284097909429954e-13,
+   "signal": 9.82347398909483e-11,
+   "noise": 2.0188857685005329e-10,
+   "sensitivity": 1.166481605893633e-10,
+   "label": "3.0.3"
+  }
+ },
+ "voyager": {
+  "truth": {
+   "case": "voyager",
+   "noise_matrix_check": 0.0,
+   "load1": 18.42,
+   "wall_s": 66.68,
+   "watched_rss_gb": 0.47,
+   "rss_cap_gb": null,
+   "started_at": "2026-12-01T07:43:50+01:00"
+  },
+  "difo": {
+   "power": 0.0,
+   "signal": 8.627549026332784e-13,
+   "noise": 1.4719695405401735e-12,
+   "sensitivity": 1.4486032577599257e-12,
+   "label": "unknown"
+  },
+  "differometor": {
+   "power": 0.0,
+   "signal": 1.1555191545396815e-09,
+   "noise": 9.03107191337043e-11,
+   "sensitivity": 1.8195898463440027e-10,
+   "label": "0.0.6"
+  },
+  "finesse": {
+   "power": 3.469481646770015e-16,
+   "signal": 3.8294793272699184e-13,
+   "noise": null,
+   "sensitivity": null,
+   "label": "3.0.3"
+  }
+ },
+ "fabry-perot": {
+  "truth": {
+   "case": "fabry-perot",
+   "noise_matrix_check": 1.9318479405276422e-15,
+   "load1": 27.45,
+   "wall_s": 5.44,
+   "watched_rss_gb": 0.18,
+   "rss_cap_gb": null,
+   "started_at": "2026-12-01T07:45:11+01:00"
+  },
+  "difo": {
+   "power": 0.0,
+   "signal": 1.1070651792391872e-14,
+   "noise": 1.9339784346045705e-16,
+   "sensitivity": 7.022879833925649e-15,
+   "label": "unknown"
+  },
+  "differometor": {
+   "power": 1.010664045451464e-15,
+   "signal": 1.6864914502174413e-11,
+   "noise": 1.9296852993481604e-15,
+   "sensitivity": 1.540156066841196e-11,
+   "label": "0.0.6"
+  },
+  "finesse": {
+   "power": 1.2994252012947392e-15,
+   "signal": 2.289756113324852e-14,
+   "noise": 1.931847940527646e-15,
+   "sensitivity": 1.2561634350167049e-14,
+   "label": "3.0.3"
+  }
+ },
+ "michelson": {
+  "truth": {
+   "case": "michelson",
+   "noise_matrix_check": 4.0650239497477525e-16,
+   "load1": 21.59,
+   "wall_s": 7.36,
+   "watched_rss_gb": 0.21,
+   "rss_cap_gb": null,
+   "started_at": "2026-12-01T07:45:29+01:00"
+  },
+  "difo": {
+   "power": 0.0,
+   "signal": 2.3162032602902295e-16,
+   "noise": 2.7100159664985005e-16,
+   "sensitivity": 5.201688300920122e-16,
+   "label": "unknown"
+  },
+  "differometor": {
+   "power": 0.0,
+   "signal": 1.3807031154476552e-11,
+   "noise": 5.420031932997001e-16,
+   "sensitivity": 4.83225767919267e-13,
+   "label": "0.0.6"
+  },
+  "finesse": {
+   "power": 1.4238633569771091e-16,
+   "signal": 4.626545920583986e-16,
+   "noise": 4.065023949747751e-16,
+   "sensitivity": 5.202705235502464e-16,
+   "label": "3.0.3"
+  }
+ },
+ "aligo-am": {
+  "truth": {
+   "case": "aligo-am",
+   "noise_matrix_check": 1.3227842840098736e-11,
+   "load1": 17.93,
+   "wall_s": 16.41,
+   "watched_rss_gb": 0.28,
+   "rss_cap_gb": null,
+   "started_at": "2026-12-01T07:45:47+01:00"
+  },
+  "difo": {
+   "power": 0.0,
+   "signal": 5.736204413292452e-11,
+   "noise": 4.4308214882402735e-13,
+   "sensitivity": 3.037172044319242e-11,
+   "label": "unknown"
+  },
+  "differometor": {
+   "power": 9.021097393719745e-13,
+   "signal": 0.00029953766021396114,
+   "noise": 4.842685634880942e-11,
+   "sensitivity": 0.0002996274079513281,
+   "label": "0.0.6"
+  },
+  "finesse": {
+   "power": 4.4284097909429954e-13,
+   "signal": 5.301750138687147e-05,
+   "noise": 9.851137430371842e-11,
+   "sensitivity": 3.141756500287137e-05,
+   "label": "3.0.3"
+  }
+ },
+ "voyager-am": {
+  "truth": {
+   "case": "voyager-am",
+   "noise_matrix_check": 0.0,
+   "load1": 17.25,
+   "wall_s": 69.27,
+   "watched_rss_gb": 0.52,
+   "rss_cap_gb": null,
+   "started_at": "2026-12-01T07:46:15+01:00"
+  },
+  "difo": {
+   "power": 0.0,
+   "signal": 6.419525549293104e-11,
+   "noise": 1.4719695405401735e-12,
+   "sensitivity": 8.700149162662652e-07,
+   "label": "unknown"
+  },
+  "differometor": {
+   "power": 0.0,
+   "signal": 2.370101488705773e-05,
+   "noise": 9.030922601886696e-11,
+   "sensitivity": 0.08076720560132573,
+   "label": "0.0.6"
+  },
+  "finesse": {
+   "power": 3.469481646770015e-16,
+   "signal": 3.3842273084635084e-06,
+   "noise": null,
+   "sensitivity": null,
+   "label": "3.0.3"
+  }
+ },
+ "uifo3-147374465": {
+  "truth": {
+   "case": "uifo3-147374465",
+   "noise_matrix_check": 1.9440753173574744e-15,
+   "load1": 24.16,
+   "wall_s": 239.9,
+   "watched_rss_gb": 1.83,
+   "rss_cap_gb": null,
+   "started_at": "2026-12-01T07:47:39+01:00"
+  },
+  "difo": {
+   "power": 0.0,
+   "signal": 7.884252230569512e-15,
+   "noise": 3.984874693729275e-16,
+   "sensitivity": 5.466619064430221e-15,
+   "label": "unknown"
+  },
+  "differometor": {
+   "power": 1.4419513262824248e-15,
+   "signal": 2.933669997017468e-08,
+   "noise": 2.0711883328112477e-09,
+   "sensitivity": 2.6582213956641222e-08,
+   "label": "0.0.6"
+  },
+  "finesse": {
+   "power": 2.082818582407947e-15,
+   "signal": 8.746570491375552e-15,
+   "noise": 1.944075317357471e-15,
+   "sensitivity": 7.524766748367745e-15,
+   "label": "3.0.3"
+  }
+ },
+ "uifo3-751635400": {
+  "truth": {
+   "case": "uifo3-751635400",
+   "noise_matrix_check": 6.266760724873573e-16,
+   "load1": 14.44,
+   "wall_s": 237.66,
+   "watched_rss_gb": 1.83,
+   "rss_cap_gb": null,
+   "started_at": "2026-12-01T07:51:57+01:00"
+  },
+  "difo": {
+   "power": 0.0,
+   "signal": 3.3935038326247486e-15,
+   "noise": 2.5055911403358794e-16,
+   "sensitivity": 2.1304433361388735e-15,
+   "label": "unknown"
+  },
+  "differometor": {
+   "power": 1.0030552238192378e-15,
+   "signal": 4.041852219895426e-09,
+   "noise": 9.349328324400998e-11,
+   "sensitivity": 3.843842565802285e-09,
+   "label": "0.0.6"
+  },
+  "finesse": {
+   "power": 7.522914178644284e-16,
+   "signal": 4.615372480069583e-15,
+   "noise": 6.266760724873577e-16,
+   "sensitivity": 3.4159441276801314e-15,
+   "label": "3.0.3"
+  }
+ },
+ "uifo3-1092747224": {
+  "truth": {
+   "case": "uifo3-1092747224",
+   "noise_matrix_check": 5.0275102161349195e-15,
+   "load1": 10.61,
+   "wall_s": 233.02,
+   "watched_rss_gb": 1.77,
+   "rss_cap_gb": null,
+   "started_at": "2026-12-01T07:56:13+01:00"
+  },
+  "difo": {
+   "power": 0.0,
+   "signal": 3.745740436695665e-15,
+   "noise": 3.0836790689756463e-16,
+   "sensitivity": 3.212466537888148e-15,
+   "label": "unknown"
+  },
+  "differometor": {
+   "power": 8.051717195037926e-16,
+   "signal": 2.998568702411499e-08,
+   "noise": 2.6467315294496768e-09,
+   "sensitivity": 1.950669260871885e-08,
+   "label": "0.0.6"
+  },
+  "finesse": {
+   "power": 6.843959615782237e-15,
+   "signal": 7.0410428472098566e-15,
+   "noise": 5.027510216134894e-15,
+   "sensitivity": 5.275441742135115e-15,
+   "label": "3.0.3"
+  }
+ },
+ "uifo3-854759059": {
+  "truth": {
+   "case": "uifo3-854759059",
+   "noise_matrix_check": 6.570242443358144e-16,
+   "load1": 24.66,
+   "wall_s": 236.84,
+   "watched_rss_gb": 1.85,
+   "rss_cap_gb": null,
+   "started_at": "2026-12-01T08:00:24+01:00"
+  },
+  "difo": {
+   "power": 0.0,
+   "signal": 4.511644302648053e-15,
+   "noise": 2.1900791884643288e-16,
+   "sensitivity": 3.722781658262726e-15,
+   "label": "unknown"
+  },
+  "differometor": {
+   "power": 2.4178542161793696e-15,
+   "signal": 4.220711355339211e-09,
+   "noise": 2.4276963736123518e-12,
+   "sensitivity": 4.190701336729456e-09,
+   "label": "0.0.6"
+  },
+  "finesse": {
+   "power": 1.3019215010196605e-15,
+   "signal": 2.9443650263174185e-15,
+   "noise": 6.570242443358148e-16,
+   "sensitivity": 2.3912981311536976e-15,
+   "label": "3.0.3"
+  }
+ }
+}

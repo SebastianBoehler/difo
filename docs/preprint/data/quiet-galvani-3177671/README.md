@@ -21,3 +21,12 @@ physical core of the allocation (32 cores, both sockets). Node load before the f
   seeds 1 and 2 run in parallel afterwards, so their times are not measurements.
 * `compare/`, `compare-raw/`: the three-tool comparison (`scripts/compare.py`), with the accuracy pass
   at 100 frequencies.
+
+**Outcome.** The job ended at its 36 h limit (Slurm TIMEOUT, 2026-12-01T07:36Z) during the final,
+untimed seed step, which is superseded by job 3178347. `compare.py run` completed every cell; 8
+sessions failed (differometor batches above the 24 GiB cap; see `compare-raw`). differometor's
+homodyne band sweep (seed 0) was stopped after five bands in 9.5 h (step exit 143; its 32 XLA
+threads oversubscribe, see job 3180934 for one thread). The load averages recorded between steps on
+this exclusive node are the decaying averages of the benchmark's own preceding processes.
+`compare-accuracy` truths (`.npz`) are not kept (`compare/accuracy.json` holds the result).
+`SHA256SUMS` was written off-cluster after transfer.

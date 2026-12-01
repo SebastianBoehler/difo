@@ -1,0 +1,4 @@
+Downloading cpython-3.12.12-linux-x86_64-gnu (download) (31.1MiB)
+ Downloading cpython-3.12.12-linux-x86_64-gnu (download)
+Installed Python 3.12.12 in 3.61s
+ + cpython-3.12.12-linux-x86_64-gnu (python3.12)

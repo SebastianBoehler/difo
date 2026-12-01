@@ -1,0 +1,292 @@
+Using Python 3.12.12 environment at: /mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/compare/envs/differometor
+Using Python 3.12.12 environment at: /mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/compare/envs/difo
+Using Python 3.12.12 environment at: /mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/compare/envs/difo-jax
+Using Python 3.12.12 environment at: /mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/compare/envs/finesse
+Using Python 3.12.12 environment at: /mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/compare/envs/tools
+Using Python 3.12.12 environment at: /mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/components/beamsplitter.py:733: RuntimeWarning: invalid value encountered in arcsin
+  ws = BeamsplitterWorkspace(self, sim)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/components/beamsplitter.py:733: RuntimeWarning: invalid value encountered in arcsin
+  ws = BeamsplitterWorkspace(self, sim)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/components/beamsplitter.py:733: RuntimeWarning: invalid value encountered in arcsin
+  ws = BeamsplitterWorkspace(self, sim)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/components/beamsplitter.py:733: RuntimeWarning: invalid value encountered in arcsin
+  ws = BeamsplitterWorkspace(self, sim)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/components/beamsplitter.py:733: RuntimeWarning: invalid value encountered in arcsin
+  ws = BeamsplitterWorkspace(self, sim)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/components/beamsplitter.py:733: RuntimeWarning: invalid value encountered in arcsin
+  ws = BeamsplitterWorkspace(self, sim)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/components/beamsplitter.py:733: RuntimeWarning: invalid value encountered in arcsin
+  ws = BeamsplitterWorkspace(self, sim)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/components/beamsplitter.py:733: RuntimeWarning: invalid value encountered in arcsin
+  ws = BeamsplitterWorkspace(self, sim)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/components/beamsplitter.py:733: RuntimeWarning: invalid value encountered in arcsin
+  ws = BeamsplitterWorkspace(self, sim)
+/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/tools/lib/python3.12/site-packages/finesse/symbols.py:1457: RuntimeWarning: invalid value encountered in arcsin
+  return self.op(*args)
+difo band 30-60 best -54.32861 5.1 s
+difo band 36-72 best -54.54895 7.7 s
+difo band 43-86 best -54.82693 9.2 s
+difo band 52-104 best -55.23001 9.4 s
+difo band 62-125 best -55.57559 9.1 s
+difo band 75-150 best -55.76182 10.0 s
+difo band 90-179 best -55.81318 6.1 s
+difo band 108-215 best -55.77162 6.4 s
+difo band 129-259 best -55.73686 6.0 s
+difo band 155-310 best -55.68066 5.8 s
+difo band 186-373 best -55.60629 6.0 s
+difo band 224-447 best -55.52246 6.3 s
+difo band 268-537 best -55.43479 6.3 s
+difo band 322-644 best -55.34580 6.5 s
+difo band 387-773 best -55.25654 6.7 s
+difo band 464-928 best -55.16751 6.1 s
+difo band 557-1114 best -55.07909 6.7 s
+difo band 669-1337 best -54.99171 6.6 s
+difo band 803-1605 best -54.90597 7.6 s
+difo band 963-1927 best -54.82274 6.6 s
+difo band 1156-2313 best -54.74331 7.8 s
+difo band 1388-2776 best -54.66973 7.0 s
+difo band 1666-3332 best -54.60528 7.1 s
+difo band 2000-4000 best -54.55560 6.9 s
+difo-fd band 30-60 best -54.32861 34.8 s
+difo-fd band 36-72 best -54.54895 52.0 s
+difo-fd band 43-86 best -54.82693 64.1 s
+difo-fd band 52-104 best -55.23001 58.5 s
+difo-fd band 62-125 best -55.57559 62.1 s
+difo-fd band 75-150 best -55.76182 69.3 s
+difo-fd band 90-179 best -55.81318 42.2 s
+difo-fd band 108-215 best -55.77162 45.5 s
+difo-fd band 129-259 best -55.73686 43.9 s
+difo-fd band 155-310 best -55.68066 42.1 s
+difo-fd band 186-373 best -55.60629 44.3 s
+difo-fd band 224-447 best -55.52246 46.5 s
+difo-fd band 268-537 best -55.43479 42.9 s
+difo-fd band 322-644 best -55.34580 48.7 s
+difo-fd band 387-773 best -55.25654 48.0 s
+difo-fd band 464-928 best -55.16751 48.3 s
+difo-fd band 557-1114 best -55.07909 49.1 s
+difo-fd band 669-1337 best -54.99171 50.1 s
+difo-fd band 803-1605 best -54.90597 52.3 s
+difo-fd band 963-1927 best -54.82274 53.6 s
+difo-fd band 1156-2313 best -54.74331 57.0 s
+difo-fd band 1388-2776 best -54.66972 57.3 s
+difo-fd band 1666-3332 best -54.60528 56.7 s
+difo-fd band 2000-4000 best -54.55559 55.8 s
+differometor band 30-60 best -54.32861 104.9 s
+differometor band 36-72 best -54.54895 152.8 s
+differometor band 43-86 best -54.82693 180.6 s
+differometor band 52-104 best -55.23001 184.8 s
+differometor band 62-125 best -55.57559 183.2 s
+differometor band 75-150 best -55.76182 199.1 s
+differometor band 90-179 best -55.81318 125.2 s
+differometor band 108-215 best -55.77162 128.8 s
+differometor band 129-259 best -55.73686 120.7 s
+differometor band 155-310 best -55.68066 115.1 s
+differometor band 186-373 best -55.60629 118.8 s
+differometor band 224-447 best -55.52246 126.6 s
+differometor band 268-537 best -55.43479 127.8 s
+differometor band 322-644 best -55.34580 134.7 s
+differometor band 387-773 best -55.25654 136.4 s
+differometor band 464-928 best -55.16751 124.5 s
+differometor band 557-1114 best -55.07909 131.3 s
+differometor band 669-1337 best -54.99171 134.5 s
+differometor band 803-1605 best -54.90597 150.0 s
+differometor band 963-1927 best -54.82274 132.3 s
+differometor band 1156-2313 best -54.74331 162.4 s
+differometor band 1388-2776 best -54.66973 147.1 s
+differometor band 1666-3332 best -54.60528 145.8 s
+differometor band 2000-4000 best -54.55560 144.4 s
+difo band 30-60 best -54.41241 18.0 s
+difo band 36-72 best -54.68329 18.6 s
+difo band 43-86 best -55.00223 18.3 s
+difo band 52-104 best -55.34120 17.4 s
+difo band 62-125 best -55.57563 26.4 s
+difo band 75-150 best -55.76184 27.2 s
+difo band 90-179 best -55.90642 16.1 s
+difo band 108-215 best -55.88470 12.5 s
+difo band 129-259 best -55.79399 11.9 s
+difo band 155-310 best -55.70574 10.5 s
+difo band 186-373 best -55.61580 12.0 s
+difo band 224-447 best -55.52577 12.1 s
+difo band 268-537 best -55.43592 14.7 s
+difo band 322-644 best -55.34618 14.3 s
+difo band 387-773 best -55.25667 14.9 s
+difo band 464-928 best -55.16755 15.6 s
+difo band 557-1114 best -55.07910 16.2 s
+difo band 669-1337 best -54.99172 17.5 s
+difo band 803-1605 best -54.90598 17.3 s
+difo band 963-1927 best -54.82274 21.6 s
+difo band 1156-2313 best -54.74331 20.7 s
+difo band 1388-2776 best -54.66973 21.7 s
+difo band 1666-3332 best -54.60528 23.3 s
+difo band 2000-4000 best -54.55560 25.8 s
+difo-fd band 30-60 best -54.41241 159.6 s
+difo-fd band 36-72 best -54.68329 164.1 s
+difo-fd band 43-86 best -55.00223 153.1 s
+difo-fd band 52-104 best -55.34120 166.0 s
+difo-fd band 62-125 best -55.57563 226.0 s
+difo-fd band 75-150 best -55.76184 199.9 s
+difo-fd band 90-179 best -55.90642 138.8 s
+difo-fd band 108-215 best -55.88470 108.4 s
+difo-fd band 129-259 best -55.79399 103.9 s
+difo-fd band 155-310 best -55.70574 95.4 s
+difo-fd band 186-373 best -55.61580 104.6 s
+difo-fd band 224-447 best -55.52577 108.7 s
+difo-fd band 268-537 best -55.43592 123.0 s
+difo-fd band 322-644 best -55.34618 124.0 s
+difo-fd band 387-773 best -55.25667 124.8 s
+difo-fd band 464-928 best -55.16755 138.2 s
+difo-fd band 557-1114 best -55.07910 137.6 s
+difo-fd band 669-1337 best -54.99172 152.5 s
+difo-fd band 803-1605 best -54.90598 153.7 s
+difo-fd band 963-1927 best -54.82274 167.9 s
+difo-fd band 1156-2313 best -54.74331 174.9 s
+difo-fd band 1388-2776 best -54.66973 180.3 s
+difo-fd band 1666-3332 best -54.60528 189.8 s
+difo-fd band 2000-4000 best -54.55560 186.5 s
+differometor band 30-60 best -54.41241 5296.8 s
+differometor band 36-72 best -54.68329 6079.8 s
+differometor band 43-86 best -55.00223 5434.8 s
+differometor band 52-104 best -55.34120 5518.5 s
+differometor band 62-125 best -55.57563 7811.2 s
+/mnt/lustre/work/gehler/gfh527/difo-preprint/cluster/run_quiet_node.sh: line 34: 2403273 Terminated              "$@"
+8 sessions failed. See the raw rows for details. A resumed run retries them.
+difo band 30-60 best -54.32861 45.2 s
+difo band 30-60 best -54.32861 51.5 s
+difo-fd band 30-60 best -54.32861 154.5 s
+difo-fd band 30-60 best -54.32861 157.5 s
+difo band 30-60 best -54.41241 181.1 s
+difo band 36-72 best -54.54895 157.0 s
+difo band 36-72 best -54.54895 170.4 s
+difo band 30-60 best -54.41241 257.8 s
+difo-fd band 36-72 best -54.54895 213.0 s
+difo band 36-72 best -54.68329 199.7 s
+difo-fd band 36-72 best -54.54895 230.3 s
+difo band 43-86 best -54.82693 184.7 s
+difo band 43-86 best -54.82693 169.4 s
+differometor band 30-60 best -54.32861 483.6 s
+differometor band 30-60 best -54.32861 506.3 s
+difo band 43-86 best -55.00223 170.4 s
+difo band 52-104 best -55.23001 176.1 s
+difo band 36-72 best -54.68329 318.3 s
+difo-fd band 43-86 best -54.82693 195.6 s
+difo-fd band 43-86 best -54.82693 218.7 s
+difo band 52-104 best -55.23001 211.5 s
+difo-fd band 30-60 best -54.41241 624.2 s
+difo-fd band 30-60 best -54.41241 626.6 s
+difo band 52-104 best -55.34120 170.3 s
+difo band 62-125 best -55.57559 170.1 s
+difo-fd band 52-104 best -55.23001 215.3 s
+difo band 62-125 best -55.57559 203.2 s
+difo-fd band 52-104 best -55.23001 230.3 s
+difo band 43-86 best -55.00223 298.4 s
+difo band 62-125 best -55.57563 211.3 s
+difo band 75-150 best -55.76182 214.5 s
+difo band 75-150 best -55.76182 208.6 s
+differometor band 36-72 best -54.54895 524.9 s
+differometor band 36-72 best -54.54895 555.4 s
+difo-fd band 62-125 best -55.57559 244.4 s
+difo band 52-104 best -55.34120 185.5 s
+difo band 90-179 best -55.81318 123.6 s
+difo-fd band 62-125 best -55.57559 268.0 s
+difo band 75-150 best -55.76184 219.3 s
+difo band 90-179 best -55.81318 140.6 s
+difo-fd band 36-72 best -54.68329 558.7 s
+difo band 108-215 best -55.77162 127.5 s
+difo band 108-215 best -55.77162 126.4 s
+difo-fd band 36-72 best -54.68329 658.3 s
+difo band 90-179 best -55.90642 135.4 s
+difo-fd band 75-150 best -55.76182 241.6 s
+difo band 62-125 best -55.57563 250.3 s
+difo band 129-259 best -55.73686 120.1 s
+difo band 129-259 best -55.73686 129.4 s
+difo band 108-215 best -55.88470 127.2 s
+difo band 155-310 best -55.68066 120.9 s
+difo-fd band 90-179 best -55.81318 167.9 s
+difo band 129-259 best -55.79399 110.2 s
+difo band 155-310 best -55.68066 128.0 s
+difo band 75-150 best -55.76184 244.6 s
+difo band 186-373 best -55.60629 117.3 s
+differometor band 43-86 best -54.82693 553.9 s
+differometor band 43-86 best -54.82693 546.3 s
+difo-fd band 108-215 best -55.77162 146.9 s
+difo-fd band 75-150 best -55.76182 542.8 s
+difo band 155-310 best -55.70574 106.8 s
+difo band 186-373 best -55.60629 121.7 s
+difo band 224-447 best -55.52246 119.9 s
+difo band 90-179 best -55.90642 142.4 s
+difo-fd band 43-86 best -55.00223 558.7 s
+difo band 186-373 best -55.61580 113.6 s
+difo-fd band 129-259 best -55.73686 166.0 s
+difo band 224-447 best -55.52246 131.2 s
+difo band 268-537 best -55.43479 118.3 s
+difo band 108-215 best -55.88470 119.9 s
+difo-fd band 43-86 best -55.00223 575.0 s
+difo band 224-447 best -55.52577 121.2 s
+[2026-12-01T08:36:18.016] error: *** JOB 3177671 ON galvani-cn060 CANCELLED AT 2026-12-01T08:36:18 DUE TO TIME LIMIT ***

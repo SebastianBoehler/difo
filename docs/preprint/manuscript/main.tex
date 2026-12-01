@@ -520,12 +520,13 @@ threads on Voyager, which would otherwise dominate the comparison.
 
 Table~\ref{tab:cpu} compares the three tools on the stock Advanced LIGO and Voyager models at 100
 frequencies. Finesse has no gradient; its column times forward differences with one evaluation per
-parameter plus one, and its batch uses a pool of 32 processes. Across seven cases with 100
-frequencies (Fabry--P\'erot, Michelson, Advanced LIGO and Voyager with strain and laser-amplitude
-drives, and a random $3\times3$ UIFO grid) the geometric-mean speed-up of \difo{} over Differometor is
-16-fold for a warm evaluation (5- to 320-fold) and 24-fold for a value and gradient (10- to 180-fold);
-over Finesse it is 9-fold for a warm evaluation and 460-fold for a gradient, where Finesse needs
-forward differences. Memory follows the same pattern: a gradient session of \difo{} peaks at
+parameter plus one, and its batch uses a pool of 32 processes. Across ten cases with 100 frequencies
+(Fabry--P\'erot, Michelson, Advanced LIGO and Voyager with strain and laser-amplitude drives, and four
+random $3\times3$ UIFO grids with fresh seeds) the geometric-mean speed-up of \difo{} over Differometor
+is 38-fold for a warm evaluation (5- to 320-fold) and 44-fold for a value and gradient (10- to
+180-fold); over Finesse it is 12-fold for a warm evaluation (7- to 21-fold) and 700-fold for a
+gradient (110- to \num{1950}-fold), where Finesse needs forward differences. The largest factors are on the
+UIFO grids, whose 286 carrier unknowns favour the sparse solve. Memory follows the same pattern: a gradient session of \difo{} peaks at
 \SI{35}{MiB} on Advanced LIGO, against \SI{756}{MiB} for Differometor and \SI{149}{MiB} for Finesse.
 For the timings of Table~\ref{tab:cpu} the slowest of the five processes is at most 13\,\% slower than
 the fastest, which changes no ratio.
@@ -559,7 +560,8 @@ The cost of a gradient relative to a value is best read on one thread, where sch
 blur it: on Advanced LIGO a value and gradient takes \SI{6.06}{ms} against \SI{2.76}{ms} for the value
 alone, a factor of 2.2. With 32 threads the gradient, whose adjoint solves parallelise over
 frequencies, takes \SI{2.39}{ms}, while a single evaluation at 100 frequencies gains little from more
-threads.
+threads. The evaluation time grows linearly with the number of frequencies, to \SI{25.4}{ms} at 1000
+on one thread; with 32 threads it takes \SI{7.5}{ms} there.
 
 \subsection{Scaling with system size}
 To vary the size of the system on a public, reproducible family we use a chain of $N$ coupled

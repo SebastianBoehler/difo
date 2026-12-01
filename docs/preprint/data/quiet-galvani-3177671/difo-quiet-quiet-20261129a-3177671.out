@@ -1,0 +1,1362 @@
+difo               51 MB    2 distributions  (.)
+difo-jax          478 MB    7 distributions  (.[jax])
+differometor      594 MB   22 distributions  (differometor==0.0.6)
+finesse           472 MB   32 distributions  (finesse==3.0.3)
+aligo {"case": "aligo", "same_model": true, "same_x0": true, "parameters": 46, "unmapped": [], "load1": 0.99, "wall_s": 7.78, "watched_rss_gb": 0.14, "rss_cap_gb": null, "started_at": "2026-11-29T20:37:10+01:00"}
+voyager {"case": "voyager", "same_model": true, "same_x0": true, "parameters": 74, "unmapped": [["noise", "phase"]], "load1": 1.23, "wall_s": 2.42, "watched_rss_gb": 0.13, "rss_cap_gb": null, "started_at": "2026-11-29T20:37:18+01:00"}
+fabry-perot {"case": "fabry-perot", "same_model": true, "same_x0": true, "parameters": 11, "unmapped": [], "load1": 1.23, "wall_s": 2.03, "watched_rss_gb": 0.11, "rss_cap_gb": null, "started_at": "2026-11-29T20:37:20+01:00"}
+michelson {"case": "michelson", "same_model": true, "same_x0": true, "parameters": 15, "unmapped": [], "load1": 1.21, "wall_s": 2.08, "watched_rss_gb": 0.11, "rss_cap_gb": null, "started_at": "2026-11-29T20:37:22+01:00"}
+aligo-am {"case": "aligo-am", "same_model": true, "same_x0": true, "parameters": 46, "unmapped": [], "load1": 1.21, "wall_s": 2.07, "watched_rss_gb": 0.11, "rss_cap_gb": null, "started_at": "2026-11-29T20:37:24+01:00"}
+voyager-am {"case": "voyager-am", "same_model": true, "same_x0": true, "parameters": 74, "unmapped": [["noise", "phase"]], "load1": 1.19, "wall_s": 1.75, "watched_rss_gb": 0.13, "rss_cap_gb": null, "started_at": "2026-11-29T20:37:27+01:00"}
+uifo3-147374465 {"case": "uifo3-147374465", "same_model": true, "same_x0": true, "parameters": 189, "unmapped": [], "load1": 1.19, "wall_s": 3.39, "watched_rss_gb": 0.15, "rss_cap_gb": null, "started_at": "2026-11-29T20:37:28+01:00"}
+uifo3-751635400 {"case": "uifo3-751635400", "same_model": true, "same_x0": true, "parameters": 188, "unmapped": [], "load1": 1.18, "wall_s": 3.4, "watched_rss_gb": 0.16, "rss_cap_gb": null, "started_at": "2026-11-29T20:37:32+01:00"}
+uifo3-1092747224 {"case": "uifo3-1092747224", "same_model": true, "same_x0": true, "parameters": 189, "unmapped": [], "load1": 1.18, "wall_s": 3.39, "watched_rss_gb": 0.15, "rss_cap_gb": null, "started_at": "2026-11-29T20:37:35+01:00"}
+uifo3-854759059 {"case": "uifo3-854759059", "same_model": true, "same_x0": true, "parameters": 194, "unmapped": [], "load1": 1.16, "wall_s": 3.61, "watched_rss_gb": 0.15, "rss_cap_gb": null, "started_at": "2026-11-29T20:37:38+01:00"}
+voyager-tuning {"case": "voyager-tuning", "same_model": true, "same_x0": true, "parameters": 74, "unmapped": [["noise", "phase"]], "load1": 1.15, "wall_s": 1.76, "watched_rss_gb": 0.13, "rss_cap_gb": null, "started_at": "2026-11-29T20:37:42+01:00"}
+difo {"python": "3.12.12", "numpy": "2.5.5", "executable": "/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/compare/envs/difo/bin/python", "difo": "0.2.0", "package": "difo", "version": "0.2.0", "jax_on_import": false, "native_kernel": true, "module_file": "/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/compare/envs/difo/lib/python3.12/site-packages/difo/__init__.py", "load1": 33.36, "wall_s": 0.71, "watched_rss_gb": 0.03, "rss_cap_gb": null, "started_at": "2026-11-30T14:02:30+01:00", "label": "unknown", "machine": {"platform": "Linux-4.18.0-553.168.1.el8_10.x86_64-x86_64-with-glibc2.28", "machine": "x86_64", "cpus": 72, "usable_cpus": 32, "memory_gb": 376, "cpu": "Intel(R) Xeon(R) Gold 5220 CPU @ 2.20GHz", "os": "Linux-4.18.0-553.168.1.el8_10.x86_64-x86_64-with-glibc2.28"}, "date": "2026-11-30T14:02:31"}
+differometor {"python": "3.12.12", "numpy": "2.5.5", "executable": "/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/compare/envs/differometor/bin/python", "jax": "0.12.1", "jaxlib": "0.12.1", "scipy": "1.18.1", "differometor": "0.0.6", "jax_devices": ["cpu:0"], "load1": 30.77, "wall_s": 3.11, "watched_rss_gb": 0.12, "rss_cap_gb": null, "started_at": "2026-11-30T14:02:35+01:00", "label": "0.0.6", "machine": {"platform": "Linux-4.18.0-553.168.1.el8_10.x86_64-x86_64-with-glibc2.28", "machine": "x86_64", "cpus": 72, "usable_cpus": 32, "memory_gb": 376, "cpu": "Intel(R) Xeon(R) Gold 5220 CPU @ 2.20GHz", "os": "Linux-4.18.0-553.168.1.el8_10.x86_64-x86_64-with-glibc2.28"}, "date": "2026-11-30T14:02:38"}
+finesse {"python": "3.12.12", "numpy": "2.5.5", "executable": "/mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/compare/envs/finesse/bin/python", "scipy": "1.18.1", "finesse": "3.0.3", "load1": 28.39, "wall_s": 0.31, "watched_rss_gb": 0.01, "rss_cap_gb": null, "started_at": "2026-11-30T14:02:38+01:00", "label": "3.0.3", "machine": {"platform": "Linux-4.18.0-553.168.1.el8_10.x86_64-x86_64-with-glibc2.28", "machine": "x86_64", "cpus": 72, "usable_cpus": 32, "memory_gb": 376, "cpu": "Intel(R) Xeon(R) Gold 5220 CPU @ 2.20GHz", "os": "Linux-4.18.0-553.168.1.el8_10.x86_64-x86_64-with-glibc2.28"}, "date": "2026-11-30T14:02:39"}
+difo         aligo            100   1 eager #0: import 0.158s, build 0.0543s, first 0.164s, warm 0.0945s, grad_first 0.023s, grad 0.152s
+difo         aligo            100   1 jit   #0: import 0.726s, build 0.734s, first 0.599s, warm 0.142s, grad_first 0.249s, grad 0.206s
+difo         aligo            100   1 batch #0: import 0.136s, build 0.00842s, batch_first 0.388s, batch 2.33s, batch_grad_first 0.721s, batch_grad 3.73s
+difo         aligo            100   1 batch-jax #0: import 0.755s, build 0.196s, batch_first 0.606s, batch 2.1s, batch_grad_first 1.22s, batch_grad 4.5s
+differometor aligo            100   1 eager #0: import 0.845s, build 0.859s, first 9.29s, warm 2.37s
+differometor aligo            100   1 jit   #0: import 0.719s, build 0.722s, first 2.27s, warm 0.616s, grad_first 5.73s, grad 1.11s
+differometor aligo            100   1 batch #0: import 0.713s, build 0.732s, batch_first 5.09s, batch 14.7s, batch_grad_first 12s, batch_grad 28.2s
+finesse      aligo            100   1 eager #0: import 3.82s, build 0.0387s, first 0.144s, warm 0.682s, fd_grad 1.21s
+finesse      aligo            100   1 batch #0: import 1.73s, build 0.0328s, batch_first 3.32s, batch_loop 16.7s, batch_series 0.429s
+difo         aligo            100   1 eager #1: import 0.134s, build 0.00768s, first 0.0442s, warm 0.0859s, grad_first 0.0313s, grad 0.153s
+difo         aligo            100   1 jit   #1: import 0.697s, build 0.195s, first 0.16s, warm 0.148s, grad_first 0.207s, grad 0.204s
+difo         aligo            100   1 batch #1: import 0.136s, build 0.00783s, batch_first 0.384s, batch 2.28s, batch_grad_first 0.744s, batch_grad 3.73s
+difo         aligo            100   1 batch-jax #1: import 0.715s, build 0.199s, batch_first 0.522s, batch 2.12s, batch_grad_first 1.2s, batch_grad 4.56s
+differometor aligo            100   1 eager #1: import 0.729s, build 0.722s, first 8.52s, warm 2.41s
+differometor aligo            100   1 jit   #1: import 0.716s, build 0.751s, first 2.24s, warm 0.62s, grad_first 5.67s, grad 1.13s
+differometor aligo            100   1 batch #1: import 0.708s, build 0.698s, batch_first 6.4s, batch 14.6s, batch_grad_first 12.1s, batch_grad 29.3s
+finesse      aligo            100   1 eager #1: import 1.65s, build 0.0321s, first 0.0335s, warm 0.691s, fd_grad 1.21s
+finesse      aligo            100   1 batch #1: import 1.6s, build 0.0318s, batch_first 3.32s, batch_loop 16.7s, batch_series 0.436s
+difo         aligo            100   1 eager #2: import 0.132s, build 0.00826s, first 0.0546s, warm 0.0846s, grad_first 0.0102s, grad 0.153s
+difo         aligo            100   1 jit   #2: import 0.685s, build 0.194s, first 0.188s, warm 0.146s, grad_first 0.21s, grad 0.201s
+difo         aligo            100   1 batch #2: import 0.131s, build 0.00826s, batch_first 0.385s, batch 2.31s, batch_grad_first 0.752s, batch_grad 3.75s
+difo         aligo            100   1 batch-jax #2: import 0.686s, build 0.193s, batch_first 0.516s, batch 2.12s, batch_grad_first 1.22s, batch_grad 4.62s
+differometor aligo            100   1 eager #2: import 0.719s, build 0.723s, first 8.46s, warm 2.39s
+differometor aligo            100   1 jit   #2: import 0.702s, build 0.727s, first 2.23s, warm 0.627s, grad_first 5.73s, grad 1.13s
+differometor aligo            100   1 batch #2: import 0.683s, build 0.701s, batch_first 5.15s, batch 14.8s, batch_grad_first 12s, batch_grad 28.7s
+finesse      aligo            100   1 eager #2: import 1.56s, build 0.0343s, first 0.0318s, warm 0.671s, fd_grad 1.18s
+finesse      aligo            100   1 batch #2: import 1.55s, build 0.033s, batch_first 3.21s, batch_loop 16.1s, batch_series 0.418s
+difo         aligo            100   1 eager #3: import 0.129s, build 0.00773s, first 0.0415s, warm 0.0809s, grad_first 0.00942s, grad 0.144s
+difo         aligo            100   1 jit   #3: import 0.644s, build 0.186s, first 0.15s, warm 0.14s, grad_first 0.202s, grad 0.189s
+difo         aligo            100   1 batch #3: import 0.13s, build 0.0077s, batch_first 0.36s, batch 2.16s, batch_grad_first 0.708s, batch_grad 3.56s
+difo         aligo            100   1 batch-jax #3: import 0.636s, build 0.184s, batch_first 0.497s, batch 2.3s, batch_grad_first 1.2s, batch_grad 4.58s
+differometor aligo            100   1 eager #3: import 0.67s, build 0.699s, first 8.16s, warm 2.34s
+differometor aligo            100   1 jit   #3: import 0.659s, build 0.698s, first 2.19s, warm 0.619s, grad_first 5.9s, grad 1.12s
+differometor aligo            100   1 batch #3: import 0.716s, build 0.726s, batch_first 5.16s, batch 13.7s, batch_grad_first 12s, batch_grad 28.9s
+finesse      aligo            100   1 eager #3: import 1.62s, build 0.032s, first 0.0327s, warm 0.693s, fd_grad 1.21s
+finesse      aligo            100   1 batch #3: import 1.62s, build 0.0324s, batch_first 3.31s, batch_loop 16.7s, batch_series 0.435s
+difo         aligo            100   1 eager #4: import 0.133s, build 0.00794s, first 0.0428s, warm 0.0852s, grad_first 0.00935s, grad 0.152s
+difo         aligo            100   1 jit   #4: import 0.685s, build 0.194s, first 0.155s, warm 0.146s, grad_first 0.207s, grad 0.198s
+difo         aligo            100   1 batch #4: import 0.144s, build 0.00777s, batch_first 0.385s, batch 2.3s, batch_grad_first 0.758s, batch_grad 3.79s
+difo         aligo            100   1 batch-jax #4: import 0.682s, build 0.192s, batch_first 0.53s, batch 2.13s, batch_grad_first 1.22s, batch_grad 4.6s
+differometor aligo            100   1 eager #4: import 0.731s, build 0.721s, first 8.47s, warm 2.32s
+differometor aligo            100   1 jit   #4: import 0.699s, build 0.699s, first 2.24s, warm 0.641s, grad_first 5.71s, grad 1.12s
+differometor aligo            100   1 batch #4: import 0.72s, build 0.723s, batch_first 5.08s, batch 13.6s, batch_grad_first 12.2s, batch_grad 28.7s
+finesse      aligo            100   1 eager #4: import 1.62s, build 0.0321s, first 0.0321s, warm 0.687s, fd_grad 1.21s
+finesse      aligo            100   1 batch #4: import 1.63s, build 0.0319s, batch_first 3.32s, batch_loop 16.8s, batch_series 0.432s
+difo         aligo            100 all eager #0: import 0.138s, build 0.00853s, first 0.0441s, warm 0.0824s, grad_first 0.00561s, grad 0.061s
+difo         aligo            100 all jit   #0: import 0.671s, build 0.184s, first 0.152s, warm 0.144s, grad_first 0.211s, grad 0.195s
+difo         aligo            100 all batch #0: import 0.133s, build 0.00817s, batch_first 0.0877s, batch 0.531s, batch_grad_first 0.0373s, batch_grad 0.923s
+difo         aligo            100 all batch-jax #0: import 0.678s, build 0.184s, batch_first 0.25s, batch 0.611s, batch_grad_first 0.367s, batch_grad 1.51s
+differometor aligo            100 all eager #0: import 0.688s, build 0.703s, first 8.24s, warm 2.32s
+differometor aligo            100 all jit   #0: import 0.694s, build 0.703s, first 2.17s, warm 0.61s, grad_first 5.62s, grad 1.1s
+differometor aligo            100 all batch #0: import 0.687s, build 0.706s, batch_first 5.16s, batch 13.6s, batch_grad_first 12.2s, batch_grad 28.6s
+finesse      aligo            100 all eager #0: import 1.61s, build 0.0331s, first 0.0318s, warm 0.663s, fd_grad 1.16s
+finesse      aligo            100 all batch #0: import 1.61s, build 0.0309s, batch_first 3.19s, batch_loop 16.1s, batch_series 0.419s, pool_start 3.7s, batch_pool 2.11s
+difo         aligo            100 all eager #1: import 0.134s, build 0.00822s, first 0.0448s, warm 0.0807s, grad_first 0.00535s, grad 0.0592s
+difo         aligo            100 all jit   #1: import 0.676s, build 0.182s, first 0.154s, warm 0.146s, grad_first 0.205s, grad 0.197s
+difo         aligo            100 all batch #1: import 0.135s, build 0.00823s, batch_first 0.0864s, batch 0.508s, batch_grad_first 0.0373s, batch_grad 0.915s
+difo         aligo            100 all batch-jax #1: import 0.666s, build 0.184s, batch_first 0.251s, batch 0.611s, batch_grad_first 0.366s, batch_grad 1.55s
+differometor aligo            100 all eager #1: import 0.68s, build 0.697s, first 8.14s, warm 2.34s
+differometor aligo            100 all jit   #1: import 0.692s, build 0.71s, first 2.27s, warm 0.616s, grad_first 5.66s, grad 1.11s
+differometor aligo            100 all batch #1: import 0.698s, build 0.699s, batch_first 5.04s, batch 13.5s, batch_grad_first 12.1s, batch_grad 28.2s
+finesse      aligo            100 all eager #1: import 1.18s, build 0.031s, first 0.0309s, warm 0.668s, fd_grad 1.19s
+finesse      aligo            100 all batch #1: import 1.17s, build 0.0304s, batch_first 3.2s, batch_loop 16.1s, batch_series 0.418s, pool_start 3.43s, batch_pool 2.25s
+difo         aligo            100 all eager #2: import 0.144s, build 0.00859s, first 0.0434s, warm 0.0853s, grad_first 0.00582s, grad 0.0605s
+difo         aligo            100 all jit   #2: import 0.671s, build 0.185s, first 0.152s, warm 0.145s, grad_first 0.206s, grad 0.192s
+difo         aligo            100 all batch #2: import 0.132s, build 0.00813s, batch_first 0.0858s, batch 0.503s, batch_grad_first 0.0371s, batch_grad 0.932s
+difo         aligo            100 all batch-jax #2: import 0.659s, build 0.182s, batch_first 0.261s, batch 0.613s, batch_grad_first 0.36s, batch_grad 1.52s
+differometor aligo            100 all eager #2: import 0.694s, build 0.709s, first 8.24s, warm 2.35s
+differometor aligo            100 all jit   #2: import 0.687s, build 0.698s, first 2.26s, warm 0.626s, grad_first 5.85s, grad 1.11s
+differometor aligo            100 all batch #2: import 0.71s, build 0.708s, batch_first 5.15s, batch 13.9s, batch_grad_first 12.3s, batch_grad 28.5s
+finesse      aligo            100 all eager #2: import 1.14s, build 0.0311s, first 0.0298s, warm 0.662s, fd_grad 1.17s
+finesse      aligo            100 all batch #2: import 1.18s, build 0.0309s, batch_first 3.22s, batch_loop 16.2s, batch_series 0.416s, pool_start 3.27s, batch_pool 2.23s
+difo         aligo            100 all eager #3: import 0.133s, build 0.00819s, first 0.0447s, warm 0.081s, grad_first 0.00593s, grad 0.0591s
+difo         aligo            100 all jit   #3: import 0.665s, build 0.184s, first 0.152s, warm 0.143s, grad_first 0.207s, grad 0.189s
+difo         aligo            100 all batch #3: import 0.139s, build 0.00819s, batch_first 0.0943s, batch 0.514s, batch_grad_first 0.0368s, batch_grad 0.92s
+difo         aligo            100 all batch-jax #3: import 0.657s, build 0.185s, batch_first 0.25s, batch 0.633s, batch_grad_first 0.371s, batch_grad 1.51s
+differometor aligo            100 all eager #3: import 0.674s, build 0.708s, first 8.19s, warm 2.34s
+differometor aligo            100 all jit   #3: import 0.69s, build 0.705s, first 2.17s, warm 0.617s, grad_first 5.61s, grad 1.12s
+differometor aligo            100 all batch #3: import 0.684s, build 0.705s, batch_first 5.06s, batch 13.8s, batch_grad_first 12.3s, batch_grad 28.7s
+finesse      aligo            100 all eager #3: import 1.15s, build 0.0306s, first 0.0319s, warm 0.663s, fd_grad 1.17s
+finesse      aligo            100 all batch #3: import 1.2s, build 0.0322s, batch_first 3.35s, batch_loop 16.6s, batch_series 0.434s, pool_start 3.35s, batch_pool 2.29s
+difo         aligo            100 all eager #4: import 0.131s, build 0.00812s, first 0.0472s, warm 0.0828s, grad_first 0.0055s, grad 0.06s
+difo         aligo            100 all jit   #4: import 0.654s, build 0.182s, first 0.149s, warm 0.144s, grad_first 0.205s, grad 0.189s
+difo         aligo            100 all batch #4: import 0.133s, build 0.0084s, batch_first 0.0863s, batch 0.509s, batch_grad_first 0.0366s, batch_grad 0.916s
+difo         aligo            100 all batch-jax #4: import 0.659s, build 0.186s, batch_first 0.253s, batch 0.627s, batch_grad_first 0.368s, batch_grad 1.53s
+differometor aligo            100 all eager #4: import 0.697s, build 0.701s, first 8.23s, warm 2.33s
+differometor aligo            100 all jit   #4: import 0.684s, build 0.7s, first 2.16s, warm 0.626s, grad_first 5.88s, grad 1.11s
+differometor aligo            100 all batch #4: import 0.696s, build 0.704s, batch_first 5.09s, batch 13.6s, batch_grad_first 11.9s, batch_grad 28.6s
+finesse      aligo            100 all eager #4: import 1.16s, build 0.0315s, first 0.0302s, warm 0.665s, fd_grad 1.18s
+finesse      aligo            100 all batch #4: import 1.15s, build 0.0304s, batch_first 3.22s, batch_loop 16.1s, batch_series 0.424s, pool_start 3.25s, batch_pool 2.15s
+difo         voyager          100   1 eager #0: import 0.127s, build 0.00969s, first 0.0498s, warm 0.143s, grad_first 0.0177s, grad 0.282s
+difo         voyager          100   1 jit   #0: import 0.631s, build 0.204s, first 0.155s, warm 0.201s, grad_first 0.215s, grad 0.331s
+difo         voyager          100   1 batch #0: import 0.126s, build 0.0102s, batch_first 0.664s, batch 3.01s, batch_grad_first 1.35s, batch_grad 6.78s
+difo         voyager          100   1 batch-jax #0: import 0.643s, build 0.203s, batch_first 0.824s, batch 3.2s, batch_grad_first 2.15s, batch_grad 9.55s
+differometor voyager          100   1 eager #0: import 0.671s, build 0.729s, first 9.46s, warm 2.81s
+differometor voyager          100   1 jit   #0: import 0.663s, build 0.718s, first 2.38s, warm 2.19s, grad_first 5.92s, grad 2.15s
+differometor voyager          100   1 batch #0: exceeded the 24 GB memory cap
+finesse      voyager          100   1 eager #0: import 1.08s, build 0.0509s, first 0.0457s, warm 1.21s, fd_grad 3.36s
+finesse      voyager          100   1 batch #0: import 1.08s, build 0.052s, batch_first 6.12s, batch_loop 29.9s, batch_series 1.02s
+difo         voyager          100   1 eager #1: import 0.138s, build 0.00961s, first 0.0497s, warm 0.15s, grad_first 0.0184s, grad 0.306s
+difo         voyager          100   1 jit   #1: import 0.689s, build 0.213s, first 0.168s, warm 0.208s, grad_first 0.221s, grad 0.345s
+difo         voyager          100   1 batch #1: import 0.134s, build 0.0103s, batch_first 0.701s, batch 3.21s, batch_grad_first 1.44s, batch_grad 7.15s
+difo         voyager          100   1 batch-jax #1: import 0.681s, build 0.213s, batch_first 0.871s, batch 3.45s, batch_grad_first 2.28s, batch_grad 9.64s
+differometor voyager          100   1 eager #1: import 0.704s, build 0.75s, first 9.65s, warm 2.79s
+differometor voyager          100   1 jit   #1: import 0.703s, build 0.743s, first 2.36s, warm 2.12s, grad_first 5.82s, grad 2.19s
+finesse      voyager          100   1 eager #1: import 1.09s, build 0.0493s, first 0.0459s, warm 1.2s, fd_grad 3.42s
+finesse      voyager          100   1 batch #1: import 1.1s, build 0.0521s, batch_first 6.1s, batch_loop 30s, batch_series 1.02s
+difo         voyager          100   1 eager #2: import 0.136s, build 0.00984s, first 0.0489s, warm 0.146s, grad_first 0.0183s, grad 0.288s
+difo         voyager          100   1 jit   #2: import 0.682s, build 0.216s, first 0.169s, warm 0.211s, grad_first 0.227s, grad 0.329s
+difo         voyager          100   1 batch #2: import 0.134s, build 0.0101s, batch_first 0.662s, batch 3.04s, batch_grad_first 1.37s, batch_grad 6.82s
+difo         voyager          100   1 batch-jax #2: import 0.668s, build 0.205s, batch_first 0.828s, batch 3.23s, batch_grad_first 2.25s, batch_grad 9.45s
+differometor voyager          100   1 eager #2: import 0.682s, build 0.721s, first 9.38s, warm 2.85s
+differometor voyager          100   1 jit   #2: import 0.696s, build 0.73s, first 2.32s, warm 2.16s, grad_first 5.78s, grad 2.16s
+finesse      voyager          100   1 eager #2: import 1.09s, build 0.0531s, first 0.0471s, warm 1.27s, fd_grad 3.54s
+finesse      voyager          100   1 batch #2: import 1.12s, build 0.0515s, batch_first 5.98s, batch_loop 29.6s, batch_series 1.03s
+difo         voyager          100   1 eager #3: import 0.131s, build 0.0101s, first 0.0485s, warm 0.147s, grad_first 0.0183s, grad 0.289s
+difo         voyager          100   1 jit   #3: import 0.679s, build 0.21s, first 0.163s, warm 0.212s, grad_first 0.223s, grad 0.342s
+difo         voyager          100   1 batch #3: import 0.131s, build 0.00962s, batch_first 0.698s, batch 3.2s, batch_grad_first 1.45s, batch_grad 7.15s
+difo         voyager          100   1 batch-jax #3: import 0.686s, build 0.209s, batch_first 0.867s, batch 3.37s, batch_grad_first 2.23s, batch_grad 9.74s
+differometor voyager          100   1 eager #3: import 0.7s, build 0.737s, first 9.57s, warm 2.8s
+differometor voyager          100   1 jit   #3: import 0.687s, build 0.776s, first 2.44s, warm 2.12s, grad_first 5.95s, grad 2.17s
+finesse      voyager          100   1 eager #3: import 1.09s, build 0.0493s, first 0.0442s, warm 1.18s, fd_grad 3.34s
+finesse      voyager          100   1 batch #3: import 1.08s, build 0.0492s, batch_first 5.82s, batch_loop 28.8s, batch_series 1.01s
+difo         voyager          100   1 eager #4: import 0.128s, build 0.00984s, first 0.0474s, warm 0.14s, grad_first 0.0177s, grad 0.274s
+difo         voyager          100   1 jit   #4: import 0.637s, build 0.201s, first 0.156s, warm 0.198s, grad_first 0.216s, grad 0.322s
+difo         voyager          100   1 batch #4: import 0.134s, build 0.00939s, batch_first 0.675s, batch 3.05s, batch_grad_first 1.37s, batch_grad 6.81s
+difo         voyager          100   1 batch-jax #4: import 0.632s, build 0.203s, batch_first 0.825s, batch 3.21s, batch_grad_first 2.17s, batch_grad 9.56s
+differometor voyager          100   1 eager #4: import 0.671s, build 0.724s, first 9.23s, warm 2.79s
+differometor voyager          100   1 jit   #4: import 0.665s, build 0.716s, first 2.4s, warm 2.09s, grad_first 5.84s, grad 2.17s
+finesse      voyager          100   1 eager #4: import 1.07s, build 0.0495s, first 0.0446s, warm 1.18s, fd_grad 3.38s
+finesse      voyager          100   1 batch #4: import 1.07s, build 0.049s, batch_first 5.77s, batch_loop 28.6s, batch_series 0.984s
+difo         voyager          100 all eager #0: import 0.149s, build 0.011s, first 0.0497s, warm 0.15s, grad_first 0.00883s, grad 0.122s
+difo         voyager          100 all jit   #0: import 0.691s, build 0.205s, first 0.162s, warm 0.204s, grad_first 0.223s, grad 0.329s
+difo         voyager          100 all batch #0: import 0.134s, build 0.0106s, batch_first 0.122s, batch 0.978s, batch_grad_first 0.073s, batch_grad 1.81s
+difo         voyager          100 all batch-jax #0: import 0.663s, build 0.227s, batch_first 0.318s, batch 1.09s, batch_grad_first 0.445s, batch_grad 2.05s
+differometor voyager          100 all eager #0: import 0.682s, build 0.729s, first 10.6s, warm 7.66s
+differometor voyager          100 all jit   #0: import 0.687s, build 0.725s, first 4.36s, warm 10s, grad_first 7.41s, grad 11.6s
+differometor voyager          100 all batch #0: exceeded the 24 GB memory cap
+finesse      voyager          100 all eager #0: import 1.17s, build 0.0498s, first 0.0456s, warm 1.22s, fd_grad 3.37s
+finesse      voyager          100 all batch #0: import 1.17s, build 0.0495s, batch_first 5.83s, batch_loop 28.8s, batch_series 0.987s, pool_start 3.56s, batch_pool 2.07s
+difo         voyager          100 all eager #1: import 0.133s, build 0.0103s, first 0.0499s, warm 0.143s, grad_first 0.0092s, grad 0.12s
+difo         voyager          100 all jit   #1: import 0.665s, build 0.206s, first 0.161s, warm 0.201s, grad_first 0.217s, grad 0.327s
+difo         voyager          100 all batch #1: import 0.133s, build 0.0103s, batch_first 0.102s, batch 0.957s, batch_grad_first 0.0732s, batch_grad 1.82s
+difo         voyager          100 all batch-jax #1: import 0.673s, build 0.205s, batch_first 0.32s, batch 1.09s, batch_grad_first 0.443s, batch_grad 2.12s
+differometor voyager          100 all eager #1: import 0.676s, build 0.726s, first 10.8s, warm 14.5s
+differometor voyager          100 all jit   #1: import 0.689s, build 0.719s, first 3.6s, warm 9.21s, grad_first 7.9s, grad 12.5s
+finesse      voyager          100 all eager #1: import 1.26s, build 0.0523s, first 0.0468s, warm 1.24s, fd_grad 3.48s
+finesse      voyager          100 all batch #1: import 1.18s, build 0.0499s, batch_first 5.95s, batch_loop 29.6s, batch_series 1.06s, pool_start 3.56s, batch_pool 2.31s
+difo         voyager          100 all eager #2: import 0.149s, build 0.0115s, first 0.0484s, warm 0.144s, grad_first 0.00821s, grad 0.119s
+difo         voyager          100 all jit   #2: import 0.666s, build 0.201s, first 0.158s, warm 0.204s, grad_first 0.217s, grad 0.328s
+difo         voyager          100 all batch #2: import 0.132s, build 0.0108s, batch_first 0.123s, batch 1.03s, batch_grad_first 0.0752s, batch_grad 1.84s
+difo         voyager          100 all batch-jax #2: import 0.658s, build 0.218s, batch_first 0.337s, batch 1.12s, batch_grad_first 0.454s, batch_grad 2.06s
+differometor voyager          100 all eager #2: import 0.696s, build 0.723s, first 10.8s, warm 7.93s
+differometor voyager          100 all jit   #2: import 0.686s, build 0.72s, first 4.22s, warm 8.89s, grad_first 7.05s, grad 10.4s
+finesse      voyager          100 all eager #2: import 1.19s, build 0.0506s, first 0.0478s, warm 1.25s, fd_grad 3.48s
+finesse      voyager          100 all batch #2: import 1.17s, build 0.0494s, batch_first 5.79s, batch_loop 28.6s, batch_series 0.988s, pool_start 3.51s, batch_pool 2.12s
+difo         voyager          100 all eager #3: import 0.134s, build 0.0105s, first 0.0501s, warm 0.141s, grad_first 0.00861s, grad 0.116s
+difo         voyager          100 all jit   #3: import 0.667s, build 0.205s, first 0.16s, warm 0.204s, grad_first 0.219s, grad 0.326s
+difo         voyager          100 all batch #3: import 0.133s, build 0.0105s, batch_first 0.124s, batch 0.976s, batch_grad_first 0.0729s, batch_grad 1.81s
+difo         voyager          100 all batch-jax #3: import 0.68s, build 0.208s, batch_first 0.315s, batch 1.1s, batch_grad_first 0.448s, batch_grad 2.12s
+differometor voyager          100 all eager #3: import 0.686s, build 0.724s, first 10.7s, warm 16.3s
+differometor voyager          100 all jit   #3: import 0.692s, build 0.72s, first 4.59s, warm 9.63s, grad_first 8.62s, grad 10.6s
+finesse      voyager          100 all eager #3: import 1.16s, build 0.0492s, first 0.0448s, warm 1.2s, fd_grad 3.33s
+finesse      voyager          100 all batch #3: import 1.19s, build 0.0501s, batch_first 5.81s, batch_loop 28.8s, batch_series 0.978s, pool_start 3.53s, batch_pool 2.1s
+difo         voyager          100 all eager #4: import 0.134s, build 0.0101s, first 0.0501s, warm 0.143s, grad_first 0.00881s, grad 0.119s
+difo         voyager          100 all jit   #4: import 0.662s, build 0.201s, first 0.157s, warm 0.204s, grad_first 0.224s, grad 0.325s
+difo         voyager          100 all batch #4: import 0.133s, build 0.011s, batch_first 0.133s, batch 0.97s, batch_grad_first 0.0755s, batch_grad 1.8s
+difo         voyager          100 all batch-jax #4: import 0.665s, build 0.206s, batch_first 0.314s, batch 1.1s, batch_grad_first 0.445s, batch_grad 2.09s
+differometor voyager          100 all eager #4: import 0.688s, build 0.724s, first 10.7s, warm 7.55s
+differometor voyager          100 all jit   #4: import 0.714s, build 0.732s, first 3.81s, warm 9.37s, grad_first 7.83s, grad 11.6s
+finesse      voyager          100 all eager #4: import 1.17s, build 0.0494s, first 0.045s, warm 1.21s, fd_grad 3.35s
+finesse      voyager          100 all batch #4: import 1.16s, build 0.0492s, batch_first 5.81s, batch_loop 28.8s, batch_series 0.995s, pool_start 3.72s, batch_pool 2.17s
+difo         fabry-perot      100   1 eager #0: import 0.132s, build 0.00649s, first 0.0398s, warm 0.0372s, grad_first 0.00502s, grad 0.0513s
+difo         fabry-perot      100   1 jit   #0: import 0.642s, build 0.173s, first 0.143s, warm 0.0968s, grad_first 0.197s, grad 0.0827s
+difo         fabry-perot      100   1 batch #0: import 0.124s, build 0.00615s, batch_first 0.148s, batch 2.03s, batch_grad_first 0.232s, batch_grad 2.11s
+difo         fabry-perot      100   1 batch-jax #0: import 0.639s, build 0.175s, batch_first 0.283s, batch 2.1s, batch_grad_first 0.522s, batch_grad 2.07s
+differometor fabry-perot      100   1 eager #0: import 0.675s, build 0.684s, first 8.72s, warm 2.42s
+differometor fabry-perot      100   1 jit   #0: import 0.686s, build 0.683s, first 1.95s, warm 0.137s, grad_first 5.26s, grad 0.249s
+differometor fabry-perot      100   1 batch #0: import 0.688s, build 0.685s, batch_first 2.65s, batch 2.23s, batch_grad_first 7.25s, batch_grad 5.52s
+finesse      fabry-perot      100   1 eager #0: import 1.07s, build 0.0104s, first 0.0152s, warm 0.22s, fd_grad 0.0998s
+finesse      fabry-perot      100   1 batch #0: import 1.02s, build 0.0094s, batch_first 1.18s, batch_loop 5.86s, batch_series 3.02s
+difo         fabry-perot      100   1 eager #1: import 0.128s, build 0.00663s, first 0.0386s, warm 0.0373s, grad_first 0.00504s, grad 0.0511s
+difo         fabry-perot      100   1 jit   #1: import 0.647s, build 0.173s, first 0.145s, warm 0.0951s, grad_first 0.197s, grad 0.0913s
+difo         fabry-perot      100   1 batch #1: import 0.128s, build 0.00665s, batch_first 0.151s, batch 2.05s, batch_grad_first 0.234s, batch_grad 2.12s
+difo         fabry-perot      100   1 batch-jax #1: import 0.65s, build 0.174s, batch_first 0.276s, batch 2.08s, batch_grad_first 0.527s, batch_grad 2.11s
+differometor fabry-perot      100   1 eager #1: import 0.692s, build 0.682s, first 8.75s, warm 2.43s
+differometor fabry-perot      100   1 jit   #1: import 0.625s, build 0.683s, first 1.9s, warm 0.14s, grad_first 5.17s, grad 0.238s
+differometor fabry-perot      100   1 batch #1: import 0.484s, build 0.679s, batch_first 2.55s, batch 2.19s, batch_grad_first 7.1s, batch_grad 5.49s
+finesse      fabry-perot      100   1 eager #1: import 1.01s, build 0.00907s, first 0.015s, warm 0.222s, fd_grad 0.0998s
+finesse      fabry-perot      100   1 batch #1: import 1.03s, build 0.00949s, batch_first 1.17s, batch_loop 5.8s, batch_series 2.96s
+difo         fabry-perot      100   1 eager #2: import 0.128s, build 0.00679s, first 0.0384s, warm 0.0371s, grad_first 0.0047s, grad 0.05s
+difo         fabry-perot      100   1 jit   #2: import 0.644s, build 0.171s, first 0.143s, warm 0.0969s, grad_first 0.197s, grad 0.0832s
+difo         fabry-perot      100   1 batch #2: import 0.127s, build 0.00611s, batch_first 0.148s, batch 2.03s, batch_grad_first 0.233s, batch_grad 2.11s
+difo         fabry-perot      100   1 batch-jax #2: import 0.642s, build 0.176s, batch_first 0.278s, batch 2.06s, batch_grad_first 0.524s, batch_grad 2.11s
+differometor fabry-perot      100   1 eager #2: import 0.484s, build 0.681s, first 8.72s, warm 2.44s
+differometor fabry-perot      100   1 jit   #2: import 0.48s, build 0.679s, first 1.85s, warm 0.142s, grad_first 5.24s, grad 0.245s
+differometor fabry-perot      100   1 batch #2: import 0.485s, build 0.684s, batch_first 2.61s, batch 2.25s, batch_grad_first 7.31s, batch_grad 5.42s
+finesse      fabry-perot      100   1 eager #2: import 1.02s, build 0.00918s, first 0.015s, warm 0.221s, fd_grad 0.0998s
+finesse      fabry-perot      100   1 batch #2: import 1.03s, build 0.0108s, batch_first 1.18s, batch_loop 5.81s, batch_series 2.99s
+difo         fabry-perot      100   1 eager #3: import 0.13s, build 0.00634s, first 0.0387s, warm 0.0365s, grad_first 0.00487s, grad 0.0502s
+difo         fabry-perot      100   1 jit   #3: import 0.583s, build 0.17s, first 0.136s, warm 0.0936s, grad_first 0.197s, grad 0.0821s
+difo         fabry-perot      100   1 batch #3: import 0.127s, build 0.00601s, batch_first 0.146s, batch 2.02s, batch_grad_first 0.233s, batch_grad 2.1s
+difo         fabry-perot      100   1 batch-jax #3: import 0.494s, build 0.179s, batch_first 0.271s, batch 2.1s, batch_grad_first 0.557s, batch_grad 2.16s
+differometor fabry-perot      100   1 eager #3: import 0.511s, build 0.705s, first 8.92s, warm 2.46s
+differometor fabry-perot      100   1 jit   #3: import 0.51s, build 0.704s, first 1.93s, warm 0.143s, grad_first 5.4s, grad 0.247s
+differometor fabry-perot      100   1 batch #3: import 0.489s, build 0.682s, batch_first 2.62s, batch 2.25s, batch_grad_first 7.48s, batch_grad 5.44s
+finesse      fabry-perot      100   1 eager #3: import 1.06s, build 0.00955s, first 0.0161s, warm 0.232s, fd_grad 0.105s
+finesse      fabry-perot      100   1 batch #3: import 1.05s, build 0.00932s, batch_first 1.2s, batch_loop 5.95s, batch_series 3.1s
+difo         fabry-perot      100   1 eager #4: import 0.134s, build 0.00669s, first 0.0406s, warm 0.0387s, grad_first 0.00532s, grad 0.0519s
+difo         fabry-perot      100   1 jit   #4: import 0.498s, build 0.18s, first 0.131s, warm 0.0996s, grad_first 0.201s, grad 0.0875s
+difo         fabry-perot      100   1 batch #4: import 0.133s, build 0.00661s, batch_first 0.155s, batch 2.05s, batch_grad_first 0.25s, batch_grad 2.24s
+difo         fabry-perot      100   1 batch-jax #4: import 0.496s, build 0.18s, batch_first 0.273s, batch 2.09s, batch_grad_first 0.537s, batch_grad 2.16s
+differometor fabry-perot      100   1 eager #4: import 0.506s, build 0.711s, first 9.01s, warm 2.47s
+differometor fabry-perot      100   1 jit   #4: import 0.518s, build 0.709s, first 1.91s, warm 0.141s, grad_first 5.38s, grad 0.243s
+differometor fabry-perot      100   1 batch #4: import 0.509s, build 0.708s, batch_first 2.65s, batch 2.23s, batch_grad_first 7.29s, batch_grad 5.56s
+finesse      fabry-perot      100   1 eager #4: import 1.06s, build 0.00986s, first 0.0148s, warm 0.23s, fd_grad 0.104s
+finesse      fabry-perot      100   1 batch #4: import 1.06s, build 0.00989s, batch_first 1.21s, batch_loop 6.04s, batch_series 3.12s
+difo         fabry-perot      100 all eager #0: import 0.138s, build 0.00673s, first 0.0421s, warm 0.0374s, grad_first 0.0056s, grad 0.0235s
+difo         fabry-perot      100 all jit   #0: import 0.508s, build 0.171s, first 0.128s, warm 0.0955s, grad_first 0.2s, grad 0.0827s
+difo         fabry-perot      100 all batch #0: import 0.135s, build 0.00649s, batch_first 0.0783s, batch 0.206s, batch_grad_first 0.0251s, batch_grad 0.608s
+difo         fabry-perot      100 all batch-jax #0: import 0.499s, build 0.17s, batch_first 0.183s, batch 0.288s, batch_grad_first 0.308s, batch_grad 0.527s
+differometor fabry-perot      100 all eager #0: import 0.543s, build 0.709s, first 9.06s, warm 2.5s
+differometor fabry-perot      100 all jit   #0: import 0.55s, build 0.701s, first 1.93s, warm 0.142s, grad_first 5.38s, grad 0.248s
+differometor fabry-perot      100 all batch #0: import 0.551s, build 0.711s, batch_first 2.71s, batch 2.29s, batch_grad_first 7.32s, batch_grad 5.54s
+finesse      fabry-perot      100 all eager #0: import 1.09s, build 0.00916s, first 0.0141s, warm 0.221s, fd_grad 0.1s
+finesse      fabry-perot      100 all batch #0: import 1.15s, build 0.00936s, batch_first 1.25s, batch_loop 6.08s, batch_series 3.18s, pool_start 3.02s, batch_pool 1.09s
+difo         fabry-perot      100 all eager #1: import 0.132s, build 0.00671s, first 0.0426s, warm 0.0374s, grad_first 0.0043s, grad 0.0235s
+difo         fabry-perot      100 all jit   #1: import 0.507s, build 0.168s, first 0.126s, warm 0.0946s, grad_first 0.201s, grad 0.0835s
+difo         fabry-perot      100 all batch #1: import 0.135s, build 0.00658s, batch_first 0.0778s, batch 0.204s, batch_grad_first 0.014s, batch_grad 0.341s
+difo         fabry-perot      100 all batch-jax #1: import 0.506s, build 0.172s, batch_first 0.188s, batch 0.272s, batch_grad_first 0.29s, batch_grad 0.546s
+differometor fabry-perot      100 all eager #1: import 0.541s, build 0.705s, first 9.05s, warm 2.49s
+differometor fabry-perot      100 all jit   #1: import 0.544s, build 0.7s, first 1.98s, warm 0.144s, grad_first 5.43s, grad 0.266s
+differometor fabry-perot      100 all batch #1: import 0.54s, build 0.703s, batch_first 2.7s, batch 2.41s, batch_grad_first 7.5s, batch_grad 5.59s
+finesse      fabry-perot      100 all eager #1: import 1.15s, build 0.00949s, first 0.0147s, warm 0.221s, fd_grad 0.0998s
+finesse      fabry-perot      100 all batch #1: import 1.09s, build 0.00902s, batch_first 1.19s, batch_loop 5.82s, batch_series 3.04s, pool_start 3.08s, batch_pool 1.18s
+difo         fabry-perot      100 all eager #2: import 0.133s, build 0.0065s, first 0.0423s, warm 0.0381s, grad_first 0.00406s, grad 0.023s
+difo         fabry-perot      100 all jit   #2: import 0.508s, build 0.169s, first 0.126s, warm 0.095s, grad_first 0.2s, grad 0.0841s
+difo         fabry-perot      100 all batch #2: import 0.133s, build 0.00646s, batch_first 0.0775s, batch 0.208s, batch_grad_first 0.0135s, batch_grad 0.35s
+difo         fabry-perot      100 all batch-jax #2: import 0.504s, build 0.17s, batch_first 0.182s, batch 0.273s, batch_grad_first 0.289s, batch_grad 0.509s
+differometor fabry-perot      100 all eager #2: import 0.518s, build 0.674s, first 8.65s, warm 2.43s
+differometor fabry-perot      100 all jit   #2: import 0.523s, build 0.68s, first 1.91s, warm 0.141s, grad_first 5.21s, grad 0.241s
+differometor fabry-perot      100 all batch #2: import 0.517s, build 0.69s, batch_first 2.66s, batch 2.29s, batch_grad_first 7.11s, batch_grad 5.51s
+finesse      fabry-perot      100 all eager #2: import 1.12s, build 0.00903s, first 0.0145s, warm 0.222s, fd_grad 0.101s
+finesse      fabry-perot      100 all batch #2: import 1.1s, build 0.00902s, batch_first 1.19s, batch_loop 5.85s, batch_series 3.09s, pool_start 3.26s, batch_pool 1.25s
+difo         fabry-perot      100 all eager #3: import 0.133s, build 0.00653s, first 0.0417s, warm 0.0379s, grad_first 0.00423s, grad 0.0232s
+difo         fabry-perot      100 all jit   #3: import 0.506s, build 0.171s, first 0.126s, warm 0.0956s, grad_first 0.2s, grad 0.0859s
+difo         fabry-perot      100 all batch #3: import 0.133s, build 0.00647s, batch_first 0.0791s, batch 0.212s, batch_grad_first 0.0135s, batch_grad 0.344s
+difo         fabry-perot      100 all batch-jax #3: import 0.503s, build 0.17s, batch_first 0.183s, batch 0.271s, batch_grad_first 0.288s, batch_grad 0.498s
+differometor fabry-perot      100 all eager #3: import 0.513s, build 0.678s, first 8.74s, warm 2.4s
+differometor fabry-perot      100 all jit   #3: import 0.525s, build 0.68s, first 1.87s, warm 0.14s, grad_first 5.35s, grad 0.263s
+differometor fabry-perot      100 all batch #3: import 0.522s, build 0.677s, batch_first 2.74s, batch 2.23s, batch_grad_first 7.28s, batch_grad 5.53s
+finesse      fabry-perot      100 all eager #3: import 1.1s, build 0.00909s, first 0.0144s, warm 0.223s, fd_grad 0.101s
+finesse      fabry-perot      100 all batch #3: import 1.09s, build 0.00895s, batch_first 1.19s, batch_loop 5.81s, batch_series 3.05s, pool_start 3.11s, batch_pool 1.17s
+difo         fabry-perot      100 all eager #4: import 0.144s, build 0.00668s, first 0.0412s, warm 0.0382s, grad_first 0.00407s, grad 0.0224s
+difo         fabry-perot      100 all jit   #4: import 0.501s, build 0.17s, first 0.126s, warm 0.0972s, grad_first 0.202s, grad 0.086s
+difo         fabry-perot      100 all batch #4: import 0.134s, build 0.0065s, batch_first 0.0771s, batch 0.201s, batch_grad_first 0.0153s, batch_grad 0.366s
+difo         fabry-perot      100 all batch-jax #4: import 0.502s, build 0.168s, batch_first 0.184s, batch 0.291s, batch_grad_first 0.312s, batch_grad 0.528s
+differometor fabry-perot      100 all eager #4: import 0.542s, build 0.704s, first 8.91s, warm 2.37s
+differometor fabry-perot      100 all jit   #4: import 0.524s, build 0.676s, first 1.93s, warm 0.135s, grad_first 5.33s, grad 0.254s
+differometor fabry-perot      100 all batch #4: import 0.522s, build 0.681s, batch_first 2.7s, batch 2.34s, batch_grad_first 7.21s, batch_grad 5.69s
+finesse      fabry-perot      100 all eager #4: import 1.12s, build 0.00913s, first 0.0146s, warm 0.224s, fd_grad 0.101s
+finesse      fabry-perot      100 all batch #4: import 1.08s, build 0.0092s, batch_first 1.19s, batch_loop 5.84s, batch_series 3.05s, pool_start 3.02s, batch_pool 1.22s
+difo         michelson        100   1 eager #0: import 0.128s, build 0.00677s, first 0.0396s, warm 0.0523s, grad_first 0.00583s, grad 0.0846s
+difo         michelson        100   1 jit   #0: import 0.466s, build 0.163s, first 0.127s, warm 0.111s, grad_first 0.202s, grad 0.115s
+difo         michelson        100   1 batch #0: import 0.128s, build 0.00668s, batch_first 0.224s, batch 2.08s, batch_grad_first 0.401s, batch_grad 2s
+difo         michelson        100   1 batch-jax #0: import 0.466s, build 0.164s, batch_first 0.343s, batch 2.07s, batch_grad_first 0.706s, batch_grad 2.21s
+differometor michelson        100   1 eager #0: import 0.482s, build 0.676s, first 7.91s, warm 2.31s
+differometor michelson        100   1 jit   #0: import 0.487s, build 0.68s, first 1.88s, warm 0.23s, grad_first 5.31s, grad 0.412s
+differometor michelson        100   1 batch #0: import 0.515s, build 0.702s, batch_first 2.95s, batch 3.76s, batch_grad_first 8.01s, batch_grad 9.4s
+finesse      michelson        100   1 eager #0: import 1.06s, build 0.0215s, first 0.0186s, warm 0.316s, fd_grad 0.239s
+finesse      michelson        100   1 batch #0: import 1.04s, build 0.02s, batch_first 1.64s, batch_loop 8.24s, batch_series 3.76s
+difo         michelson        100   1 eager #1: import 0.131s, build 0.00697s, first 0.0407s, warm 0.0561s, grad_first 0.00606s, grad 0.0892s
+difo         michelson        100   1 jit   #1: import 0.492s, build 0.169s, first 0.131s, warm 0.134s, grad_first 0.207s, grad 0.118s
+difo         michelson        100   1 batch #1: import 0.13s, build 0.00688s, batch_first 0.238s, batch 2.02s, batch_grad_first 0.42s, batch_grad 2.11s
+difo         michelson        100   1 batch-jax #1: import 0.491s, build 0.169s, batch_first 0.353s, batch 2.19s, batch_grad_first 0.734s, batch_grad 2.25s
+differometor michelson        100   1 eager #1: import 0.505s, build 0.705s, first 8.36s, warm 2.35s
+differometor michelson        100   1 jit   #1: import 0.517s, build 0.714s, first 1.97s, warm 0.222s, grad_first 5.34s, grad 0.387s
+differometor michelson        100   1 batch #1: import 0.498s, build 0.687s, batch_first 2.85s, batch 3.74s, batch_grad_first 7.9s, batch_grad 9.58s
+finesse      michelson        100   1 eager #1: import 1.04s, build 0.0206s, first 0.0186s, warm 0.305s, fd_grad 0.233s
+finesse      michelson        100   1 batch #1: import 1.03s, build 0.0208s, batch_first 1.61s, batch_loop 8.07s, batch_series 3.65s
+difo         michelson        100   1 eager #2: import 0.13s, build 0.00666s, first 0.0391s, warm 0.0525s, grad_first 0.00613s, grad 0.0836s
+difo         michelson        100   1 jit   #2: import 0.474s, build 0.165s, first 0.127s, warm 0.11s, grad_first 0.205s, grad 0.116s
+difo         michelson        100   1 batch #2: import 0.129s, build 0.00744s, batch_first 0.235s, batch 2.14s, batch_grad_first 0.418s, batch_grad 2.06s
+difo         michelson        100   1 batch-jax #2: import 0.491s, build 0.169s, batch_first 0.353s, batch 2.16s, batch_grad_first 0.73s, batch_grad 2.22s
+differometor michelson        100   1 eager #2: import 0.507s, build 0.7s, first 8.22s, warm 2.39s
+differometor michelson        100   1 jit   #2: import 0.494s, build 0.674s, first 1.81s, warm 0.203s, grad_first 5.5s, grad 0.316s
+differometor michelson        100   1 batch #2: import 0.511s, build 0.7s, batch_first 3.01s, batch 3.85s, batch_grad_first 8.12s, batch_grad 9.58s
+finesse      michelson        100   1 eager #2: import 1.01s, build 0.0203s, first 0.0192s, warm 0.306s, fd_grad 0.232s
+finesse      michelson        100   1 batch #2: import 1.01s, build 0.0192s, batch_first 1.6s, batch_loop 7.95s, batch_series 3.62s
+difo         michelson        100   1 eager #3: import 0.127s, build 0.00675s, first 0.0394s, warm 0.0524s, grad_first 0.00555s, grad 0.0829s
+difo         michelson        100   1 jit   #3: import 0.472s, build 0.161s, first 0.127s, warm 0.111s, grad_first 0.198s, grad 0.115s
+difo         michelson        100   1 batch #3: import 0.132s, build 0.00678s, batch_first 0.225s, batch 2.08s, batch_grad_first 0.401s, batch_grad 2.4s
+difo         michelson        100   1 batch-jax #3: import 0.465s, build 0.162s, batch_first 0.342s, batch 2.05s, batch_grad_first 0.736s, batch_grad 2.2s
+differometor michelson        100   1 eager #3: import 0.485s, build 0.674s, first 7.93s, warm 2.34s
+differometor michelson        100   1 jit   #3: import 0.489s, build 0.674s, first 1.8s, warm 0.227s, grad_first 5.31s, grad 0.397s
+differometor michelson        100   1 batch #3: import 0.508s, build 0.706s, batch_first 2.92s, batch 3.78s, batch_grad_first 8.14s, batch_grad 9.63s
+finesse      michelson        100   1 eager #3: import 1.05s, build 0.0199s, first 0.0186s, warm 0.315s, fd_grad 0.237s
+finesse      michelson        100   1 batch #3: import 1.04s, build 0.0205s, batch_first 1.65s, batch_loop 8.29s, batch_series 3.78s
+difo         michelson        100   1 eager #4: import 0.132s, build 0.00713s, first 0.0438s, warm 0.0559s, grad_first 0.00635s, grad 0.0883s
+difo         michelson        100   1 jit   #4: import 0.487s, build 0.167s, first 0.133s, warm 0.115s, grad_first 0.207s, grad 0.12s
+difo         michelson        100   1 batch #4: import 0.13s, build 0.00666s, batch_first 0.233s, batch 2.15s, batch_grad_first 0.416s, batch_grad 2.08s
+difo         michelson        100   1 batch-jax #4: import 0.488s, build 0.166s, batch_first 0.352s, batch 2.13s, batch_grad_first 0.737s, batch_grad 2.26s
+differometor michelson        100   1 eager #4: import 0.504s, build 0.704s, first 8.17s, warm 2.42s
+differometor michelson        100   1 jit   #4: import 0.503s, build 0.708s, first 1.86s, warm 0.216s, grad_first 5.41s, grad 0.38s
+differometor michelson        100   1 batch #4: import 0.514s, build 0.711s, batch_first 2.95s, batch 3.83s, batch_grad_first 8.39s, batch_grad 9.7s
+finesse      michelson        100   1 eager #4: import 1.05s, build 0.0203s, first 0.0189s, warm 0.317s, fd_grad 0.238s
+finesse      michelson        100   1 batch #4: import 1.04s, build 0.0199s, batch_first 1.65s, batch_loop 8.29s, batch_series 3.75s
+difo         michelson        100 all eager #0: import 0.142s, build 0.00731s, first 0.0433s, warm 0.053s, grad_first 0.00408s, grad 0.0356s
+difo         michelson        100 all jit   #0: import 0.509s, build 0.161s, first 0.126s, warm 0.11s, grad_first 0.199s, grad 0.117s
+difo         michelson        100 all batch #0: import 0.133s, build 0.00693s, batch_first 0.0895s, batch 0.311s, batch_grad_first 0.0224s, batch_grad 0.564s
+difo         michelson        100 all batch-jax #0: import 0.5s, build 0.162s, batch_first 0.203s, batch 0.393s, batch_grad_first 0.325s, batch_grad 0.784s
+differometor michelson        100 all eager #0: import 0.528s, build 0.67s, first 7.96s, warm 2.53s
+differometor michelson        100 all jit   #0: import 0.521s, build 0.673s, first 1.85s, warm 0.233s, grad_first 5.54s, grad 0.375s
+differometor michelson        100 all batch #0: import 0.519s, build 0.673s, batch_first 2.91s, batch 3.72s, batch_grad_first 8.09s, batch_grad 9.68s
+finesse      michelson        100 all eager #0: import 1.11s, build 0.0192s, first 0.0182s, warm 0.302s, fd_grad 0.23s
+finesse      michelson        100 all batch #0: import 1.11s, build 0.0195s, batch_first 1.63s, batch_loop 8.12s, batch_series 3.7s, pool_start 3.06s, batch_pool 1.64s
+difo         michelson        100 all eager #1: import 0.141s, build 0.00709s, first 0.0417s, warm 0.0534s, grad_first 0.0039s, grad 0.0351s
+difo         michelson        100 all jit   #1: import 0.505s, build 0.164s, first 0.127s, warm 0.111s, grad_first 0.197s, grad 0.117s
+difo         michelson        100 all batch #1: import 0.134s, build 0.007s, batch_first 0.0889s, batch 0.312s, batch_grad_first 0.0221s, batch_grad 0.55s
+difo         michelson        100 all batch-jax #1: import 0.502s, build 0.162s, batch_first 0.201s, batch 0.406s, batch_grad_first 0.322s, batch_grad 0.813s
+differometor michelson        100 all eager #1: import 0.515s, build 0.671s, first 8.12s, warm 2.35s
+differometor michelson        100 all jit   #1: import 0.529s, build 0.674s, first 1.86s, warm 0.218s, grad_first 5.21s, grad 0.423s
+differometor michelson        100 all batch #1: import 0.523s, build 0.679s, batch_first 2.95s, batch 3.76s, batch_grad_first 8s, batch_grad 9.78s
+finesse      michelson        100 all eager #1: import 1.13s, build 0.0201s, first 0.0183s, warm 0.315s, fd_grad 0.24s
+finesse      michelson        100 all batch #1: import 1.13s, build 0.0205s, batch_first 1.67s, batch_loop 8.29s, batch_series 3.71s, pool_start 3.14s, batch_pool 1.41s
+difo         michelson        100 all eager #2: import 0.135s, build 0.007s, first 0.0428s, warm 0.0534s, grad_first 0.00429s, grad 0.0353s
+difo         michelson        100 all jit   #2: import 0.5s, build 0.159s, first 0.128s, warm 0.109s, grad_first 0.201s, grad 0.116s
+difo         michelson        100 all batch #2: import 0.134s, build 0.00702s, batch_first 0.0888s, batch 0.311s, batch_grad_first 0.0221s, batch_grad 0.547s
+difo         michelson        100 all batch-jax #2: import 0.501s, build 0.161s, batch_first 0.199s, batch 0.394s, batch_grad_first 0.323s, batch_grad 0.8s
+differometor michelson        100 all eager #2: import 0.524s, build 0.681s, first 8.02s, warm 2.35s
+differometor michelson        100 all jit   #2: import 0.524s, build 0.675s, first 1.9s, warm 0.221s, grad_first 5.24s, grad 0.355s
+differometor michelson        100 all batch #2: import 0.515s, build 0.67s, batch_first 2.91s, batch 3.92s, batch_grad_first 7.97s, batch_grad 9.49s
+finesse      michelson        100 all eager #2: import 1.14s, build 0.02s, first 0.0181s, warm 0.305s, fd_grad 0.232s
+finesse      michelson        100 all batch #2: import 1.15s, build 0.0206s, batch_first 1.84s, batch_loop 9.11s, batch_series 4.54s, pool_start 3.12s, batch_pool 1.3s
+difo         michelson        100 all eager #3: import 0.137s, build 0.0073s, first 0.0435s, warm 0.0543s, grad_first 0.00385s, grad 0.0357s
+difo         michelson        100 all jit   #3: import 0.522s, build 0.163s, first 0.13s, warm 0.111s, grad_first 0.198s, grad 0.117s
+difo         michelson        100 all batch #3: import 0.134s, build 0.00699s, batch_first 0.0895s, batch 0.316s, batch_grad_first 0.0229s, batch_grad 0.577s
+difo         michelson        100 all batch-jax #3: import 0.518s, build 0.17s, batch_first 0.206s, batch 0.416s, batch_grad_first 0.332s, batch_grad 0.764s
+differometor michelson        100 all eager #3: import 0.581s, build 0.697s, first 8.17s, warm 2.57s
+differometor michelson        100 all jit   #3: import 0.522s, build 0.67s, first 1.89s, warm 0.227s, grad_first 5.26s, grad 0.381s
+differometor michelson        100 all batch #3: import 0.517s, build 0.672s, batch_first 2.9s, batch 4s, batch_grad_first 7.94s, batch_grad 9.76s
+finesse      michelson        100 all eager #3: import 1.12s, build 0.0191s, first 0.0175s, warm 0.305s, fd_grad 0.232s
+finesse      michelson        100 all batch #3: import 1.1s, build 0.0196s, batch_first 1.62s, batch_loop 8.01s, batch_series 3.69s, pool_start 3.05s, batch_pool 1.62s
+difo         michelson        100 all eager #4: import 0.143s, build 0.00719s, first 0.0424s, warm 0.0532s, grad_first 0.00426s, grad 0.0356s
+difo         michelson        100 all jit   #4: import 0.499s, build 0.161s, first 0.127s, warm 0.111s, grad_first 0.201s, grad 0.116s
+difo         michelson        100 all batch #4: import 0.134s, build 0.00694s, batch_first 0.098s, batch 0.374s, batch_grad_first 0.0224s, batch_grad 0.561s
+difo         michelson        100 all batch-jax #4: import 0.5s, build 0.165s, batch_first 0.2s, batch 0.401s, batch_grad_first 0.324s, batch_grad 0.978s
+differometor michelson        100 all eager #4: import 0.514s, build 0.672s, first 7.94s, warm 2.32s
+differometor michelson        100 all jit   #4: import 0.516s, build 0.68s, first 1.89s, warm 0.208s, grad_first 5.27s, grad 0.345s
+differometor michelson        100 all batch #4: import 0.518s, build 0.671s, batch_first 2.9s, batch 3.85s, batch_grad_first 7.99s, batch_grad 9.76s
+finesse      michelson        100 all eager #4: import 1.17s, build 0.0195s, first 0.0177s, warm 0.306s, fd_grad 0.246s
+finesse      michelson        100 all batch #4: import 1.12s, build 0.0192s, batch_first 1.62s, batch_loop 8.07s, batch_series 3.66s, pool_start 3.12s, batch_pool 1.4s
+difo         aligo-am         100   1 eager #0: import 0.131s, build 0.00723s, first 0.0418s, warm 0.0825s, grad_first 0.00857s, grad 0.148s
+difo         aligo-am         100   1 jit   #0: import 0.466s, build 0.211s, first 0.141s, warm 0.15s, grad_first 0.229s, grad 0.188s
+difo         aligo-am         100   1 batch #0: import 0.142s, build 0.00765s, batch_first 0.371s, batch 2.22s, batch_grad_first 0.709s, batch_grad 3.56s
+difo         aligo-am         100   1 batch-jax #0: import 0.464s, build 0.209s, batch_first 0.498s, batch 2.04s, batch_grad_first 1.18s, batch_grad 4.41s
+differometor aligo-am         100   1 eager #0: import 0.477s, build 0.687s, first 8.32s, warm 2.34s
+differometor aligo-am         100   1 jit   #0: import 0.48s, build 0.692s, first 2.16s, warm 0.601s, grad_first 5.89s, grad 1.07s
+differometor aligo-am         100   1 batch #0: import 0.481s, build 0.691s, batch_first 5.07s, batch 13.3s, batch_grad_first 11.7s, batch_grad 28.4s
+finesse      aligo-am         100   1 eager #0: import 1.05s, build 0.0334s, first 0.0345s, warm 0.685s, fd_grad 1.2s
+finesse      aligo-am         100   1 batch #0: import 1.04s, build 0.0323s, batch_first 3.3s, batch_loop 16.6s, batch_series 0.442s
+difo         aligo-am         100   1 eager #1: import 0.129s, build 0.0078s, first 0.0436s, warm 0.0881s, grad_first 0.00946s, grad 0.155s
+difo         aligo-am         100   1 jit   #1: import 0.485s, build 0.214s, first 0.146s, warm 0.153s, grad_first 0.231s, grad 0.196s
+difo         aligo-am         100   1 batch #1: import 0.129s, build 0.00786s, batch_first 0.391s, batch 2.03s, batch_grad_first 0.752s, batch_grad 3.77s
+difo         aligo-am         100   1 batch-jax #1: import 0.483s, build 0.216s, batch_first 0.509s, batch 2.16s, batch_grad_first 1.25s, batch_grad 4.55s
+differometor aligo-am         100   1 eager #1: import 0.509s, build 0.726s, first 8.76s, warm 2.38s
+differometor aligo-am         100   1 jit   #1: import 0.501s, build 0.721s, first 2.22s, warm 0.611s, grad_first 5.88s, grad 1.1s
+differometor aligo-am         100   1 batch #1: import 0.499s, build 0.714s, batch_first 5.27s, batch 14s, batch_grad_first 11.4s, batch_grad 26.7s
+finesse      aligo-am         100   1 eager #1: import 1.04s, build 0.0314s, first 0.0287s, warm 0.681s, fd_grad 1.19s
+finesse      aligo-am         100   1 batch #1: import 1.03s, build 0.033s, batch_first 3.3s, batch_loop 16.7s, batch_series 0.433s
+difo         aligo-am         100   1 eager #2: import 0.129s, build 0.00748s, first 0.0412s, warm 0.0871s, grad_first 0.00904s, grad 0.154s
+difo         aligo-am         100   1 jit   #2: import 0.471s, build 0.208s, first 0.142s, warm 0.15s, grad_first 0.243s, grad 0.191s
+difo         aligo-am         100   1 batch #2: import 0.13s, build 0.00777s, batch_first 0.37s, batch 2.22s, batch_grad_first 0.708s, batch_grad 3.54s
+difo         aligo-am         100   1 batch-jax #2: import 0.463s, build 0.209s, batch_first 0.488s, batch 2.04s, batch_grad_first 1.19s, batch_grad 4.4s
+differometor aligo-am         100   1 eager #2: import 0.482s, build 0.697s, first 8.41s, warm 2.33s
+differometor aligo-am         100   1 jit   #2: import 0.478s, build 0.689s, first 2.24s, warm 0.616s, grad_first 5.86s, grad 1.08s
+differometor aligo-am         100   1 batch #2: import 0.477s, build 0.687s, batch_first 6.28s, batch 13.3s, batch_grad_first 11.8s, batch_grad 27.3s
+finesse      aligo-am         100   1 eager #2: import 1.02s, build 0.0319s, first 0.0294s, warm 0.662s, fd_grad 1.16s
+finesse      aligo-am         100   1 batch #2: import 1.01s, build 0.0305s, batch_first 3.18s, batch_loop 15.9s, batch_series 0.417s
+difo         aligo-am         100   1 eager #3: import 0.129s, build 0.00813s, first 0.0417s, warm 0.0821s, grad_first 0.00877s, grad 0.146s
+difo         aligo-am         100   1 jit   #3: import 0.458s, build 0.209s, first 0.14s, warm 0.149s, grad_first 0.23s, grad 0.19s
+difo         aligo-am         100   1 batch #3: import 0.128s, build 0.00812s, batch_first 0.372s, batch 2.25s, batch_grad_first 0.71s, batch_grad 3.54s
+difo         aligo-am         100   1 batch-jax #3: import 0.459s, build 0.206s, batch_first 0.49s, batch 2.03s, batch_grad_first 1.23s, batch_grad 4.34s
+differometor aligo-am         100   1 eager #3: import 0.477s, build 0.687s, first 8.3s, warm 2.36s
+differometor aligo-am         100   1 jit   #3: import 0.476s, build 0.69s, first 2.1s, warm 0.618s, grad_first 5.64s, grad 1.08s
+differometor aligo-am         100   1 batch #3: import 0.473s, build 0.696s, batch_first 5.09s, batch 13.4s, batch_grad_first 11.7s, batch_grad 26.8s
+finesse      aligo-am         100   1 eager #3: import 1.02s, build 0.0319s, first 0.0291s, warm 0.662s, fd_grad 1.16s
+finesse      aligo-am         100   1 batch #3: import 1.02s, build 0.0327s, batch_first 3.19s, batch_loop 16s, batch_series 0.419s
+difo         aligo-am         100   1 eager #4: import 0.127s, build 0.00757s, first 0.0394s, warm 0.0825s, grad_first 0.0085s, grad 0.145s
+difo         aligo-am         100   1 jit   #4: import 0.458s, build 0.208s, first 0.139s, warm 0.149s, grad_first 0.229s, grad 0.19s
+difo         aligo-am         100   1 batch #4: import 0.125s, build 0.00758s, batch_first 0.364s, batch 2.21s, batch_grad_first 0.711s, batch_grad 3.55s
+difo         aligo-am         100   1 batch-jax #4: import 0.464s, build 0.208s, batch_first 0.491s, batch 2.09s, batch_grad_first 1.19s, batch_grad 4.56s
+differometor aligo-am         100   1 eager #4: import 0.476s, build 0.691s, first 8.26s, warm 2.34s
+differometor aligo-am         100   1 jit   #4: import 0.484s, build 0.696s, first 2.14s, warm 0.608s, grad_first 5.73s, grad 1.08s
+differometor aligo-am         100   1 batch #4: import 0.475s, build 0.686s, batch_first 5.17s, batch 13.7s, batch_grad_first 11.7s, batch_grad 27.6s
+finesse      aligo-am         100   1 eager #4: import 1.06s, build 0.0325s, first 0.0295s, warm 0.686s, fd_grad 1.21s
+finesse      aligo-am         100   1 batch #4: import 1.07s, build 0.0323s, batch_first 3.33s, batch_loop 16.7s, batch_series 0.433s
+difo         aligo-am         100 all eager #0: import 0.146s, build 0.00836s, first 0.0424s, warm 0.0827s, grad_first 0.00505s, grad 0.0637s
+difo         aligo-am         100 all jit   #0: import 0.5s, build 0.209s, first 0.141s, warm 0.149s, grad_first 0.227s, grad 0.189s
+difo         aligo-am         100 all batch #0: import 0.22s, build 0.00762s, batch_first 0.087s, batch 0.508s, batch_grad_first 0.037s, batch_grad 0.925s
+difo         aligo-am         100 all batch-jax #0: import 0.522s, build 0.211s, batch_first 0.238s, batch 0.65s, batch_grad_first 0.408s, batch_grad 1.58s
+differometor aligo-am         100 all eager #0: import 0.535s, build 0.726s, first 8.74s, warm 2.38s
+differometor aligo-am         100 all jit   #0: import 0.533s, build 0.728s, first 2.23s, warm 0.612s, grad_first 5.91s, grad 1.11s
+differometor aligo-am         100 all batch #0: import 0.525s, build 0.707s, batch_first 5.06s, batch 14.6s, batch_grad_first 11.7s, batch_grad 27.4s
+finesse      aligo-am         100 all eager #0: import 1.1s, build 0.0302s, first 0.0281s, warm 0.657s, fd_grad 1.16s
+finesse      aligo-am         100 all batch #0: import 1.09s, build 0.0307s, batch_first 3.21s, batch_loop 16.2s, batch_series 0.42s, pool_start 3.41s, batch_pool 2.29s
+difo         aligo-am         100 all eager #1: import 0.133s, build 0.00834s, first 0.0449s, warm 0.0841s, grad_first 0.00533s, grad 0.0651s
+difo         aligo-am         100 all jit   #1: import 0.501s, build 0.212s, first 0.142s, warm 0.148s, grad_first 0.228s, grad 0.188s
+difo         aligo-am         100 all batch #1: import 0.134s, build 0.00817s, batch_first 0.0902s, batch 0.511s, batch_grad_first 0.0362s, batch_grad 0.916s
+difo         aligo-am         100 all batch-jax #1: import 0.497s, build 0.206s, batch_first 0.239s, batch 0.653s, batch_grad_first 0.413s, batch_grad 1.6s
+differometor aligo-am         100 all eager #1: import 0.533s, build 0.713s, first 8.6s, warm 2.31s
+differometor aligo-am         100 all jit   #1: import 0.521s, build 0.691s, first 2.22s, warm 0.597s, grad_first 5.58s, grad 1.07s
+differometor aligo-am         100 all batch #1: import 0.514s, build 0.691s, batch_first 5.12s, batch 13.7s, batch_grad_first 11.7s, batch_grad 27.2s
+finesse      aligo-am         100 all eager #1: import 1.14s, build 0.0322s, first 0.0288s, warm 0.682s, fd_grad 1.21s
+finesse      aligo-am         100 all batch #1: import 1.11s, build 0.0304s, batch_first 3.16s, batch_loop 15.9s, batch_series 0.414s, pool_start 3.26s, batch_pool 2.3s
+difo         aligo-am         100 all eager #2: import 0.133s, build 0.0081s, first 0.0443s, warm 0.0826s, grad_first 0.00529s, grad 0.0639s
+difo         aligo-am         100 all jit   #2: import 0.495s, build 0.205s, first 0.146s, warm 0.148s, grad_first 0.225s, grad 0.191s
+difo         aligo-am         100 all batch #2: import 0.133s, build 0.00843s, batch_first 0.0877s, batch 0.518s, batch_grad_first 0.0368s, batch_grad 0.917s
+difo         aligo-am         100 all batch-jax #2: import 0.499s, build 0.207s, batch_first 0.236s, batch 0.621s, batch_grad_first 0.395s, batch_grad 1.5s
+differometor aligo-am         100 all eager #2: import 0.52s, build 0.699s, first 8.44s, warm 2.39s
+differometor aligo-am         100 all jit   #2: import 0.512s, build 0.691s, first 2.18s, warm 0.603s, grad_first 5.66s, grad 1.08s
+differometor aligo-am         100 all batch #2: import 0.517s, build 0.69s, batch_first 5.21s, batch 13.4s, batch_grad_first 11.6s, batch_grad 28.1s
+finesse      aligo-am         100 all eager #2: import 1.09s, build 0.0306s, first 0.0283s, warm 0.663s, fd_grad 1.17s
+finesse      aligo-am         100 all batch #2: import 1.08s, build 0.0303s, batch_first 3.17s, batch_loop 15.9s, batch_series 0.411s, pool_start 3.27s, batch_pool 2.11s
+difo         aligo-am         100 all eager #3: import 0.135s, build 0.0085s, first 0.0447s, warm 0.0845s, grad_first 0.00509s, grad 0.0659s
+difo         aligo-am         100 all jit   #3: import 0.496s, build 0.213s, first 0.14s, warm 0.151s, grad_first 0.227s, grad 0.19s
+difo         aligo-am         100 all batch #3: import 0.244s, build 0.00755s, batch_first 0.0826s, batch 0.51s, batch_grad_first 0.0367s, batch_grad 0.921s
+difo         aligo-am         100 all batch-jax #3: import 0.531s, build 0.207s, batch_first 0.237s, batch 0.636s, batch_grad_first 0.394s, batch_grad 1.49s
+differometor aligo-am         100 all eager #3: import 0.514s, build 0.692s, first 8.43s, warm 2.32s
+differometor aligo-am         100 all jit   #3: import 0.512s, build 0.69s, first 2.25s, warm 0.598s, grad_first 5.89s, grad 1.1s
+differometor aligo-am         100 all batch #3: import 0.532s, build 0.726s, batch_first 5.19s, batch 13.2s, batch_grad_first 11.7s, batch_grad 26.9s
+finesse      aligo-am         100 all eager #3: import 1.15s, build 0.0316s, first 0.0297s, warm 0.688s, fd_grad 1.22s
+finesse      aligo-am         100 all batch #3: import 1.14s, build 0.0318s, batch_first 3.3s, batch_loop 16.7s, batch_series 0.433s, pool_start 3.4s, batch_pool 2.1s
+difo         aligo-am         100 all eager #4: import 0.142s, build 0.00832s, first 0.0438s, warm 0.0844s, grad_first 0.00549s, grad 0.0653s
+difo         aligo-am         100 all jit   #4: import 0.508s, build 0.211s, first 0.141s, warm 0.15s, grad_first 0.235s, grad 0.201s
+difo         aligo-am         100 all batch #4: import 0.141s, build 0.00835s, batch_first 0.0966s, batch 0.573s, batch_grad_first 0.0364s, batch_grad 0.935s
+difo         aligo-am         100 all batch-jax #4: import 0.501s, build 0.209s, batch_first 0.238s, batch 0.638s, batch_grad_first 0.398s, batch_grad 1.6s
+differometor aligo-am         100 all eager #4: import 0.578s, build 0.715s, first 8.63s, warm 2.38s
+differometor aligo-am         100 all jit   #4: import 0.534s, build 0.726s, first 2.24s, warm 0.622s, grad_first 5.87s, grad 1.09s
+differometor aligo-am         100 all batch #4: import 0.533s, build 0.723s, batch_first 5.12s, batch 13.5s, batch_grad_first 11.8s, batch_grad 27.3s
+finesse      aligo-am         100 all eager #4: import 1.12s, build 0.0308s, first 0.0287s, warm 0.66s, fd_grad 1.17s
+finesse      aligo-am         100 all batch #4: import 1.07s, build 0.0307s, batch_first 3.2s, batch_loop 16.1s, batch_series 0.426s, pool_start 3.22s, batch_pool 2.18s
+difo         voyager-am       100   1 eager #0: import 0.134s, build 0.00925s, first 0.0465s, warm 0.139s, grad_first 0.0169s, grad 0.264s
+difo         voyager-am       100   1 jit   #0: import 0.487s, build 0.243s, first 0.148s, warm 0.209s, grad_first 0.25s, grad 0.313s
+difo         voyager-am       100   1 batch #0: import 0.127s, build 0.00915s, batch_first 0.661s, batch 3.02s, batch_grad_first 1.33s, batch_grad 6.64s
+difo         voyager-am       100   1 batch-jax #0: import 0.488s, build 0.241s, batch_first 0.804s, batch 3.19s, batch_grad_first 2.14s, batch_grad 8.91s
+differometor voyager-am       100   1 eager #0: import 0.512s, build 0.758s, first 9.41s, warm 2.75s
+differometor voyager-am       100   1 jit   #0: import 0.5s, build 0.744s, first 2.33s, warm 2.16s, grad_first 5.66s, grad 2.17s
+differometor voyager-am       100   1 batch #0: exceeded the 24 GB memory cap
+finesse      voyager-am       100   1 eager #0: import 1.05s, build 0.0521s, first 0.0442s, warm 1.21s, fd_grad 3.45s
+finesse      voyager-am       100   1 batch #0: import 1.04s, build 0.0501s, batch_first 5.79s, batch_loop 29s, batch_series 0.975s
+difo         voyager-am       100   1 eager #1: import 0.133s, build 0.00921s, first 0.0482s, warm 0.142s, grad_first 0.0174s, grad 0.268s
+difo         voyager-am       100   1 jit   #1: import 0.492s, build 0.242s, first 0.148s, warm 0.21s, grad_first 0.247s, grad 0.332s
+difo         voyager-am       100   1 batch #1: import 0.13s, build 0.00921s, batch_first 0.666s, batch 3.04s, batch_grad_first 1.34s, batch_grad 6.67s
+difo         voyager-am       100   1 batch-jax #1: import 0.49s, build 0.244s, batch_first 0.789s, batch 3.2s, batch_grad_first 2.15s, batch_grad 8.89s
+differometor voyager-am       100   1 eager #1: import 0.495s, build 0.742s, first 9.44s, warm 2.76s
+differometor voyager-am       100   1 jit   #1: import 0.498s, build 0.747s, first 2.36s, warm 2.14s, grad_first 5.64s, grad 2.17s
+finesse      voyager-am       100   1 eager #1: import 1.03s, build 0.0502s, first 0.043s, warm 1.17s, fd_grad 3.32s
+finesse      voyager-am       100   1 batch #1: import 1.02s, build 0.0509s, batch_first 5.65s, batch_loop 28.1s, batch_series 0.934s
+difo         voyager-am       100   1 eager #2: import 0.131s, build 0.00942s, first 0.0467s, warm 0.136s, grad_first 0.0158s, grad 0.255s
+difo         voyager-am       100   1 jit   #2: import 0.471s, build 0.233s, first 0.143s, warm 0.2s, grad_first 0.244s, grad 0.306s
+difo         voyager-am       100   1 batch #2: import 0.127s, build 0.00927s, batch_first 0.623s, batch 2.84s, batch_grad_first 1.25s, batch_grad 6.23s
+difo         voyager-am       100   1 batch-jax #2: import 0.462s, build 0.235s, batch_first 0.771s, batch 3.06s, batch_grad_first 2.14s, batch_grad 8.53s
+differometor voyager-am       100   1 eager #2: import 0.482s, build 0.713s, first 9.18s, warm 2.74s
+differometor voyager-am       100   1 jit   #2: import 0.486s, build 0.709s, first 2.38s, warm 2.17s, grad_first 5.79s, grad 2.19s
+finesse      voyager-am       100   1 eager #2: import 1.05s, build 0.0509s, first 0.0441s, warm 1.21s, fd_grad 3.42s
+finesse      voyager-am       100   1 batch #2: import 1.04s, build 0.0501s, batch_first 5.81s, batch_loop 29s, batch_series 1s
+difo         voyager-am       100   1 eager #3: import 0.135s, build 0.00963s, first 0.0472s, warm 0.14s, grad_first 0.0171s, grad 0.268s
+difo         voyager-am       100   1 jit   #3: import 0.486s, build 0.242s, first 0.148s, warm 0.215s, grad_first 0.245s, grad 0.32s
+difo         voyager-am       100   1 batch #3: import 0.128s, build 0.00991s, batch_first 0.657s, batch 2.92s, batch_grad_first 1.3s, batch_grad 6.51s
+difo         voyager-am       100   1 batch-jax #3: import 0.481s, build 0.241s, batch_first 0.794s, batch 3.18s, batch_grad_first 2.13s, batch_grad 8.95s
+differometor voyager-am       100   1 eager #3: import 0.506s, build 0.75s, first 9.53s, warm 2.82s
+differometor voyager-am       100   1 jit   #3: import 0.508s, build 0.747s, first 2.34s, warm 2.15s, grad_first 5.69s, grad 2.14s
+finesse      voyager-am       100   1 eager #3: import 1.02s, build 0.0505s, first 0.0422s, warm 1.17s, fd_grad 3.33s
+finesse      voyager-am       100   1 batch #3: import 1.01s, build 0.0502s, batch_first 5.58s, batch_loop 27.9s, batch_series 0.929s
+difo         voyager-am       100   1 eager #4: import 0.13s, build 0.00953s, first 0.0446s, warm 0.136s, grad_first 0.0158s, grad 0.257s
+difo         voyager-am       100   1 jit   #4: import 0.467s, build 0.232s, first 0.14s, warm 0.202s, grad_first 0.24s, grad 0.306s
+difo         voyager-am       100   1 batch #4: import 0.126s, build 0.00902s, batch_first 0.62s, batch 2.85s, batch_grad_first 1.24s, batch_grad 6.21s
+difo         voyager-am       100   1 batch-jax #4: import 0.459s, build 0.23s, batch_first 0.759s, batch 3.05s, batch_grad_first 2.03s, batch_grad 8.49s
+differometor voyager-am       100   1 eager #4: import 0.48s, build 0.717s, first 9.21s, warm 2.74s
+differometor voyager-am       100   1 jit   #4: import 0.474s, build 0.711s, first 2.32s, warm 2.1s, grad_first 5.6s, grad 2.07s
+finesse      voyager-am       100   1 eager #4: import 1.05s, build 0.0517s, first 0.0435s, warm 1.21s, fd_grad 3.43s
+finesse      voyager-am       100   1 batch #4: import 1.04s, build 0.0512s, batch_first 5.84s, batch_loop 28.9s, batch_series 0.97s
+difo         voyager-am       100 all eager #0: import 0.142s, build 0.0107s, first 0.0476s, warm 0.133s, grad_first 0.0075s, grad 0.107s
+difo         voyager-am       100 all jit   #0: import 0.497s, build 0.231s, first 0.141s, warm 0.204s, grad_first 0.241s, grad 0.302s
+difo         voyager-am       100 all batch #0: import 0.133s, build 0.00995s, batch_first 0.114s, batch 0.906s, batch_grad_first 0.0629s, batch_grad 1.55s
+difo         voyager-am       100 all batch-jax #0: import 0.496s, build 0.232s, batch_first 0.29s, batch 1.04s, batch_grad_first 0.48s, batch_grad 2.1s
+differometor voyager-am       100 all eager #0: import 0.511s, build 0.714s, first 10.6s, warm 7.4s
+differometor voyager-am       100 all jit   #0: import 0.512s, build 0.709s, first 3.9s, warm 9.03s, grad_first 7.36s, grad 8.1s
+differometor voyager-am       100 all batch #0: exceeded the 24 GB memory cap
+finesse      voyager-am       100 all eager #0: import 1.15s, build 0.0478s, first 0.0416s, warm 1.18s, fd_grad 3.27s
+finesse      voyager-am       100 all batch #0: import 1.14s, build 0.0486s, batch_first 5.6s, batch_loop 27.9s, batch_series 0.966s, pool_start 3.46s, batch_pool 2.3s
+difo         voyager-am       100 all eager #1: import 0.242s, build 0.00939s, first 0.0492s, warm 0.139s, grad_first 0.00822s, grad 0.108s
+difo         voyager-am       100 all jit   #1: import 0.539s, build 0.227s, first 0.142s, warm 0.205s, grad_first 0.251s, grad 0.301s
+difo         voyager-am       100 all batch #1: import 0.254s, build 0.00923s, batch_first 0.117s, batch 0.937s, batch_grad_first 0.0649s, batch_grad 1.57s
+difo         voyager-am       100 all batch-jax #1: import 0.568s, build 0.249s, batch_first 0.302s, batch 1.06s, batch_grad_first 0.508s, batch_grad 2.09s
+differometor voyager-am       100 all eager #1: import 0.513s, build 0.712s, first 10.7s, warm 7.75s
+differometor voyager-am       100 all jit   #1: import 0.586s, build 0.739s, first 4.79s, warm 8.25s, grad_first 8.18s, grad 8.95s
+finesse      voyager-am       100 all eager #1: import 1.13s, build 0.048s, first 0.0419s, warm 1.19s, fd_grad 3.27s
+finesse      voyager-am       100 all batch #1: import 1.15s, build 0.049s, batch_first 5.62s, batch_loop 28s, batch_series 0.923s, pool_start 3.92s, batch_pool 2.38s
+difo         voyager-am       100 all eager #2: import 0.151s, build 0.0108s, first 0.0493s, warm 0.141s, grad_first 0.00807s, grad 0.11s
+difo         voyager-am       100 all jit   #2: import 0.553s, build 0.228s, first 0.142s, warm 0.203s, grad_first 0.248s, grad 0.302s
+difo         voyager-am       100 all batch #2: import 0.244s, build 0.00946s, batch_first 0.116s, batch 0.929s, batch_grad_first 0.063s, batch_grad 1.57s
+difo         voyager-am       100 all batch-jax #2: import 0.542s, build 0.229s, batch_first 0.32s, batch 1.06s, batch_grad_first 0.517s, batch_grad 2.08s
+differometor voyager-am       100 all eager #2: import 0.577s, build 0.706s, first 10.5s, warm 7.67s
+differometor voyager-am       100 all jit   #2: import 0.548s, build 0.718s, first 4.31s, warm 8.85s, grad_first 7.46s, grad 9.33s
+finesse      voyager-am       100 all eager #2: import 1.14s, build 0.0482s, first 0.0423s, warm 1.24s, fd_grad 3.28s
+finesse      voyager-am       100 all batch #2: import 1.24s, build 0.0499s, batch_first 5.66s, batch_loop 28.1s, batch_series 0.928s, pool_start 3.55s, batch_pool 2.37s
+difo         voyager-am       100 all eager #3: import 0.247s, build 0.00971s, first 0.045s, warm 0.134s, grad_first 0.00927s, grad 0.11s
+difo         voyager-am       100 all jit   #3: import 0.58s, build 0.229s, first 0.147s, warm 0.206s, grad_first 0.27s, grad 0.299s
+difo         voyager-am       100 all batch #3: import 0.238s, build 0.0095s, batch_first 0.114s, batch 0.911s, batch_grad_first 0.0707s, batch_grad 1.56s
+difo         voyager-am       100 all batch-jax #3: import 0.549s, build 0.229s, batch_first 0.31s, batch 1.1s, batch_grad_first 0.502s, batch_grad 2.11s
+differometor voyager-am       100 all eager #3: import 0.511s, build 0.707s, first 10.6s, warm 9.23s
+differometor voyager-am       100 all jit   #3: import 0.58s, build 0.759s, first 4.07s, warm 9.73s, grad_first 7.54s, grad 11.4s
+finesse      voyager-am       100 all eager #3: import 1.25s, build 0.0518s, first 0.0444s, warm 1.21s, fd_grad 3.31s
+finesse      voyager-am       100 all batch #3: import 1.14s, build 0.0487s, batch_first 5.7s, batch_loop 28.3s, batch_series 0.932s, pool_start 3.5s, batch_pool 2.37s
+difo         voyager-am       100 all eager #4: import 0.135s, build 0.00908s, first 0.0489s, warm 0.141s, grad_first 0.00833s, grad 0.109s
+difo         voyager-am       100 all jit   #4: import 0.568s, build 0.23s, first 0.143s, warm 0.204s, grad_first 0.245s, grad 0.302s
+difo         voyager-am       100 all batch #4: import 0.147s, build 0.01s, batch_first 0.124s, batch 0.968s, batch_grad_first 0.0648s, batch_grad 1.57s
+difo         voyager-am       100 all batch-jax #4: import 0.545s, build 0.228s, batch_first 0.318s, batch 1.07s, batch_grad_first 0.516s, batch_grad 2.1s
+differometor voyager-am       100 all eager #4: import 0.514s, build 0.71s, first 10.6s, warm 7.45s
+differometor voyager-am       100 all jit   #4: import 0.598s, build 0.763s, first 4.16s, warm 9.79s, grad_first 8.29s, grad 9.79s
+finesse      voyager-am       100 all eager #4: import 1.27s, build 0.0501s, first 0.043s, warm 1.2s, fd_grad 3.28s
+finesse      voyager-am       100 all batch #4: import 1.09s, build 0.0483s, batch_first 5.61s, batch_loop 28.1s, batch_series 0.99s, pool_start 3.85s, batch_pool 2.11s
+difo         uifo3-147374465   100   1 eager #0: import 0.129s, build 0.0519s, first 0.0839s, warm 0.728s, grad_first 0.0711s, grad 1.62s
+difo         uifo3-147374465   100   1 jit   #0: import 0.467s, build 0.227s, first 0.164s, warm 0.824s, grad_first 0.273s, grad 1.8s
+difo         uifo3-147374465   100   1 batch #0: import 0.128s, build 0.0452s, batch_first 3.67s, batch 18s, batch_grad_first 8.31s, batch_grad 41.7s
+difo         uifo3-147374465   100   1 batch-jax #0: import 0.462s, build 0.227s, batch_first 3.88s, batch 18.6s, batch_grad_first 12.6s, batch_grad 61.8s
+differometor uifo3-147374465   100   1 eager #0: import 0.477s, build 0.814s, first 15.7s, warm 54.1s
+differometor uifo3-147374465   100   1 jit   #0: import 0.477s, build 0.818s, first 5.46s, warm 19.9s, grad_first 10.4s, grad 21.7s
+differometor uifo3-147374465   100   1 batch #0: jax.errors.JaxRuntimeError: RESOURCE_EXHAUSTED: Out of memory allocating 571747600856 bytes.
+finesse      uifo3-147374465   100   1 eager #0: import 1.02s, build 0.333s, first 0.236s, warm 2.33s, fd_grad 44.9s
+finesse      uifo3-147374465   100   1 batch #0: import 1.02s, build 0.328s, batch_first 30s, batch_loop 150s, batch_series 158s
+difo         uifo3-147374465   100   1 eager #1: import 0.128s, build 0.0468s, first 0.0831s, warm 0.727s, grad_first 0.0768s, grad 1.62s
+difo         uifo3-147374465   100   1 jit   #1: import 0.462s, build 0.225s, first 0.166s, warm 0.837s, grad_first 0.286s, grad 1.8s
+difo         uifo3-147374465   100   1 batch #1: import 0.13s, build 0.0478s, batch_first 3.62s, batch 17.8s, batch_grad_first 8.25s, batch_grad 41.2s
+difo         uifo3-147374465   100   1 batch-jax #1: import 0.462s, build 0.228s, batch_first 3.97s, batch 18.6s, batch_grad_first 12.8s, batch_grad 61.8s
+differometor uifo3-147374465   100   1 eager #1: import 0.475s, build 0.827s, first 15.7s, warm 54.1s
+differometor uifo3-147374465   100   1 jit   #1: import 0.482s, build 0.817s, first 8.16s, warm 22.1s, grad_first 10s, grad 21.3s
+finesse      uifo3-147374465   100   1 eager #1: import 1.03s, build 0.33s, first 0.235s, warm 2.34s, fd_grad 44.9s
+finesse      uifo3-147374465   100   1 batch #1: import 1.01s, build 0.326s, batch_first 30.1s, batch_loop 150s, batch_series 158s
+difo         uifo3-147374465   100   1 eager #2: import 0.134s, build 0.0463s, first 0.0845s, warm 0.731s, grad_first 0.0719s, grad 1.63s
+difo         uifo3-147374465   100   1 jit   #2: import 0.463s, build 0.226s, first 0.164s, warm 0.817s, grad_first 0.275s, grad 1.78s
+difo         uifo3-147374465   100   1 batch #2: import 0.13s, build 0.0466s, batch_first 3.63s, batch 18s, batch_grad_first 8.39s, batch_grad 41.5s
+difo         uifo3-147374465   100   1 batch-jax #2: import 0.462s, build 0.226s, batch_first 3.87s, batch 18.8s, batch_grad_first 12.6s, batch_grad 61.7s
+differometor uifo3-147374465   100   1 eager #2: import 0.474s, build 0.821s, first 15.6s, warm 54.3s
+differometor uifo3-147374465   100   1 jit   #2: import 0.476s, build 0.82s, first 5.42s, warm 22.3s, grad_first 10.2s, grad 21.5s
+finesse      uifo3-147374465   100   1 eager #2: import 1.02s, build 0.329s, first 0.235s, warm 2.34s, fd_grad 45.1s
+finesse      uifo3-147374465   100   1 batch #2: import 1.02s, build 0.33s, batch_first 30.3s, batch_loop 152s, batch_series 157s
+difo         uifo3-147374465   100   1 eager #3: import 0.129s, build 0.0468s, first 0.0828s, warm 0.744s, grad_first 0.0726s, grad 1.66s
+difo         uifo3-147374465   100   1 jit   #3: import 0.469s, build 0.227s, first 0.166s, warm 0.834s, grad_first 0.286s, grad 1.78s
+difo         uifo3-147374465   100   1 batch #3: import 0.126s, build 0.0461s, batch_first 3.61s, batch 17.7s, batch_grad_first 8.21s, batch_grad 41.1s
+difo         uifo3-147374465   100   1 batch-jax #3: import 0.464s, build 0.227s, batch_first 3.89s, batch 18.7s, batch_grad_first 12.7s, batch_grad 61.6s
+differometor uifo3-147374465   100   1 eager #3: import 0.475s, build 0.821s, first 15.6s, warm 53.7s
+differometor uifo3-147374465   100   1 jit   #3: import 0.475s, build 0.815s, first 5.41s, warm 22.3s, grad_first 10.4s, grad 21.1s
+finesse      uifo3-147374465   100   1 eager #3: import 1.02s, build 0.334s, first 0.238s, warm 2.36s, fd_grad 45.5s
+finesse      uifo3-147374465   100   1 batch #3: import 1.02s, build 0.331s, batch_first 30s, batch_loop 150s, batch_series 155s
+difo         uifo3-147374465   100   1 eager #4: import 0.128s, build 0.0467s, first 0.0837s, warm 0.741s, grad_first 0.0723s, grad 1.65s
+difo         uifo3-147374465   100   1 jit   #4: import 0.462s, build 0.226s, first 0.167s, warm 0.823s, grad_first 0.275s, grad 1.8s
+difo         uifo3-147374465   100   1 batch #4: import 0.125s, build 0.0451s, batch_first 3.62s, batch 17.8s, batch_grad_first 8.22s, batch_grad 41.1s
+difo         uifo3-147374465   100   1 batch-jax #4: import 0.463s, build 0.227s, batch_first 3.88s, batch 18.7s, batch_grad_first 12.6s, batch_grad 61.6s
+differometor uifo3-147374465   100   1 eager #4: import 0.475s, build 0.821s, first 15.6s, warm 53.6s
+differometor uifo3-147374465   100   1 jit   #4: import 0.481s, build 0.827s, first 5.45s, warm 21.9s, grad_first 10.4s, grad 21.3s
+finesse      uifo3-147374465   100   1 eager #4: import 1.02s, build 0.33s, first 0.236s, warm 2.33s, fd_grad 44.9s
+finesse      uifo3-147374465   100   1 batch #4: import 1.05s, build 0.326s, batch_first 30.3s, batch_loop 151s, batch_series 158s
+difo         uifo3-147374465   100 all eager #0: import 0.247s, build 0.0469s, first 0.059s, warm 0.27s, grad_first 0.0281s, grad 0.604s
+difo         uifo3-147374465   100 all jit   #0: import 0.562s, build 0.223s, first 0.165s, warm 0.824s, grad_first 0.275s, grad 1.81s
+difo         uifo3-147374465   100 all batch #0: import 0.245s, build 0.0462s, batch_first 0.342s, batch 2.07s, batch_grad_first 0.418s, batch_grad 2.05s
+difo         uifo3-147374465   100 all batch-jax #0: import 0.499s, build 0.221s, batch_first 0.64s, batch 2.03s, batch_grad_first 0.965s, batch_grad 3.7s
+differometor uifo3-147374465   100 all eager #0: import 0.51s, build 0.82s, first 14.5s, warm 42.1s
+differometor uifo3-147374465   100 all jit   #0: import 0.546s, build 0.859s, first 128s, warm 540s, grad_first 289s, grad 684s
+differometor uifo3-147374465   100 all batch #0: jax.errors.JaxRuntimeError: RESOURCE_EXHAUSTED: Out of memory allocating 571747600856 bytes.
+finesse      uifo3-147374465   100 all eager #0: import 1.25s, build 0.33s, first 0.239s, warm 2.3s, fd_grad 44.8s
+finesse      uifo3-147374465   100 all batch #0: import 1.14s, build 0.328s, batch_first 30.2s, batch_loop 151s, batch_series 158s, pool_start 5.72s, batch_pool 7.45s
+difo         uifo3-147374465   100 all eager #1: import 0.148s, build 0.0549s, first 0.0642s, warm 0.283s, grad_first 0.0274s, grad 0.596s
+difo         uifo3-147374465   100 all jit   #1: import 0.58s, build 0.227s, first 0.17s, warm 0.827s, grad_first 0.275s, grad 1.79s
+difo         uifo3-147374465   100 all batch #1: import 0.136s, build 0.0537s, batch_first 0.398s, batch 2.15s, batch_grad_first 0.409s, batch_grad 2.05s
+difo         uifo3-147374465   100 all batch-jax #1: import 0.543s, build 0.226s, batch_first 0.704s, batch 2.2s, batch_grad_first 0.956s, batch_grad 3.69s
+differometor uifo3-147374465   100 all eager #1: import 0.57s, build 0.825s, first 14.2s, warm 52.6s
+differometor uifo3-147374465   100 all jit   #1: timeout after 1800 s
+finesse      uifo3-147374465   100 all eager #1: import 1.15s, build 0.327s, first 0.235s, warm 2.31s, fd_grad 44.1s
+finesse      uifo3-147374465   100 all batch #1: import 1.12s, build 0.326s, batch_first 30s, batch_loop 147s, batch_series 154s, pool_start 5.98s, batch_pool 7.48s
+difo         uifo3-147374465   100 all eager #2: import 0.243s, build 0.0462s, first 0.0601s, warm 0.27s, grad_first 0.0271s, grad 0.597s
+difo         uifo3-147374465   100 all jit   #2: import 0.519s, build 0.226s, first 0.166s, warm 0.813s, grad_first 0.278s, grad 1.83s
+difo         uifo3-147374465   100 all batch #2: import 0.172s, build 0.0501s, batch_first 0.352s, batch 2.1s, batch_grad_first 0.408s, batch_grad 2.07s
+difo         uifo3-147374465   100 all batch-jax #2: import 0.547s, build 0.226s, batch_first 0.631s, batch 2.23s, batch_grad_first 0.987s, batch_grad 3.76s
+differometor uifo3-147374465   100 all eager #2: import 0.515s, build 0.824s, first 14.3s, warm 63.8s
+finesse      uifo3-147374465   100 all eager #2: import 1.15s, build 0.328s, first 0.242s, warm 2.3s, fd_grad 44.8s
+finesse      uifo3-147374465   100 all batch #2: import 1.13s, build 0.33s, batch_first 30.2s, batch_loop 151s, batch_series 162s, pool_start 5.84s, batch_pool 7.52s
+difo         uifo3-147374465   100 all eager #3: import 0.247s, build 0.0464s, first 0.0608s, warm 0.272s, grad_first 0.027s, grad 0.612s
+difo         uifo3-147374465   100 all jit   #3: import 0.499s, build 0.225s, first 0.165s, warm 0.813s, grad_first 0.273s, grad 1.77s
+difo         uifo3-147374465   100 all batch #3: import 0.152s, build 0.0513s, batch_first 0.419s, batch 2.15s, batch_grad_first 0.414s, batch_grad 2.06s
+difo         uifo3-147374465   100 all batch-jax #3: import 0.548s, build 0.22s, batch_first 0.657s, batch 2.24s, batch_grad_first 0.974s, batch_grad 3.73s
+differometor uifo3-147374465   100 all eager #3: import 0.576s, build 0.824s, first 14s, warm 40.3s
+finesse      uifo3-147374465   100 all eager #3: import 1.15s, build 0.325s, first 0.241s, warm 2.29s, fd_grad 44.7s
+finesse      uifo3-147374465   100 all batch #3: import 1.16s, build 0.327s, batch_first 30s, batch_loop 150s, batch_series 156s, pool_start 5.99s, batch_pool 7.53s
+difo         uifo3-147374465   100 all eager #4: import 0.224s, build 0.0493s, first 0.0642s, warm 0.283s, grad_first 0.027s, grad 0.605s
+difo         uifo3-147374465   100 all jit   #4: import 0.536s, build 0.231s, first 0.177s, warm 0.848s, grad_first 0.284s, grad 1.8s
+difo         uifo3-147374465   100 all batch #4: import 0.215s, build 0.049s, batch_first 0.437s, batch 2.07s, batch_grad_first 0.408s, batch_grad 2.03s
+difo         uifo3-147374465   100 all batch-jax #4: import 0.505s, build 0.226s, batch_first 0.648s, batch 2.24s, batch_grad_first 0.972s, batch_grad 3.76s
+differometor uifo3-147374465   100 all eager #4: import 0.508s, build 0.819s, first 14.2s, warm 51.6s
+finesse      uifo3-147374465   100 all eager #4: import 1.16s, build 0.328s, first 0.247s, warm 2.35s, fd_grad 44.5s
+finesse      uifo3-147374465   100 all batch #4: import 1.13s, build 0.325s, batch_first 30.1s, batch_loop 150s, batch_series 158s, pool_start 5.8s, batch_pool 7.46s
+difo         uifo3-751635400   100   1 eager #0: import 0.166s, build 0.0461s, first 0.0826s, warm 0.722s, grad_first 0.0712s, grad 1.62s
+difo         uifo3-751635400   100   1 jit   #0: import 0.462s, build 0.225s, first 0.163s, warm 0.816s, grad_first 0.271s, grad 1.77s
+difo         uifo3-751635400   100   1 batch #0: import 0.129s, build 0.0442s, batch_first 3.6s, batch 17.7s, batch_grad_first 8.24s, batch_grad 41.1s
+difo         uifo3-751635400   100   1 batch-jax #0: import 0.461s, build 0.226s, batch_first 3.91s, batch 18.7s, batch_grad_first 12.7s, batch_grad 61.7s
+differometor uifo3-751635400   100   1 eager #0: import 0.502s, build 0.83s, first 15.7s, warm 55.3s
+differometor uifo3-751635400   100   1 jit   #0: import 0.475s, build 0.816s, first 5.43s, warm 19.7s, grad_first 10.3s, grad 21.8s
+differometor uifo3-751635400   100   1 batch #0: jax.errors.JaxRuntimeError: RESOURCE_EXHAUSTED: Out of memory allocating 571747600856 bytes.
+finesse      uifo3-751635400   100   1 eager #0: import 1.02s, build 0.333s, first 0.234s, warm 2.32s, fd_grad 44.7s
+finesse      uifo3-751635400   100   1 batch #0: import 1.02s, build 0.329s, batch_first 30.1s, batch_loop 150s, batch_series 157s
+difo         uifo3-751635400   100   1 eager #1: import 0.129s, build 0.046s, first 0.0854s, warm 0.736s, grad_first 0.0711s, grad 1.64s
+difo         uifo3-751635400   100   1 jit   #1: import 0.489s, build 0.228s, first 0.168s, warm 0.844s, grad_first 0.274s, grad 1.76s
+difo         uifo3-751635400   100   1 batch #1: import 0.128s, build 0.0457s, batch_first 3.58s, batch 17.6s, batch_grad_first 8.2s, batch_grad 41s
+difo         uifo3-751635400   100   1 batch-jax #1: import 0.461s, build 0.226s, batch_first 3.9s, batch 18.6s, batch_grad_first 12.6s, batch_grad 61.3s
+differometor uifo3-751635400   100   1 eager #1: import 0.476s, build 0.826s, first 15.7s, warm 54.6s
+differometor uifo3-751635400   100   1 jit   #1: import 0.479s, build 0.824s, first 5.48s, warm 22.8s, grad_first 10.4s, grad 21.5s
+finesse      uifo3-751635400   100   1 eager #1: import 1.01s, build 0.328s, first 0.232s, warm 2.3s, fd_grad 44.2s
+finesse      uifo3-751635400   100   1 batch #1: import 1.02s, build 0.332s, batch_first 30.4s, batch_loop 152s, batch_series 158s
+difo         uifo3-751635400   100   1 eager #2: import 0.127s, build 0.0459s, first 0.0828s, warm 0.723s, grad_first 0.0692s, grad 1.62s
+difo         uifo3-751635400   100   1 jit   #2: import 0.464s, build 0.225s, first 0.165s, warm 0.814s, grad_first 0.281s, grad 1.77s
+difo         uifo3-751635400   100   1 batch #2: import 0.127s, build 0.0459s, batch_first 3.6s, batch 17.7s, batch_grad_first 8.2s, batch_grad 41.1s
+difo         uifo3-751635400   100   1 batch-jax #2: import 0.461s, build 0.228s, batch_first 3.87s, batch 18.7s, batch_grad_first 12.7s, batch_grad 62.4s
+differometor uifo3-751635400   100   1 eager #2: import 0.478s, build 0.827s, first 15.7s, warm 54.6s
+differometor uifo3-751635400   100   1 jit   #2: import 0.476s, build 0.823s, first 7.87s, warm 19.8s, grad_first 10.2s, grad 21.5s
+finesse      uifo3-751635400   100   1 eager #2: import 1.02s, build 0.331s, first 0.234s, warm 2.32s, fd_grad 44.1s
+finesse      uifo3-751635400   100   1 batch #2: import 1.02s, build 0.331s, batch_first 30.1s, batch_loop 147s, batch_series 158s
+difo         uifo3-751635400   100   1 eager #3: import 0.132s, build 0.0457s, first 0.084s, warm 0.719s, grad_first 0.0694s, grad 1.61s
+difo         uifo3-751635400   100   1 jit   #3: import 0.464s, build 0.227s, first 0.164s, warm 0.808s, grad_first 0.275s, grad 1.77s
+difo         uifo3-751635400   100   1 batch #3: import 0.129s, build 0.046s, batch_first 3.59s, batch 17.6s, batch_grad_first 8.24s, batch_grad 41.2s
+difo         uifo3-751635400   100   1 batch-jax #3: import 0.463s, build 0.225s, batch_first 3.84s, batch 18.5s, batch_grad_first 12.6s, batch_grad 61.7s
+differometor uifo3-751635400   100   1 eager #3: import 0.484s, build 0.821s, first 15.7s, warm 54.8s
+differometor uifo3-751635400   100   1 jit   #3: import 0.474s, build 0.818s, first 7.94s, warm 20s, grad_first 10.1s, grad 21.4s
+finesse      uifo3-751635400   100   1 eager #3: import 1.04s, build 0.332s, first 0.238s, warm 2.38s, fd_grad 45.5s
+finesse      uifo3-751635400   100   1 batch #3: import 1.02s, build 0.33s, batch_first 30.3s, batch_loop 151s, batch_series 159s
+difo         uifo3-751635400   100   1 eager #4: import 0.128s, build 0.0464s, first 0.0831s, warm 0.734s, grad_first 0.0694s, grad 1.63s
+difo         uifo3-751635400   100   1 jit   #4: import 0.462s, build 0.225s, first 0.165s, warm 0.812s, grad_first 0.276s, grad 1.77s
+difo         uifo3-751635400   100   1 batch #4: import 0.127s, build 0.0473s, batch_first 3.62s, batch 17.8s, batch_grad_first 8.28s, batch_grad 41.4s
+difo         uifo3-751635400   100   1 batch-jax #4: import 0.461s, build 0.226s, batch_first 3.86s, batch 18.7s, batch_grad_first 12.6s, batch_grad 61.2s
+differometor uifo3-751635400   100   1 eager #4: import 0.478s, build 0.825s, first 15.7s, warm 55.9s
+differometor uifo3-751635400   100   1 jit   #4: import 0.48s, build 0.823s, first 5.59s, warm 20s, grad_first 10s, grad 21.8s
+finesse      uifo3-751635400   100   1 eager #4: import 1.01s, build 0.329s, first 0.233s, warm 2.31s, fd_grad 44.7s
+finesse      uifo3-751635400   100   1 batch #4: import 1.02s, build 0.337s, batch_first 30.5s, batch_loop 152s, batch_series 159s
+difo         uifo3-751635400   100 all eager #0: import 0.242s, build 0.0478s, first 0.0597s, warm 0.275s, grad_first 0.0276s, grad 0.606s
+difo         uifo3-751635400   100 all jit   #0: import 0.498s, build 0.224s, first 0.164s, warm 0.824s, grad_first 0.278s, grad 1.79s
+difo         uifo3-751635400   100 all batch #0: import 0.135s, build 0.0753s, batch_first 0.397s, batch 2.1s, batch_grad_first 0.411s, batch_grad 2.05s
+difo         uifo3-751635400   100 all batch-jax #0: import 0.545s, build 0.226s, batch_first 0.692s, batch 2.04s, batch_grad_first 0.953s, batch_grad 3.69s
+differometor uifo3-751635400   100 all eager #0: import 0.547s, build 0.825s, first 14.1s, warm 51.4s
+differometor uifo3-751635400   100 all jit   #0: import 0.512s, build 0.821s, first 140s, warm 393s, grad_first 174s, grad 935s
+differometor uifo3-751635400   100 all batch #0: jax.errors.JaxRuntimeError: RESOURCE_EXHAUSTED: Out of memory allocating 571747600856 bytes.
+finesse      uifo3-751635400   100 all eager #0: import 1.24s, build 0.335s, first 0.261s, warm 2.31s, fd_grad 44.2s
+finesse      uifo3-751635400   100 all batch #0: import 1.16s, build 0.33s, batch_first 30.4s, batch_loop 149s, batch_series 153s, pool_start 5.87s, batch_pool 7.37s
+difo         uifo3-751635400   100 all eager #1: import 0.177s, build 0.0589s, first 0.0651s, warm 0.279s, grad_first 0.0268s, grad 0.6s
+difo         uifo3-751635400   100 all jit   #1: import 0.541s, build 0.238s, first 0.183s, warm 0.873s, grad_first 0.296s, grad 1.8s
+difo         uifo3-751635400   100 all batch #1: import 0.241s, build 0.0463s, batch_first 0.443s, batch 2.1s, batch_grad_first 0.418s, batch_grad 2.04s
+difo         uifo3-751635400   100 all batch-jax #1: import 0.533s, build 0.22s, batch_first 0.663s, batch 2.24s, batch_grad_first 0.969s, batch_grad 3.72s
+differometor uifo3-751635400   100 all eager #1: import 0.514s, build 0.828s, first 14.2s, warm 52.2s
+differometor uifo3-751635400   100 all jit   #1: timeout after 1800 s
+finesse      uifo3-751635400   100 all eager #1: import 1.15s, build 0.337s, first 0.243s, warm 2.38s, fd_grad 45.8s
+finesse      uifo3-751635400   100 all batch #1: import 1.12s, build 0.344s, batch_first 31.2s, batch_loop 156s, batch_series 167s, pool_start 5.89s, batch_pool 7.84s
+difo         uifo3-751635400   100 all eager #2: import 0.142s, build 0.0567s, first 0.0606s, warm 0.28s, grad_first 0.0272s, grad 0.608s
+difo         uifo3-751635400   100 all jit   #2: import 0.518s, build 0.233s, first 0.173s, warm 0.852s, grad_first 0.282s, grad 1.86s
+difo         uifo3-751635400   100 all batch #2: import 0.158s, build 0.0519s, batch_first 0.292s, batch 2.07s, batch_grad_first 0.455s, batch_grad 2.02s
+difo         uifo3-751635400   100 all batch-jax #2: import 0.515s, build 0.236s, batch_first 0.636s, batch 2.04s, batch_grad_first 0.964s, batch_grad 3.71s
+differometor uifo3-751635400   100 all eager #2: import 0.529s, build 0.871s, first 14.8s, warm 41.2s
+finesse      uifo3-751635400   100 all eager #2: import 1.1s, build 0.338s, first 0.239s, warm 2.38s, fd_grad 46s
+finesse      uifo3-751635400   100 all batch #2: import 1.11s, build 0.336s, batch_first 31.1s, batch_loop 156s, batch_series 168s, pool_start 5.94s, batch_pool 7.58s
+difo         uifo3-751635400   100 all eager #3: import 0.147s, build 0.0544s, first 0.0611s, warm 0.288s, grad_first 0.0279s, grad 0.616s
+difo         uifo3-751635400   100 all jit   #3: import 0.515s, build 0.224s, first 0.172s, warm 0.823s, grad_first 0.277s, grad 1.89s
+difo         uifo3-751635400   100 all batch #3: import 0.145s, build 0.0541s, batch_first 0.289s, batch 2.07s, batch_grad_first 0.407s, batch_grad 2.02s
+difo         uifo3-751635400   100 all batch-jax #3: import 0.51s, build 0.222s, batch_first 0.685s, batch 2.05s, batch_grad_first 0.978s, batch_grad 3.76s
+differometor uifo3-751635400   100 all eager #3: import 0.521s, build 0.859s, first 14.7s, warm 42.2s
+finesse      uifo3-751635400   100 all eager #3: import 1.15s, build 0.338s, first 0.243s, warm 2.39s, fd_grad 46.2s
+finesse      uifo3-751635400   100 all batch #3: import 1.13s, build 0.339s, batch_first 31.5s, batch_loop 155s, batch_series 160s, pool_start 5.93s, batch_pool 7.84s
+difo         uifo3-751635400   100 all eager #4: import 0.149s, build 0.0516s, first 0.067s, warm 0.283s, grad_first 0.0271s, grad 0.609s
+difo         uifo3-751635400   100 all jit   #4: import 0.504s, build 0.222s, first 0.169s, warm 0.812s, grad_first 0.285s, grad 1.88s
+difo         uifo3-751635400   100 all batch #4: import 0.208s, build 0.0467s, batch_first 0.298s, batch 2.1s, batch_grad_first 0.404s, batch_grad 2.01s
+difo         uifo3-751635400   100 all batch-jax #4: import 0.517s, build 0.237s, batch_first 0.649s, batch 2.25s, batch_grad_first 0.958s, batch_grad 3.82s
+differometor uifo3-751635400   100 all eager #4: import 0.577s, build 0.865s, first 18.3s, warm 42.1s
+finesse      uifo3-751635400   100 all eager #4: import 1.15s, build 0.34s, first 0.243s, warm 2.41s, fd_grad 45.7s
+finesse      uifo3-751635400   100 all batch #4: import 1.11s, build 0.34s, batch_first 31s, batch_loop 152s, batch_series 164s, pool_start 5.9s, batch_pool 7.76s
+difo         uifo3-1092747224   100   1 eager #0: import 0.132s, build 0.0479s, first 0.0871s, warm 0.77s, grad_first 0.0735s, grad 1.71s
+difo         uifo3-1092747224   100   1 jit   #0: import 0.49s, build 0.234s, first 0.173s, warm 0.848s, grad_first 0.286s, grad 1.87s
+difo         uifo3-1092747224   100   1 batch #0: import 0.134s, build 0.047s, batch_first 3.79s, batch 18.7s, batch_grad_first 8.67s, batch_grad 43.4s
+difo         uifo3-1092747224   100   1 batch-jax #0: import 0.487s, build 0.239s, batch_first 4.07s, batch 19.6s, batch_grad_first 13.3s, batch_grad 64.9s
+differometor uifo3-1092747224   100   1 eager #0: import 0.53s, build 0.881s, first 16.5s, warm 57.1s
+differometor uifo3-1092747224   100   1 jit   #0: import 0.502s, build 0.864s, first 5.69s, warm 20.3s, grad_first 10.5s, grad 21.7s
+differometor uifo3-1092747224   100   1 batch #0: jax.errors.JaxRuntimeError: RESOURCE_EXHAUSTED: Out of memory allocating 571747600856 bytes.
+finesse      uifo3-1092747224   100   1 eager #0: import 1.02s, build 0.34s, first 0.259s, warm 2.26s, fd_grad 46s
+finesse      uifo3-1092747224   100   1 batch #0: import 1.04s, build 0.338s, batch_first 31s, batch_loop 155s, batch_series 164s
+difo         uifo3-1092747224   100   1 eager #1: import 0.134s, build 0.047s, first 0.0883s, warm 0.771s, grad_first 0.0728s, grad 1.71s
+difo         uifo3-1092747224   100   1 jit   #1: import 0.513s, build 0.237s, first 0.177s, warm 0.867s, grad_first 0.282s, grad 1.88s
+difo         uifo3-1092747224   100   1 batch #1: import 0.132s, build 0.0482s, batch_first 3.76s, batch 18.7s, batch_grad_first 8.73s, batch_grad 43.2s
+difo         uifo3-1092747224   100   1 batch-jax #1: import 0.489s, build 0.238s, batch_first 4.09s, batch 19.6s, batch_grad_first 13.2s, batch_grad 64.7s
+differometor uifo3-1092747224   100   1 eager #1: import 0.503s, build 0.868s, first 16.4s, warm 57.1s
+differometor uifo3-1092747224   100   1 jit   #1: import 0.506s, build 0.866s, first 5.84s, warm 20s, grad_first 10.5s, grad 21.7s
+finesse      uifo3-1092747224   100   1 eager #1: import 1.06s, build 0.344s, first 0.243s, warm 2.42s, fd_grad 46.9s
+finesse      uifo3-1092747224   100   1 batch #1: import 1.06s, build 0.339s, batch_first 31.3s, batch_loop 155s, batch_series 162s
+difo         uifo3-1092747224   100   1 eager #2: import 0.135s, build 0.0483s, first 0.0886s, warm 0.773s, grad_first 0.0732s, grad 1.71s
+difo         uifo3-1092747224   100   1 jit   #2: import 0.493s, build 0.235s, first 0.172s, warm 0.877s, grad_first 0.277s, grad 1.89s
+difo         uifo3-1092747224   100   1 batch #2: import 0.139s, build 0.0476s, batch_first 3.82s, batch 18.9s, batch_grad_first 8.76s, batch_grad 43.8s
+difo         uifo3-1092747224   100   1 batch-jax #2: import 0.487s, build 0.237s, batch_first 4.1s, batch 19.8s, batch_grad_first 13.3s, batch_grad 65.4s
+differometor uifo3-1092747224   100   1 eager #2: import 0.505s, build 0.873s, first 16.6s, warm 56.8s
+differometor uifo3-1092747224   100   1 jit   #2: import 0.504s, build 0.864s, first 5.78s, warm 20.2s, grad_first 10.4s, grad 21.6s
+finesse      uifo3-1092747224   100   1 eager #2: import 1.05s, build 0.338s, first 0.241s, warm 2.39s, fd_grad 46.3s
+finesse      uifo3-1092747224   100   1 batch #2: import 1.04s, build 0.34s, batch_first 31.2s, batch_loop 155s, batch_series 164s
+difo         uifo3-1092747224   100   1 eager #3: import 0.134s, build 0.0483s, first 0.0875s, warm 0.773s, grad_first 0.0734s, grad 1.73s
+difo         uifo3-1092747224   100   1 jit   #3: import 0.489s, build 0.235s, first 0.171s, warm 0.873s, grad_first 0.281s, grad 1.84s
+difo         uifo3-1092747224   100   1 batch #3: import 0.128s, build 0.0477s, batch_first 3.83s, batch 18.9s, batch_grad_first 8.73s, batch_grad 43.5s
+difo         uifo3-1092747224   100   1 batch-jax #3: import 0.491s, build 0.238s, batch_first 4.07s, batch 19.4s, batch_grad_first 13.2s, batch_grad 63.1s
+differometor uifo3-1092747224   100   1 eager #3: import 0.507s, build 0.868s, first 16.5s, warm 56.9s
+differometor uifo3-1092747224   100   1 jit   #3: import 0.503s, build 0.87s, first 5.82s, warm 20.2s, grad_first 10.4s, grad 22.1s
+finesse      uifo3-1092747224   100   1 eager #3: import 1.05s, build 0.341s, first 0.242s, warm 2.23s, fd_grad 47.4s
+finesse      uifo3-1092747224   100   1 batch #3: import 1.05s, build 0.339s, batch_first 31.5s, batch_loop 168s, batch_series 177s
+difo         uifo3-1092747224   100   1 eager #4: import 0.133s, build 0.0491s, first 0.0869s, warm 0.758s, grad_first 0.0722s, grad 1.69s
+difo         uifo3-1092747224   100   1 jit   #4: import 0.49s, build 0.242s, first 0.173s, warm 0.855s, grad_first 0.278s, grad 1.86s
+difo         uifo3-1092747224   100   1 batch #4: import 0.131s, build 0.0487s, batch_first 3.83s, batch 18.8s, batch_grad_first 8.75s, batch_grad 43.7s
+difo         uifo3-1092747224   100   1 batch-jax #4: import 0.487s, build 0.236s, batch_first 4.05s, batch 19.5s, batch_grad_first 13.3s, batch_grad 65s
+differometor uifo3-1092747224   100   1 eager #4: import 0.507s, build 0.872s, first 16.5s, warm 56.5s
+differometor uifo3-1092747224   100   1 jit   #4: import 0.501s, build 0.865s, first 5.65s, warm 25.5s, grad_first 10.4s, grad 21.5s
+finesse      uifo3-1092747224   100   1 eager #4: import 1.04s, build 0.339s, first 0.242s, warm 2.41s, fd_grad 46.1s
+finesse      uifo3-1092747224   100   1 batch #4: import 1.05s, build 0.341s, batch_first 31.5s, batch_loop 153s, batch_series 161s
+difo         uifo3-1092747224   100 all eager #0: import 0.132s, build 0.0546s, first 0.0625s, warm 0.291s, grad_first 0.0273s, grad 0.621s
+difo         uifo3-1092747224   100 all jit   #0: import 0.578s, build 0.245s, first 0.179s, warm 0.877s, grad_first 0.289s, grad 1.86s
+difo         uifo3-1092747224   100 all batch #0: import 0.204s, build 0.0477s, batch_first 0.311s, batch 2.1s, batch_grad_first 0.413s, batch_grad 2.14s
+difo         uifo3-1092747224   100 all batch-jax #0: import 0.514s, build 0.235s, batch_first 0.647s, batch 2.03s, batch_grad_first 0.983s, batch_grad 3.78s
+differometor uifo3-1092747224   100 all eager #0: import 0.512s, build 0.863s, first 14.5s, warm 55.5s
+differometor uifo3-1092747224   100 all jit   #0: import 0.543s, build 0.893s, first 90.6s, warm 717s, grad_first 18.1s, grad 533s
+differometor uifo3-1092747224   100 all batch #0: jax.errors.JaxRuntimeError: RESOURCE_EXHAUSTED: Out of memory allocating 571747600856 bytes.
+finesse      uifo3-1092747224   100 all eager #0: import 1.24s, build 0.347s, first 0.294s, warm 2.35s, fd_grad 50.1s
+finesse      uifo3-1092747224   100 all batch #0: import 1.18s, build 0.353s, batch_first 33.4s, batch_loop 167s, batch_series 174s, pool_start 5.9s, batch_pool 7.46s
+difo         uifo3-1092747224   100 all eager #1: import 0.15s, build 0.0523s, first 0.0626s, warm 0.288s, grad_first 0.0283s, grad 0.619s
+difo         uifo3-1092747224   100 all jit   #1: import 0.541s, build 0.227s, first 0.176s, warm 0.823s, grad_first 0.28s, grad 1.9s
+difo         uifo3-1092747224   100 all batch #1: import 0.137s, build 0.0552s, batch_first 0.296s, batch 2.11s, batch_grad_first 0.414s, batch_grad 2.06s
+difo         uifo3-1092747224   100 all batch-jax #1: import 0.52s, build 0.238s, batch_first 0.642s, batch 2.25s, batch_grad_first 0.982s, batch_grad 3.83s
+differometor uifo3-1092747224   100 all eager #1: import 0.534s, build 0.861s, first 14.6s, warm 47.1s
+differometor uifo3-1092747224   100 all jit   #1: import 0.539s, build 0.878s, first 6.15s, warm 648s, grad_first 49.3s, grad 465s
+finesse      uifo3-1092747224   100 all eager #1: import 1.18s, build 0.338s, first 0.24s, warm 2.36s, fd_grad 45.5s
+finesse      uifo3-1092747224   100 all batch #1: import 1.13s, build 0.338s, batch_first 31.2s, batch_loop 153s, batch_series 161s, pool_start 5.88s, batch_pool 7.41s
+difo         uifo3-1092747224   100 all eager #2: import 0.163s, build 0.0522s, first 0.0616s, warm 0.284s, grad_first 0.028s, grad 0.612s
+difo         uifo3-1092747224   100 all jit   #2: import 0.514s, build 0.227s, first 0.172s, warm 0.816s, grad_first 0.285s, grad 1.88s
+difo         uifo3-1092747224   100 all batch #2: import 0.148s, build 0.055s, batch_first 0.315s, batch 2.09s, batch_grad_first 0.408s, batch_grad 2.03s
+difo         uifo3-1092747224   100 all batch-jax #2: import 0.514s, build 0.235s, batch_first 0.653s, batch 2.05s, batch_grad_first 0.984s, batch_grad 3.76s
+differometor uifo3-1092747224   100 all eager #2: import 0.534s, build 0.875s, first 14.6s, warm 43.5s
+differometor uifo3-1092747224   100 all jit   #2: import 0.528s, build 0.873s, first 255s, warm 552s, grad_first 71.7s, grad 410s
+finesse      uifo3-1092747224   100 all eager #2: import 1.14s, build 0.335s, first 0.255s, warm 2.22s, fd_grad 45.9s
+finesse      uifo3-1092747224   100 all batch #2: import 1.13s, build 0.339s, batch_first 31.3s, batch_loop 156s, batch_series 164s, pool_start 5.9s, batch_pool 7.36s
+difo         uifo3-1092747224   100 all eager #3: import 0.148s, build 0.0528s, first 0.0606s, warm 0.286s, grad_first 0.0284s, grad 0.611s
+difo         uifo3-1092747224   100 all jit   #3: import 0.521s, build 0.234s, first 0.173s, warm 0.871s, grad_first 0.289s, grad 1.87s
+difo         uifo3-1092747224   100 all batch #3: import 0.196s, build 0.0481s, batch_first 0.299s, batch 2.08s, batch_grad_first 0.404s, batch_grad 2.04s
+difo         uifo3-1092747224   100 all batch-jax #3: import 0.52s, build 0.235s, batch_first 0.637s, batch 2.04s, batch_grad_first 0.976s, batch_grad 3.82s
+differometor uifo3-1092747224   100 all eager #3: import 0.55s, build 0.868s, first 15.1s, warm 43.4s
+differometor uifo3-1092747224   100 all jit   #3: import 0.533s, build 0.866s, first 71.8s, warm 712s, grad_first 31.2s, grad 515s
+finesse      uifo3-1092747224   100 all eager #3: import 1.2s, build 0.34s, first 0.24s, warm 2.4s, fd_grad 46s
+finesse      uifo3-1092747224   100 all batch #3: import 1.11s, build 0.341s, batch_first 31.3s, batch_loop 152s, batch_series 159s, pool_start 6.02s, batch_pool 7.4s
+difo         uifo3-1092747224   100 all eager #4: import 0.171s, build 0.0506s, first 0.0622s, warm 0.291s, grad_first 0.0281s, grad 0.62s
+difo         uifo3-1092747224   100 all jit   #4: import 0.546s, build 0.236s, first 0.177s, warm 0.863s, grad_first 0.288s, grad 1.87s
+difo         uifo3-1092747224   100 all batch #4: import 0.165s, build 0.0504s, batch_first 0.312s, batch 2.06s, batch_grad_first 0.445s, batch_grad 2.05s
+difo         uifo3-1092747224   100 all batch-jax #4: import 0.519s, build 0.237s, batch_first 0.697s, batch 2.24s, batch_grad_first 0.963s, batch_grad 3.77s
+differometor uifo3-1092747224   100 all eager #4: import 0.524s, build 0.861s, first 14.6s, warm 38.3s
+differometor uifo3-1092747224   100 all jit   #4: import 0.535s, build 0.864s, first 31.2s, warm 1.07e+03s, grad_first 107s, grad 389s
+finesse      uifo3-1092747224   100 all eager #4: import 1.14s, build 0.34s, first 0.241s, warm 2.4s, fd_grad 46.6s
+finesse      uifo3-1092747224   100 all batch #4: import 1.16s, build 0.341s, batch_first 34.4s, batch_loop 170s, batch_series 179s, pool_start 5.98s, batch_pool 7.41s
+difo         uifo3-854759059   100   1 eager #0: import 0.134s, build 0.0493s, first 0.0942s, warm 0.829s, grad_first 0.0763s, grad 1.82s
+difo         uifo3-854759059   100   1 jit   #0: import 0.49s, build 0.24s, first 0.175s, warm 0.903s, grad_first 0.304s, grad 1.97s
+difo         uifo3-854759059   100   1 batch #0: import 0.132s, build 0.0489s, batch_first 4.07s, batch 20s, batch_grad_first 9.12s, batch_grad 45.9s
+difo         uifo3-854759059   100   1 batch-jax #0: import 0.484s, build 0.234s, batch_first 4.32s, batch 20.9s, batch_grad_first 14s, batch_grad 67.6s
+differometor uifo3-854759059   100   1 eager #0: import 0.536s, build 0.874s, first 16.6s, warm 57.2s
+differometor uifo3-854759059   100   1 jit   #0: import 0.518s, build 0.907s, first 5.76s, warm 26.2s, grad_first 10.7s, grad 24.3s
+differometor uifo3-854759059   100   1 batch #0: jax.errors.JaxRuntimeError: RESOURCE_EXHAUSTED: Out of memory allocating 580966377944 bytes.
+finesse      uifo3-854759059   100   1 eager #0: import 1.05s, build 0.389s, first 0.254s, warm 2.29s, fd_grad 50.3s
+finesse      uifo3-854759059   100   1 batch #0: import 1.05s, build 0.383s, batch_first 32.9s, batch_loop 164s, batch_series 170s
+difo         uifo3-854759059   100   1 eager #1: import 0.135s, build 0.0498s, first 0.0921s, warm 0.812s, grad_first 0.0787s, grad 1.79s
+difo         uifo3-854759059   100   1 jit   #1: import 0.494s, build 0.239s, first 0.176s, warm 0.914s, grad_first 0.303s, grad 1.98s
+difo         uifo3-854759059   100   1 batch #1: import 0.13s, build 0.0502s, batch_first 4.07s, batch 19.8s, batch_grad_first 8.99s, batch_grad 45.5s
+difo         uifo3-854759059   100   1 batch-jax #1: import 0.49s, build 0.236s, batch_first 4.32s, batch 20.6s, batch_grad_first 14.1s, batch_grad 68s
+differometor uifo3-854759059   100   1 eager #1: import 0.499s, build 0.864s, first 16.7s, warm 57.3s
+differometor uifo3-854759059   100   1 jit   #1: import 0.506s, build 0.871s, first 5.74s, warm 20.3s, grad_first 10.6s, grad 22.1s
+finesse      uifo3-854759059   100   1 eager #1: import 1.05s, build 0.384s, first 0.255s, warm 2.3s, fd_grad 50.2s
+finesse      uifo3-854759059   100   1 batch #1: import 1.06s, build 0.382s, batch_first 32.7s, batch_loop 159s, batch_series 165s
+difo         uifo3-854759059   100   1 eager #2: import 0.195s, build 0.0517s, first 0.093s, warm 0.827s, grad_first 0.0765s, grad 1.82s
+difo         uifo3-854759059   100   1 jit   #2: import 0.489s, build 0.233s, first 0.174s, warm 0.904s, grad_first 0.29s, grad 1.96s
+difo         uifo3-854759059   100   1 batch #2: import 0.134s, build 0.05s, batch_first 4.04s, batch 19.9s, batch_grad_first 9s, batch_grad 45.3s
+difo         uifo3-854759059   100   1 batch-jax #2: import 0.489s, build 0.238s, batch_first 4.34s, batch 20.9s, batch_grad_first 13.9s, batch_grad 67.2s
+differometor uifo3-854759059   100   1 eager #2: import 0.505s, build 0.869s, first 16.5s, warm 57.5s
+differometor uifo3-854759059   100   1 jit   #2: import 0.507s, build 0.87s, first 5.64s, warm 20.8s, grad_first 10.7s, grad 22.5s
+finesse      uifo3-854759059   100   1 eager #2: import 1.13s, build 0.383s, first 0.269s, warm 2.31s, fd_grad 50.5s
+finesse      uifo3-854759059   100   1 batch #2: import 1.05s, build 0.382s, batch_first 33s, batch_loop 165s, batch_series 170s
+difo         uifo3-854759059   100   1 eager #3: import 0.134s, build 0.0493s, first 0.0914s, warm 0.825s, grad_first 0.0765s, grad 1.81s
+difo         uifo3-854759059   100   1 jit   #3: import 0.516s, build 0.241s, first 0.179s, warm 0.908s, grad_first 0.287s, grad 1.93s
+difo         uifo3-854759059   100   1 batch #3: import 0.147s, build 0.05s, batch_first 4.08s, batch 20.1s, batch_grad_first 9.19s, batch_grad 45.8s
+difo         uifo3-854759059   100   1 batch-jax #3: import 0.489s, build 0.237s, batch_first 4.38s, batch 20.9s, batch_grad_first 14.1s, batch_grad 68.5s
+differometor uifo3-854759059   100   1 eager #3: import 0.505s, build 0.873s, first 16.5s, warm 57.8s
+differometor uifo3-854759059   100   1 jit   #3: import 0.499s, build 0.875s, first 5.71s, warm 20.7s, grad_first 10.4s, grad 22s
+finesse      uifo3-854759059   100   1 eager #3: import 1.06s, build 0.387s, first 0.256s, warm 2.31s, fd_grad 50.7s
+finesse      uifo3-854759059   100   1 batch #3: import 1.05s, build 0.382s, batch_first 33s, batch_loop 164s, batch_series 170s
+difo         uifo3-854759059   100   1 eager #4: import 0.133s, build 0.0537s, first 0.0909s, warm 0.819s, grad_first 0.0947s, grad 1.81s
+difo         uifo3-854759059   100   1 jit   #4: import 0.49s, build 0.239s, first 0.176s, warm 0.923s, grad_first 0.291s, grad 1.97s
+difo         uifo3-854759059   100   1 batch #4: import 0.132s, build 0.0496s, batch_first 4.07s, batch 20.2s, batch_grad_first 9.21s, batch_grad 46.2s
+difo         uifo3-854759059   100   1 batch-jax #4: import 0.497s, build 0.247s, batch_first 4.36s, batch 20.7s, batch_grad_first 14s, batch_grad 67.3s
+differometor uifo3-854759059   100   1 eager #4: import 0.502s, build 0.872s, first 16.4s, warm 57.1s
+differometor uifo3-854759059   100   1 jit   #4: import 0.503s, build 0.875s, first 5.57s, warm 20.6s, grad_first 10.4s, grad 22.2s
+finesse      uifo3-854759059   100   1 eager #4: import 1.06s, build 0.387s, first 0.256s, warm 2.32s, fd_grad 51.2s
+finesse      uifo3-854759059   100   1 batch #4: import 1.04s, build 0.385s, batch_first 33s, batch_loop 165s, batch_series 170s
+difo         uifo3-854759059   100 all eager #0: import 0.181s, build 0.0537s, first 0.0671s, warm 0.302s, grad_first 0.0296s, grad 0.645s
+difo         uifo3-854759059   100 all jit   #0: import 0.518s, build 0.236s, first 0.178s, warm 0.926s, grad_first 0.282s, grad 1.99s
+difo         uifo3-854759059   100 all batch #0: import 0.149s, build 0.0521s, batch_first 0.31s, batch 2.22s, batch_grad_first 0.437s, batch_grad 2.18s
+difo         uifo3-854759059   100 all batch-jax #0: import 0.544s, build 0.223s, batch_first 0.639s, batch 2.14s, batch_grad_first 1.06s, batch_grad 3.9s
+differometor uifo3-854759059   100 all eager #0: import 0.526s, build 0.876s, first 14.7s, warm 54.3s
+differometor uifo3-854759059   100 all jit   #0: import 0.528s, build 0.861s, first 141s, warm 460s, grad_first 15.7s, grad 511s
+differometor uifo3-854759059   100 all batch #0: jax.errors.JaxRuntimeError: RESOURCE_EXHAUSTED: Out of memory allocating 580966377944 bytes.
+finesse      uifo3-854759059   100 all eager #0: import 1.14s, build 0.381s, first 0.271s, warm 2.31s, fd_grad 50.1s
+finesse      uifo3-854759059   100 all batch #0: import 1.14s, build 0.388s, batch_first 33.4s, batch_loop 167s, batch_series 177s, pool_start 6.11s, batch_pool 7.8s
+difo         uifo3-854759059   100 all eager #1: import 0.149s, build 0.0523s, first 0.0625s, warm 0.304s, grad_first 0.0294s, grad 0.649s
+difo         uifo3-854759059   100 all jit   #1: import 0.529s, build 0.233s, first 0.176s, warm 0.894s, grad_first 0.291s, grad 1.97s
+difo         uifo3-854759059   100 all batch #1: import 0.139s, build 0.0582s, batch_first 0.305s, batch 2.19s, batch_grad_first 0.43s, batch_grad 2.18s
+difo         uifo3-854759059   100 all batch-jax #1: import 0.513s, build 0.226s, batch_first 0.638s, batch 2.13s, batch_grad_first 1.02s, batch_grad 3.97s
+differometor uifo3-854759059   100 all eager #1: import 0.531s, build 0.87s, first 14.8s, warm 51.7s
+differometor uifo3-854759059   100 all jit   #1: timeout after 1800 s
+finesse      uifo3-854759059   100 all eager #1: import 1.23s, build 0.397s, first 0.308s, warm 2.47s, fd_grad 54.6s
+finesse      uifo3-854759059   100 all batch #1: import 1.14s, build 0.389s, batch_first 33.1s, batch_loop 165s, batch_series 171s, pool_start 6.14s, batch_pool 7.73s
+difo         uifo3-854759059   100 all eager #2: import 0.217s, build 0.0474s, first 0.063s, warm 0.304s, grad_first 0.0288s, grad 0.65s
+difo         uifo3-854759059   100 all jit   #2: import 0.533s, build 0.229s, first 0.177s, warm 0.885s, grad_first 0.295s, grad 2.02s
+difo         uifo3-854759059   100 all batch #2: import 0.245s, build 0.0472s, batch_first 0.342s, batch 2.22s, batch_grad_first 0.438s, batch_grad 2.15s
+difo         uifo3-854759059   100 all batch-jax #2: import 0.522s, build 0.238s, batch_first 0.641s, batch 2.21s, batch_grad_first 1.01s, batch_grad 3.94s
+differometor uifo3-854759059   100 all eager #2: import 0.519s, build 0.872s, first 14.7s, warm 47.3s
+finesse      uifo3-854759059   100 all eager #2: import 1.11s, build 0.386s, first 0.273s, warm 2.33s, fd_grad 50.4s
+finesse      uifo3-854759059   100 all batch #2: import 1.12s, build 0.383s, batch_first 35.5s, batch_loop 175s, batch_series 177s, pool_start 6.07s, batch_pool 8.07s
+difo         uifo3-854759059   100 all eager #3: import 0.196s, build 0.0475s, first 0.0627s, warm 0.303s, grad_first 0.0293s, grad 0.649s
+difo         uifo3-854759059   100 all jit   #3: import 0.516s, build 0.236s, first 0.177s, warm 0.905s, grad_first 0.293s, grad 1.94s
+difo         uifo3-854759059   100 all batch #3: import 0.168s, build 0.0498s, batch_first 0.314s, batch 2.19s, batch_grad_first 0.434s, batch_grad 2.17s
+difo         uifo3-854759059   100 all batch-jax #3: import 0.521s, build 0.225s, batch_first 0.656s, batch 2.14s, batch_grad_first 1.01s, batch_grad 3.91s
+differometor uifo3-854759059   100 all eager #3: import 0.528s, build 0.87s, first 14.7s, warm 52.9s
+finesse      uifo3-854759059   100 all eager #3: import 1.14s, build 0.387s, first 0.257s, warm 2.29s, fd_grad 50s
+finesse      uifo3-854759059   100 all batch #3: import 1.13s, build 0.382s, batch_first 33.1s, batch_loop 161s, batch_series 167s, pool_start 6.02s, batch_pool 7.95s
+difo         uifo3-854759059   100 all eager #4: import 0.13s, build 0.0497s, first 0.0621s, warm 0.299s, grad_first 0.0286s, grad 0.641s
+difo         uifo3-854759059   100 all jit   #4: import 0.523s, build 0.239s, first 0.178s, warm 0.911s, grad_first 0.294s, grad 1.97s
+difo         uifo3-854759059   100 all batch #4: import 0.152s, build 0.054s, batch_first 0.312s, batch 2.19s, batch_grad_first 0.433s, batch_grad 2.18s
+difo         uifo3-854759059   100 all batch-jax #4: import 0.541s, build 0.236s, batch_first 0.689s, batch 2.13s, batch_grad_first 0.993s, batch_grad 3.92s
+differometor uifo3-854759059   100 all eager #4: import 0.52s, build 0.862s, first 15.2s, warm 46.2s
+finesse      uifo3-854759059   100 all eager #4: import 1.11s, build 0.385s, first 0.272s, warm 2.34s, fd_grad 50.3s
+finesse      uifo3-854759059   100 all batch #4: import 1.12s, build 0.381s, batch_first 32.7s, batch_loop 163s, batch_series 170s, pool_start 6.07s, batch_pool 7.84s
+difo         voyager-tuning   100   1 eager #0: import 0.139s, build 0.0107s, first 0.0521s, warm 0.232s, grad_first 0.0247s, grad 0.529s
+difo         voyager-tuning   100   1 jit   #0: import 0.496s, build 0.201s, first 0.148s, warm 0.315s, grad_first 0.226s, grad 0.624s
+difo         voyager-tuning   100   1 batch #0: import 0.132s, build 0.00953s, batch_first 1.12s, batch 5.32s, batch_grad_first 2.67s, batch_grad 13.2s
+difo         voyager-tuning   100   1 batch-jax #0: import 0.491s, build 0.201s, batch_first 1.3s, batch 5.87s, batch_grad_first 4.16s, batch_grad 19s
+differometor voyager-tuning   100   1 eager #0: import 0.538s, build 0.756s, first 10.3s, warm 2.9s
+differometor voyager-tuning   100   1 jit   #0: import 0.502s, build 0.744s, first 2.37s, warm 2.2s, grad_first 5.98s, grad 2.1s
+differometor voyager-tuning   100   1 batch #0: exceeded the 24 GB memory cap
+finesse      voyager-tuning   100   1 eager #0: import 1.05s, build 0.053s, first 0.0423s, warm 1.12s, fd_grad 3.18s
+finesse      voyager-tuning   100   1 batch #0: import 1.04s, build 0.0522s, batch_first 5.5s, batch_loop 27.4s, batch_series 1.04s
+difo         voyager-tuning   100   1 eager #1: import 0.132s, build 0.00984s, first 0.0511s, warm 0.227s, grad_first 0.0235s, grad 0.518s
+difo         voyager-tuning   100   1 jit   #1: import 0.486s, build 0.2s, first 0.148s, warm 0.318s, grad_first 0.235s, grad 0.605s
+difo         voyager-tuning   100   1 batch #1: import 0.136s, build 0.00941s, batch_first 1.13s, batch 5.35s, batch_grad_first 2.68s, batch_grad 13.2s
+difo         voyager-tuning   100   1 batch-jax #1: import 0.487s, build 0.201s, batch_first 1.31s, batch 5.74s, batch_grad_first 4.13s, batch_grad 18.9s
+differometor voyager-tuning   100   1 eager #1: import 0.52s, build 0.756s, first 10.2s, warm 2.88s
+differometor voyager-tuning   100   1 jit   #1: import 0.489s, build 0.724s, first 2.36s, warm 2.16s, grad_first 6s, grad 2.11s
+finesse      voyager-tuning   100   1 eager #1: import 1.05s, build 0.0526s, first 0.0399s, warm 1.13s, fd_grad 3.2s
+finesse      voyager-tuning   100   1 batch #1: import 1.05s, build 0.0519s, batch_first 5.5s, batch_loop 27.3s, batch_series 1.01s
+difo         voyager-tuning   100   1 eager #2: import 0.132s, build 0.00963s, first 0.0486s, warm 0.227s, grad_first 0.0245s, grad 0.517s
+difo         voyager-tuning   100   1 jit   #2: import 0.485s, build 0.199s, first 0.146s, warm 0.316s, grad_first 0.222s, grad 0.605s
+difo         voyager-tuning   100   1 batch #2: import 0.132s, build 0.00976s, batch_first 1.1s, batch 5.19s, batch_grad_first 2.63s, batch_grad 13.1s
+difo         voyager-tuning   100   1 batch-jax #2: import 0.489s, build 0.201s, batch_first 1.33s, batch 5.86s, batch_grad_first 4.15s, batch_grad 19.1s
+differometor voyager-tuning   100   1 eager #2: import 0.504s, build 0.755s, first 10.2s, warm 2.97s
+differometor voyager-tuning   100   1 jit   #2: import 0.504s, build 0.753s, first 2.42s, warm 2.16s, grad_first 6s, grad 2.1s
+finesse      voyager-tuning   100   1 eager #2: import 1.06s, build 0.053s, first 0.0401s, warm 1.14s, fd_grad 3.24s
+finesse      voyager-tuning   100   1 batch #2: import 1.04s, build 0.0527s, batch_first 5.5s, batch_loop 27.3s, batch_series 1.06s
+difo         voyager-tuning   100   1 eager #3: import 0.129s, build 0.0104s, first 0.0508s, warm 0.232s, grad_first 0.024s, grad 0.528s
+difo         voyager-tuning   100   1 jit   #3: import 0.486s, build 0.198s, first 0.146s, warm 0.318s, grad_first 0.226s, grad 0.62s
+difo         voyager-tuning   100   1 batch #3: import 0.131s, build 0.00922s, batch_first 1.13s, batch 5.3s, batch_grad_first 2.67s, batch_grad 13.3s
+difo         voyager-tuning   100   1 batch-jax #3: import 0.486s, build 0.2s, batch_first 1.33s, batch 5.87s, batch_grad_first 4.15s, batch_grad 19s
+differometor voyager-tuning   100   1 eager #3: import 0.498s, build 0.747s, first 10.2s, warm 2.92s
+differometor voyager-tuning   100   1 jit   #3: import 0.5s, build 0.755s, first 2.39s, warm 2.19s, grad_first 5.91s, grad 2.06s
+finesse      voyager-tuning   100   1 eager #3: import 1.05s, build 0.0536s, first 0.0418s, warm 1.14s, fd_grad 3.22s
+finesse      voyager-tuning   100   1 batch #3: import 1.05s, build 0.0532s, batch_first 5.52s, batch_loop 27.5s, batch_series 1.03s
+difo         voyager-tuning   100   1 eager #4: import 0.133s, build 0.00983s, first 0.0501s, warm 0.243s, grad_first 0.0246s, grad 0.518s
+difo         voyager-tuning   100   1 jit   #4: import 0.487s, build 0.199s, first 0.147s, warm 0.317s, grad_first 0.231s, grad 0.618s
+difo         voyager-tuning   100   1 batch #4: import 0.13s, build 0.00962s, batch_first 1.11s, batch 5.2s, batch_grad_first 2.62s, batch_grad 13.2s
+difo         voyager-tuning   100   1 batch-jax #4: import 0.492s, build 0.201s, batch_first 1.34s, batch 5.91s, batch_grad_first 4.19s, batch_grad 18.9s
+differometor voyager-tuning   100   1 eager #4: import 0.518s, build 0.766s, first 10.2s, warm 2.88s
+differometor voyager-tuning   100   1 jit   #4: import 0.503s, build 0.75s, first 2.38s, warm 2.2s, grad_first 5.96s, grad 2.09s
+finesse      voyager-tuning   100   1 eager #4: import 1.05s, build 0.0522s, first 0.0399s, warm 1.14s, fd_grad 3.19s
+finesse      voyager-tuning   100   1 batch #4: import 1.06s, build 0.053s, batch_first 5.52s, batch_loop 27.4s, batch_series 1.03s
+difo         voyager-tuning   100 all eager #0: import 0.156s, build 0.0111s, first 0.0496s, warm 0.224s, grad_first 0.0107s, grad 0.188s
+difo         voyager-tuning   100 all jit   #0: import 0.52s, build 0.199s, first 0.149s, warm 0.309s, grad_first 0.236s, grad 0.588s
+difo         voyager-tuning   100 all batch #0: import 0.199s, build 0.00914s, batch_first 0.125s, batch 1.52s, batch_grad_first 0.124s, batch_grad 2.12s
+difo         voyager-tuning   100 all batch-jax #0: import 0.518s, build 0.196s, batch_first 0.355s, batch 1.96s, batch_grad_first 0.593s, batch_grad 2.09s
+differometor voyager-tuning   100 all eager #0: import 0.527s, build 0.721s, first 11.9s, warm 7.76s
+differometor voyager-tuning   100 all jit   #0: import 0.533s, build 0.752s, first 3.77s, warm 8.79s, grad_first 7.67s, grad 10.4s
+differometor voyager-tuning   100 all batch #0: exceeded the 24 GB memory cap
+finesse      voyager-tuning   100 all eager #0: import 1.1s, build 0.0529s, first 0.0406s, warm 1.22s, fd_grad 3.17s
+finesse      voyager-tuning   100 all batch #0: import 1.17s, build 0.0528s, batch_first 5.8s, batch_loop 29s, batch_series 1.05s, pool_start 3.49s, batch_pool 2.18s
+difo         voyager-tuning   100 all eager #1: import 0.13s, build 0.0103s, first 0.0514s, warm 0.219s, grad_first 0.0104s, grad 0.188s
+difo         voyager-tuning   100 all jit   #1: import 0.52s, build 0.197s, first 0.15s, warm 0.319s, grad_first 0.234s, grad 0.628s
+difo         voyager-tuning   100 all batch #1: import 0.16s, build 0.0108s, batch_first 0.122s, batch 1.53s, batch_grad_first 0.127s, batch_grad 2.03s
+difo         voyager-tuning   100 all batch-jax #1: import 0.518s, build 0.199s, batch_first 0.354s, batch 1.93s, batch_grad_first 0.626s, batch_grad 2.13s
+differometor voyager-tuning   100 all eager #1: import 0.595s, build 0.755s, first 11.5s, warm 7.85s
+differometor voyager-tuning   100 all jit   #1: import 0.51s, build 0.752s, first 3.75s, warm 8.39s, grad_first 10.4s, grad 10.3s
+finesse      voyager-tuning   100 all eager #1: import 1.13s, build 0.0531s, first 0.0412s, warm 1.22s, fd_grad 3.2s
+finesse      voyager-tuning   100 all batch #1: import 1.12s, build 0.052s, batch_first 5.6s, batch_loop 27.4s, batch_series 1.04s, pool_start 3.49s, batch_pool 2.22s
+difo         voyager-tuning   100 all eager #2: import 0.178s, build 0.0109s, first 0.0511s, warm 0.225s, grad_first 0.0106s, grad 0.188s
+difo         voyager-tuning   100 all jit   #2: import 0.572s, build 0.198s, first 0.148s, warm 0.326s, grad_first 0.24s, grad 0.618s
+difo         voyager-tuning   100 all batch #2: import 0.156s, build 0.0106s, batch_first 0.124s, batch 1.51s, batch_grad_first 0.124s, batch_grad 2s
+difo         voyager-tuning   100 all batch-jax #2: import 0.521s, build 0.192s, batch_first 0.361s, batch 1.99s, batch_grad_first 0.603s, batch_grad 2.16s
+differometor voyager-tuning   100 all eager #2: import 0.533s, build 0.75s, first 11.5s, warm 7.83s
+differometor voyager-tuning   100 all jit   #2: import 0.535s, build 0.756s, first 4.47s, warm 7.81s, grad_first 8.12s, grad 14.3s
+finesse      voyager-tuning   100 all eager #2: import 1.12s, build 0.0512s, first 0.0398s, warm 1.14s, fd_grad 3.14s
+finesse      voyager-tuning   100 all batch #2: import 1.15s, build 0.0521s, batch_first 5.56s, batch_loop 27.6s, batch_series 1.03s, pool_start 3.53s, batch_pool 2.28s
+difo         voyager-tuning   100 all eager #3: import 0.146s, build 0.0106s, first 0.0617s, warm 0.219s, grad_first 0.0109s, grad 0.19s
+difo         voyager-tuning   100 all jit   #3: import 0.559s, build 0.198s, first 0.149s, warm 0.318s, grad_first 0.237s, grad 0.629s
+difo         voyager-tuning   100 all batch #3: import 0.161s, build 0.0107s, batch_first 0.124s, batch 1.5s, batch_grad_first 0.125s, batch_grad 2.01s
+difo         voyager-tuning   100 all batch-jax #3: import 0.519s, build 0.199s, batch_first 0.362s, batch 1.97s, batch_grad_first 0.628s, batch_grad 2.14s
+differometor voyager-tuning   100 all eager #3: import 0.531s, build 0.751s, first 11.7s, warm 7.51s
+differometor voyager-tuning   100 all jit   #3: import 0.522s, build 0.722s, first 3.53s, warm 8.05s, grad_first 7.74s, grad 13.1s
+finesse      voyager-tuning   100 all eager #3: import 1.2s, build 0.0549s, first 0.0438s, warm 1.22s, fd_grad 3.36s
+finesse      voyager-tuning   100 all batch #3: import 1.13s, build 0.0533s, batch_first 5.53s, batch_loop 27.4s, batch_series 1.02s, pool_start 3.51s, batch_pool 2.1s
+difo         voyager-tuning   100 all eager #4: import 0.157s, build 0.0106s, first 0.049s, warm 0.222s, grad_first 0.0105s, grad 0.188s
+difo         voyager-tuning   100 all jit   #4: import 0.54s, build 0.198s, first 0.148s, warm 0.319s, grad_first 0.227s, grad 0.599s
+difo         voyager-tuning   100 all batch #4: import 0.186s, build 0.0099s, batch_first 0.137s, batch 1.49s, batch_grad_first 0.803s, batch_grad 3.76s
+difo         voyager-tuning   100 all batch-jax #4: import 0.528s, build 0.206s, batch_first 0.366s, batch 1.93s, batch_grad_first 0.593s, batch_grad 2.13s
+differometor voyager-tuning   100 all eager #4: import 0.531s, build 0.752s, first 11.5s, warm 7.85s
+differometor voyager-tuning   100 all jit   #4: import 0.537s, build 0.717s, first 4.37s, warm 7.72s, grad_first 8.34s, grad 9.59s
+finesse      voyager-tuning   100 all eager #4: import 1.12s, build 0.0523s, first 0.0409s, warm 1.21s, fd_grad 3.18s
+finesse      voyager-tuning   100 all batch #4: import 1.14s, build 0.0525s, batch_first 5.48s, batch_loop 27.4s, batch_series 1.04s, pool_start 3.55s, batch_pool 2.19s
+difo         aligo           1000   1 eager #0: import 0.166s, build 0.00885s, first 0.0739s, warm 0.677s, grad_first 0.0621s, grad 1.45s
+difo         aligo           1000   1 jit   #0: import 0.486s, build 0.188s, first 0.164s, warm 0.762s, grad_first 0.254s, grad 1.61s
+differometor aligo           1000   1 jit   #0: import 0.501s, build 0.723s, first 2.54s, warm 2.23s, grad_first 6.37s, grad 2.37s
+finesse      aligo           1000   1 eager #0: import 1.04s, build 0.0337s, first 0.0769s, warm 1.99s, fd_grad 3.52s
+difo         aligo           1000   1 eager #1: import 0.13s, build 0.00759s, first 0.0725s, warm 0.676s, grad_first 0.0613s, grad 1.47s
+difo         aligo           1000   1 jit   #1: import 0.481s, build 0.186s, first 0.162s, warm 0.764s, grad_first 0.248s, grad 1.61s
+differometor aligo           1000   1 jit   #1: import 0.5s, build 0.729s, first 2.44s, warm 2.23s, grad_first 6.23s, grad 2.36s
+finesse      aligo           1000   1 eager #1: import 1.05s, build 0.0374s, first 0.0778s, warm 1.99s, fd_grad 3.51s
+difo         aligo           1000   1 eager #2: import 0.131s, build 0.00722s, first 0.0734s, warm 0.681s, grad_first 0.0625s, grad 1.46s
+difo         aligo           1000   1 jit   #2: import 0.483s, build 0.187s, first 0.162s, warm 0.759s, grad_first 0.249s, grad 1.59s
+differometor aligo           1000   1 jit   #2: import 0.5s, build 0.724s, first 2.41s, warm 2.24s, grad_first 6.27s, grad 2.36s
+finesse      aligo           1000   1 eager #2: import 1.04s, build 0.0323s, first 0.0772s, warm 1.99s, fd_grad 3.53s
+difo         aligo           1000   1 eager #3: import 0.129s, build 0.008s, first 0.103s, warm 0.676s, grad_first 0.0623s, grad 1.45s
+difo         aligo           1000   1 jit   #3: import 0.485s, build 0.187s, first 0.162s, warm 0.762s, grad_first 0.253s, grad 1.61s
+differometor aligo           1000   1 jit   #3: import 0.547s, build 0.735s, first 2.49s, warm 2.24s, grad_first 6.19s, grad 2.35s
+finesse      aligo           1000   1 eager #3: import 1.04s, build 0.0325s, first 0.0776s, warm 1.99s, fd_grad 3.54s
+difo         aligo           1000   1 eager #4: import 0.123s, build 0.00679s, first 0.069s, warm 0.666s, grad_first 0.0603s, grad 1.44s
+difo         aligo           1000   1 jit   #4: import 0.488s, build 0.187s, first 0.162s, warm 0.756s, grad_first 0.25s, grad 1.61s
+differometor aligo           1000   1 jit   #4: import 0.512s, build 0.734s, first 2.45s, warm 2.23s, grad_first 6.37s, grad 2.35s
+finesse      aligo           1000   1 eager #4: import 1.06s, build 0.0314s, first 0.0756s, warm 1.98s, fd_grad 4.23s
+difo         aligo           1000 all eager #0: import 0.117s, build 0.00803s, first 0.0513s, warm 0.203s, grad_first 0.0169s, grad 0.411s
+difo         aligo           1000 all jit   #0: import 0.531s, build 0.178s, first 0.161s, warm 0.711s, grad_first 0.244s, grad 1.61s
+differometor aligo           1000 all jit   #0: import 0.53s, build 0.711s, first 2.54s, warm 2.27s, grad_first 6.16s, grad 2.36s
+finesse      aligo           1000 all eager #0: import 1.16s, build 0.0323s, first 0.0922s, warm 2.12s, fd_grad 4.2s
+difo         aligo           1000 all eager #1: import 0.108s, build 0.00737s, first 0.0593s, warm 0.216s, grad_first 0.0188s, grad 0.431s
+difo         aligo           1000 all jit   #1: import 0.53s, build 0.181s, first 0.16s, warm 0.712s, grad_first 0.244s, grad 1.6s
+differometor aligo           1000 all jit   #1: import 0.543s, build 0.752s, first 2.54s, warm 2.32s, grad_first 6.22s, grad 2.36s
+finesse      aligo           1000 all eager #1: import 1.13s, build 0.0311s, first 0.0777s, warm 2.01s, fd_grad 3.53s
+difo         aligo           1000 all eager #2: import 0.109s, build 0.00736s, first 0.0622s, warm 0.214s, grad_first 0.0184s, grad 0.422s
+difo         aligo           1000 all jit   #2: import 0.516s, build 0.188s, first 0.163s, warm 0.764s, grad_first 0.248s, grad 1.58s
+differometor aligo           1000 all jit   #2: import 0.534s, build 0.747s, first 2.54s, warm 2.26s, grad_first 6.17s, grad 2.38s
+finesse      aligo           1000 all eager #2: import 1.12s, build 0.0313s, first 0.0782s, warm 2.02s, fd_grad 3.53s
+difo         aligo           1000 all eager #3: import 0.114s, build 0.0078s, first 0.0541s, warm 0.202s, grad_first 0.0177s, grad 0.4s
+difo         aligo           1000 all jit   #3: import 0.573s, build 0.187s, first 0.165s, warm 0.766s, grad_first 0.254s, grad 1.6s
+differometor aligo           1000 all jit   #3: import 0.536s, build 0.729s, first 2.48s, warm 2.41s, grad_first 6.04s, grad 2.39s
+finesse      aligo           1000 all eager #3: import 1.14s, build 0.0315s, first 0.0794s, warm 2.04s, fd_grad 3.58s
+difo         aligo           1000 all eager #4: import 0.109s, build 0.0075s, first 0.0585s, warm 0.208s, grad_first 0.0181s, grad 0.424s
+difo         aligo           1000 all jit   #4: import 0.527s, build 0.192s, first 0.168s, warm 0.767s, grad_first 0.259s, grad 1.61s
+differometor aligo           1000 all jit   #4: import 0.531s, build 0.698s, first 2.57s, warm 2.23s, grad_first 6.17s, grad 2.38s
+finesse      aligo           1000 all eager #4: import 1.12s, build 0.0318s, first 0.0772s, warm 2.03s, fd_grad 3.48s
+difo         voyager         1000   1 eager #0: import 0.0949s, build 0.00744s, first 0.11s, warm 1.32s, grad_first 0.155s, grad 2.04s
+difo         voyager         1000   1 jit   #0: import 0.492s, build 0.208s, first 0.22s, warm 1.45s, grad_first 0.352s, grad 2.1s
+differometor voyager         1000   1 jit   #0: import 0.506s, build 0.751s, first 3.36s, warm 5.3s, grad_first 7.53s, grad 7.83s
+finesse      voyager         1000   1 eager #0: import 1.08s, build 0.0515s, first 0.131s, warm 2.24s, fd_grad 12.1s
+difo         voyager         1000   1 eager #1: import 0.0963s, build 0.0082s, first 0.113s, warm 1.31s, grad_first 0.15s, grad 2.11s
+difo         voyager         1000   1 jit   #1: import 0.501s, build 0.217s, first 0.222s, warm 1.43s, grad_first 0.368s, grad 2.12s
+differometor voyager         1000   1 jit   #1: import 0.507s, build 0.752s, first 3.46s, warm 5.18s, grad_first 7.49s, grad 7.3s
+finesse      voyager         1000   1 eager #1: import 1.05s, build 0.0522s, first 0.136s, warm 2.21s, fd_grad 10.5s
+difo         voyager         1000   1 eager #2: import 0.0969s, build 0.00805s, first 0.113s, warm 1.32s, grad_first 0.154s, grad 2.1s
+difo         voyager         1000   1 jit   #2: import 0.501s, build 0.218s, first 0.223s, warm 1.43s, grad_first 0.361s, grad 2.15s
+differometor voyager         1000   1 jit   #2: import 0.512s, build 0.751s, first 3.39s, warm 5.21s, grad_first 7.4s, grad 7.28s
+finesse      voyager         1000   1 eager #2: import 1.12s, build 0.052s, first 0.14s, warm 2.29s, fd_grad 12.1s
+difo         voyager         1000   1 eager #3: import 0.0968s, build 0.00767s, first 0.113s, warm 1.31s, grad_first 0.15s, grad 2.1s
+difo         voyager         1000   1 jit   #3: import 0.501s, build 0.215s, first 0.223s, warm 1.42s, grad_first 0.37s, grad 2.14s
+differometor voyager         1000   1 jit   #3: import 0.503s, build 0.742s, first 3.52s, warm 5.32s, grad_first 7.3s, grad 7.35s
+finesse      voyager         1000   1 eager #3: import 1.06s, build 0.0523s, first 0.136s, warm 2.19s, fd_grad 10.4s
+difo         voyager         1000   1 eager #4: import 0.0947s, build 0.00748s, first 0.114s, warm 1.35s, grad_first 0.151s, grad 2s
+difo         voyager         1000   1 jit   #4: import 0.492s, build 0.208s, first 0.222s, warm 1.45s, grad_first 0.355s, grad 2.08s
+differometor voyager         1000   1 jit   #4: import 0.506s, build 0.741s, first 3.53s, warm 5.75s, grad_first 7.55s, grad 7.41s
+finesse      voyager         1000   1 eager #4: import 1.05s, build 0.0525s, first 0.135s, warm 2.23s, fd_grad 10.5s
+difo         voyager         1000 all eager #0: import 0.121s, build 0.00972s, first 0.0649s, warm 0.432s, grad_first 0.0408s, grad 0.841s
+difo         voyager         1000 all jit   #0: import 0.559s, build 0.208s, first 0.22s, warm 1.44s, grad_first 0.363s, grad 2.11s
+differometor voyager         1000 all jit   #0: import 0.53s, build 0.724s, first 16.8s, warm 113s, grad_first 27.2s, grad 98.7s
+finesse      voyager         1000 all eager #0: import 1.12s, build 0.0514s, first 0.138s, warm 2.24s, fd_grad 10.5s
+difo         voyager         1000 all eager #1: import 0.112s, build 0.00959s, first 0.067s, warm 0.445s, grad_first 0.0424s, grad 0.868s
+difo         voyager         1000 all jit   #1: import 0.538s, build 0.207s, first 0.222s, warm 1.43s, grad_first 0.364s, grad 2.11s
+differometor voyager         1000 all jit   #1: import 0.539s, build 0.759s, first 20.2s, warm 119s, grad_first 29.1s, grad 86.1s
+finesse      voyager         1000 all eager #1: import 1.13s, build 0.0503s, first 0.137s, warm 2.21s, fd_grad 10.4s
+difo         voyager         1000 all eager #2: import 0.122s, build 0.0102s, first 0.0659s, warm 0.45s, grad_first 0.0433s, grad 0.884s
+difo         voyager         1000 all jit   #2: import 0.538s, build 0.206s, first 0.229s, warm 1.45s, grad_first 0.356s, grad 2.08s
+differometor voyager         1000 all jit   #2: import 0.531s, build 0.716s, first 22.6s, warm 123s, grad_first 24.8s, grad 106s
+finesse      voyager         1000 all eager #2: import 1.13s, build 0.052s, first 0.136s, warm 2.26s, fd_grad 10.4s
+difo         voyager         1000 all eager #3: import 0.109s, build 0.00949s, first 0.0692s, warm 0.454s, grad_first 0.045s, grad 0.844s
+difo         voyager         1000 all jit   #3: import 0.517s, build 0.199s, first 0.214s, warm 1.43s, grad_first 0.382s, grad 2.15s
+differometor voyager         1000 all jit   #3: import 0.523s, build 0.73s, first 22s, warm 120s, grad_first 28.4s, grad 96.8s
+finesse      voyager         1000 all eager #3: import 1.12s, build 0.0513s, first 0.136s, warm 2.14s, fd_grad 10.3s
+difo         voyager         1000 all eager #4: import 0.11s, build 0.0107s, first 0.0758s, warm 0.433s, grad_first 0.043s, grad 0.882s
+difo         voyager         1000 all jit   #4: import 0.514s, build 0.199s, first 0.215s, warm 1.38s, grad_first 0.375s, grad 2.11s
+differometor voyager         1000 all jit   #4: import 0.53s, build 0.745s, first 24.5s, warm 104s, grad_first 22.5s, grad 105s
+finesse      voyager         1000 all eager #4: import 1.15s, build 0.0504s, first 0.136s, warm 2.26s, fd_grad 10.5s
+difo         fabry-perot     1000   1 eager #0: import 0.0925s, build 0.0043s, first 0.0377s, warm 0.217s, grad_first 0.0209s, grad 0.485s
+difo         fabry-perot     1000   1 jit   #0: import 0.484s, build 0.175s, first 0.135s, warm 0.284s, grad_first 0.203s, grad 0.524s
+differometor fabry-perot     1000   1 jit   #0: import 0.5s, build 0.705s, first 2.13s, warm 0.81s, grad_first 5.56s, grad 1.77s
+finesse      fabry-perot     1000   1 eager #0: import 1.04s, build 0.0107s, first 0.0383s, warm 0.822s, fd_grad 0.379s
+difo         fabry-perot     1000   1 eager #1: import 0.0935s, build 0.00434s, first 0.038s, warm 0.211s, grad_first 0.0206s, grad 0.467s
+difo         fabry-perot     1000   1 jit   #1: import 0.481s, build 0.175s, first 0.135s, warm 0.291s, grad_first 0.201s, grad 0.538s
+differometor fabry-perot     1000   1 jit   #1: import 0.503s, build 0.711s, first 2.11s, warm 0.84s, grad_first 5.59s, grad 1.77s
+finesse      fabry-perot     1000   1 eager #1: import 1.04s, build 0.00936s, first 0.038s, warm 0.834s, fd_grad 0.385s
+difo         fabry-perot     1000   1 eager #2: import 0.0945s, build 0.00443s, first 0.0387s, warm 0.221s, grad_first 0.021s, grad 0.485s
+difo         fabry-perot     1000   1 jit   #2: import 0.486s, build 0.177s, first 0.136s, warm 0.287s, grad_first 0.204s, grad 0.528s
+differometor fabry-perot     1000   1 jit   #2: import 0.504s, build 0.708s, first 2.13s, warm 0.71s, grad_first 5.67s, grad 1.77s
+finesse      fabry-perot     1000   1 eager #2: import 1.05s, build 0.00945s, first 0.0378s, warm 0.828s, fd_grad 0.382s
+difo         fabry-perot     1000   1 eager #3: import 0.0935s, build 0.00443s, first 0.0389s, warm 0.22s, grad_first 0.021s, grad 0.482s
+difo         fabry-perot     1000   1 jit   #3: import 0.488s, build 0.182s, first 0.137s, warm 0.287s, grad_first 0.208s, grad 0.541s
+differometor fabry-perot     1000   1 jit   #3: import 0.501s, build 0.709s, first 2.1s, warm 0.848s, grad_first 5.63s, grad 1.8s
+finesse      fabry-perot     1000   1 eager #3: import 1.04s, build 0.00953s, first 0.0387s, warm 0.842s, fd_grad 0.386s
+difo         fabry-perot     1000   1 eager #4: import 0.0931s, build 0.00446s, first 0.0378s, warm 0.219s, grad_first 0.0212s, grad 0.48s
+difo         fabry-perot     1000   1 jit   #4: import 0.5s, build 0.175s, first 0.135s, warm 0.287s, grad_first 0.208s, grad 0.536s
+differometor fabry-perot     1000   1 jit   #4: import 0.497s, build 0.707s, first 2.11s, warm 0.836s, grad_first 5.67s, grad 1.78s
+finesse      fabry-perot     1000   1 eager #4: import 1.04s, build 0.00923s, first 0.0386s, warm 0.834s, fd_grad 0.385s
+difo         fabry-perot     1000 all eager #0: import 0.111s, build 0.00603s, first 0.0546s, warm 0.125s, grad_first 0.00744s, grad 0.152s
+difo         fabry-perot     1000 all jit   #0: import 0.512s, build 0.17s, first 0.134s, warm 0.272s, grad_first 0.205s, grad 0.505s
+differometor fabry-perot     1000 all jit   #0: import 0.54s, build 0.683s, first 2.29s, warm 0.86s, grad_first 5.53s, grad 1.77s
+finesse      fabry-perot     1000 all eager #0: import 1.13s, build 0.00895s, first 0.0388s, warm 0.839s, fd_grad 0.4s
+difo         fabry-perot     1000 all eager #1: import 0.108s, build 0.00584s, first 0.0487s, warm 0.126s, grad_first 0.00754s, grad 0.14s
+difo         fabry-perot     1000 all jit   #1: import 0.518s, build 0.177s, first 0.138s, warm 0.296s, grad_first 0.224s, grad 0.54s
+differometor fabry-perot     1000 all jit   #1: import 0.54s, build 0.707s, first 2.21s, warm 0.726s, grad_first 5.8s, grad 1.79s
+finesse      fabry-perot     1000 all eager #1: import 1.14s, build 0.00888s, first 0.0389s, warm 0.836s, fd_grad 0.397s
+difo         fabry-perot     1000 all eager #2: import 0.145s, build 0.006s, first 0.043s, warm 0.125s, grad_first 0.00733s, grad 0.148s
+difo         fabry-perot     1000 all jit   #2: import 0.559s, build 0.175s, first 0.137s, warm 0.3s, grad_first 0.21s, grad 0.545s
+differometor fabry-perot     1000 all jit   #2: import 0.535s, build 0.705s, first 2.18s, warm 0.784s, grad_first 5.68s, grad 1.8s
+finesse      fabry-perot     1000 all eager #2: import 1.13s, build 0.00903s, first 0.0385s, warm 0.83s, fd_grad 0.393s
+difo         fabry-perot     1000 all eager #3: import 0.109s, build 0.00586s, first 0.049s, warm 0.126s, grad_first 0.00766s, grad 0.141s
+difo         fabry-perot     1000 all jit   #3: import 0.549s, build 0.181s, first 0.14s, warm 0.292s, grad_first 0.208s, grad 0.54s
+differometor fabry-perot     1000 all jit   #3: import 0.583s, build 0.704s, first 2.14s, warm 0.868s, grad_first 5.62s, grad 1.82s
+finesse      fabry-perot     1000 all eager #3: import 1.2s, build 0.00889s, first 0.0393s, warm 0.847s, fd_grad 0.389s
+difo         fabry-perot     1000 all eager #4: import 0.15s, build 0.00985s, first 0.0381s, warm 0.124s, grad_first 0.00741s, grad 0.149s
+difo         fabry-perot     1000 all jit   #4: import 0.539s, build 0.176s, first 0.138s, warm 0.293s, grad_first 0.204s, grad 0.54s
+differometor fabry-perot     1000 all jit   #4: import 0.532s, build 0.706s, first 2.15s, warm 0.723s, grad_first 5.69s, grad 1.82s
+finesse      fabry-perot     1000 all eager #4: import 1.12s, build 0.00889s, first 0.0383s, warm 0.842s, fd_grad 0.4s
+difo         michelson       1000   1 eager #0: import 0.0938s, build 0.00469s, first 0.0454s, warm 0.386s, grad_first 0.0375s, grad 0.834s
+difo         michelson       1000   1 jit   #0: import 0.487s, build 0.173s, first 0.147s, warm 0.468s, grad_first 0.227s, grad 0.912s
+differometor michelson       1000   1 jit   #0: import 0.502s, build 0.704s, first 2.02s, warm 1.6s, grad_first 5.73s, grad 2.08s
+finesse      michelson       1000   1 eager #0: import 1.11s, build 0.0219s, first 0.0548s, warm 1.24s, fd_grad 0.811s
+difo         michelson       1000   1 eager #1: import 0.0953s, build 0.00487s, first 0.0459s, warm 0.386s, grad_first 0.0352s, grad 0.826s
+difo         michelson       1000   1 jit   #1: import 0.495s, build 0.174s, first 0.147s, warm 0.462s, grad_first 0.226s, grad 0.906s
+differometor michelson       1000   1 jit   #1: import 0.498s, build 0.699s, first 2.01s, warm 1.59s, grad_first 5.73s, grad 2.08s
+finesse      michelson       1000   1 eager #1: import 1.06s, build 0.0203s, first 0.0437s, warm 0.996s, fd_grad 0.653s
+difo         michelson       1000   1 eager #2: import 0.0956s, build 0.00495s, first 0.0464s, warm 0.39s, grad_first 0.0349s, grad 0.827s
+difo         michelson       1000   1 jit   #2: import 0.493s, build 0.174s, first 0.147s, warm 0.457s, grad_first 0.236s, grad 0.908s
+differometor michelson       1000   1 jit   #2: import 0.5s, build 0.697s, first 2.04s, warm 1.58s, grad_first 5.69s, grad 2.07s
+finesse      michelson       1000   1 eager #2: import 1.05s, build 0.0205s, first 0.0444s, warm 1s, fd_grad 0.664s
+difo         michelson       1000   1 eager #3: import 0.0933s, build 0.00476s, first 0.0455s, warm 0.392s, grad_first 0.0365s, grad 0.824s
+difo         michelson       1000   1 jit   #3: import 0.486s, build 0.167s, first 0.144s, warm 0.443s, grad_first 0.218s, grad 0.888s
+differometor michelson       1000   1 jit   #3: import 0.502s, build 0.704s, first 2.06s, warm 1.58s, grad_first 5.73s, grad 2.09s
+finesse      michelson       1000   1 eager #3: import 1.06s, build 0.0203s, first 0.0443s, warm 1.01s, fd_grad 0.662s
+difo         michelson       1000   1 eager #4: import 0.0955s, build 0.00509s, first 0.0462s, warm 0.38s, grad_first 0.0358s, grad 0.83s
+difo         michelson       1000   1 jit   #4: import 0.496s, build 0.175s, first 0.149s, warm 0.469s, grad_first 0.237s, grad 0.909s
+differometor michelson       1000   1 jit   #4: import 0.511s, build 0.717s, first 2.08s, warm 1.57s, grad_first 5.78s, grad 2.08s
+finesse      michelson       1000   1 eager #4: import 1.05s, build 0.0203s, first 0.0445s, warm 1.01s, fd_grad 0.663s
+difo         michelson       1000 all eager #0: import 0.115s, build 0.00661s, first 0.0517s, warm 0.163s, grad_first 0.0103s, grad 0.231s
+difo         michelson       1000 all jit   #0: import 0.53s, build 0.163s, first 0.142s, warm 0.43s, grad_first 0.215s, grad 0.871s
+differometor michelson       1000 all jit   #0: import 0.565s, build 0.684s, first 2.15s, warm 1.58s, grad_first 5.66s, grad 2.1s
+finesse      michelson       1000 all eager #0: import 1.14s, build 0.0196s, first 0.0445s, warm 1.01s, fd_grad 0.701s
+difo         michelson       1000 all eager #1: import 0.142s, build 0.00574s, first 0.0384s, warm 0.155s, grad_first 0.0102s, grad 0.231s
+difo         michelson       1000 all jit   #1: import 0.522s, build 0.173s, first 0.147s, warm 0.446s, grad_first 0.222s, grad 0.898s
+differometor michelson       1000 all jit   #1: import 0.531s, build 0.699s, first 2.04s, warm 1.63s, grad_first 5.69s, grad 2.09s
+finesse      michelson       1000 all eager #1: import 1.13s, build 0.0192s, first 0.0442s, warm 1.01s, fd_grad 0.684s
+difo         michelson       1000 all eager #2: import 0.107s, build 0.00617s, first 0.0566s, warm 0.147s, grad_first 0.0102s, grad 0.231s
+difo         michelson       1000 all jit   #2: import 0.521s, build 0.168s, first 0.144s, warm 0.464s, grad_first 0.221s, grad 0.906s
+differometor michelson       1000 all jit   #2: import 0.52s, build 0.686s, first 2.16s, warm 1.61s, grad_first 5.68s, grad 2.08s
+finesse      michelson       1000 all eager #2: import 1.12s, build 0.0193s, first 0.0452s, warm 1.03s, fd_grad 0.731s
+difo         michelson       1000 all eager #3: import 0.16s, build 0.00607s, first 0.0347s, warm 0.146s, grad_first 0.0103s, grad 0.228s
+difo         michelson       1000 all jit   #3: import 0.515s, build 0.163s, first 0.141s, warm 0.428s, grad_first 0.214s, grad 0.855s
+differometor michelson       1000 all jit   #3: import 0.534s, build 0.704s, first 2.09s, warm 1.51s, grad_first 5.66s, grad 2.12s
+finesse      michelson       1000 all eager #3: import 1.13s, build 0.0194s, first 0.0447s, warm 1.06s, fd_grad 0.854s
+difo         michelson       1000 all eager #4: import 0.134s, build 0.00608s, first 0.0424s, warm 0.149s, grad_first 0.0104s, grad 0.23s
+difo         michelson       1000 all jit   #4: import 0.571s, build 0.169s, first 0.147s, warm 0.469s, grad_first 0.23s, grad 0.913s
+differometor michelson       1000 all jit   #4: import 0.534s, build 0.681s, first 2.2s, warm 1.62s, grad_first 5.69s, grad 2.1s
+finesse      michelson       1000 all eager #4: import 1.11s, build 0.0185s, first 0.0429s, warm 1s, fd_grad 0.85s
+difo         aligo-am        1000   1 eager #0: import 0.0933s, build 0.00541s, first 0.0622s, warm 0.72s, grad_first 0.0593s, grad 1.45s
+difo         aligo-am        1000   1 jit   #0: import 0.486s, build 0.216s, first 0.173s, warm 0.76s, grad_first 0.275s, grad 1.57s
+differometor aligo-am        1000   1 jit   #0: import 0.501s, build 0.718s, first 2.45s, warm 2.4s, grad_first 6.13s, grad 2.3s
+finesse      aligo-am        1000   1 eager #0: import 1.06s, build 0.0336s, first 0.0771s, warm 1.98s, fd_grad 3.49s
+difo         aligo-am        1000   1 eager #1: import 0.0937s, build 0.00563s, first 0.061s, warm 0.677s, grad_first 0.0597s, grad 1.47s
+difo         aligo-am        1000   1 jit   #1: import 0.488s, build 0.218s, first 0.175s, warm 0.786s, grad_first 0.275s, grad 1.59s
+differometor aligo-am        1000   1 jit   #1: import 0.503s, build 0.718s, first 2.51s, warm 2.4s, grad_first 6.31s, grad 2.3s
+finesse      aligo-am        1000   1 eager #1: import 1.04s, build 0.0329s, first 0.077s, warm 1.98s, fd_grad 3.5s
+difo         aligo-am        1000   1 eager #2: import 0.0933s, build 0.00556s, first 0.0614s, warm 0.696s, grad_first 0.0602s, grad 1.47s
+difo         aligo-am        1000   1 jit   #2: import 0.482s, build 0.216s, first 0.174s, warm 0.762s, grad_first 0.279s, grad 1.59s
+differometor aligo-am        1000   1 jit   #2: import 0.5s, build 0.722s, first 2.5s, warm 2.41s, grad_first 6.36s, grad 2.3s
+finesse      aligo-am        1000   1 eager #2: import 1.05s, build 0.0325s, first 0.0765s, warm 1.96s, fd_grad 3.48s
+difo         aligo-am        1000   1 eager #3: import 0.0941s, build 0.00567s, first 0.0626s, warm 0.706s, grad_first 0.0595s, grad 1.47s
+difo         aligo-am        1000   1 jit   #3: import 0.489s, build 0.219s, first 0.174s, warm 0.779s, grad_first 0.271s, grad 1.6s
+differometor aligo-am        1000   1 jit   #3: import 0.503s, build 0.721s, first 2.5s, warm 2.21s, grad_first 6.37s, grad 2.28s
+finesse      aligo-am        1000   1 eager #3: import 1.05s, build 0.0325s, first 0.0766s, warm 1.98s, fd_grad 3.49s
+difo         aligo-am        1000   1 eager #4: import 0.0937s, build 0.00561s, first 0.0614s, warm 0.692s, grad_first 0.0588s, grad 1.45s
+difo         aligo-am        1000   1 jit   #4: import 0.483s, build 0.218s, first 0.173s, warm 0.771s, grad_first 0.276s, grad 1.62s
+differometor aligo-am        1000   1 jit   #4: import 0.507s, build 0.718s, first 2.45s, warm 2.22s, grad_first 6.28s, grad 2.27s
+finesse      aligo-am        1000   1 eager #4: import 1.04s, build 0.0322s, first 0.0762s, warm 1.95s, fd_grad 3.46s
+difo         aligo-am        1000 all eager #0: import 0.109s, build 0.00743s, first 0.0629s, warm 0.235s, grad_first 0.0193s, grad 0.461s
+difo         aligo-am        1000 all jit   #0: import 0.53s, build 0.207s, first 0.17s, warm 0.799s, grad_first 0.287s, grad 1.57s
+differometor aligo-am        1000 all jit   #0: import 0.532s, build 0.726s, first 2.54s, warm 2.23s, grad_first 6.3s, grad 2.33s
+finesse      aligo-am        1000 all eager #0: import 1.14s, build 0.0312s, first 0.0793s, warm 2.09s, fd_grad 3.58s
+difo         aligo-am        1000 all eager #1: import 0.108s, build 0.00732s, first 0.0613s, warm 0.252s, grad_first 0.018s, grad 0.425s
+difo         aligo-am        1000 all jit   #1: import 0.568s, build 0.215s, first 0.176s, warm 0.786s, grad_first 0.275s, grad 1.56s
+differometor aligo-am        1000 all jit   #1: import 0.562s, build 0.7s, first 2.61s, warm 2.22s, grad_first 6.18s, grad 2.31s
+finesse      aligo-am        1000 all eager #1: import 1.13s, build 0.0315s, first 0.0754s, warm 2.02s, fd_grad 3.45s
+difo         aligo-am        1000 all eager #2: import 0.107s, build 0.00726s, first 0.0602s, warm 0.246s, grad_first 0.0199s, grad 0.469s
+difo         aligo-am        1000 all jit   #2: import 0.513s, build 0.208s, first 0.17s, warm 0.749s, grad_first 0.304s, grad 1.58s
+differometor aligo-am        1000 all jit   #2: import 0.556s, build 0.703s, first 2.55s, warm 2.41s, grad_first 6.23s, grad 2.31s
+finesse      aligo-am        1000 all eager #2: import 1.21s, build 0.034s, first 0.091s, warm 2.09s, fd_grad 4.11s
+difo         aligo-am        1000 all eager #3: import 0.133s, build 0.00761s, first 0.0492s, warm 0.243s, grad_first 0.0186s, grad 0.439s
+difo         aligo-am        1000 all jit   #3: import 0.571s, build 0.219s, first 0.178s, warm 0.79s, grad_first 0.274s, grad 1.61s
+differometor aligo-am        1000 all jit   #3: import 0.53s, build 0.722s, first 2.55s, warm 2.24s, grad_first 6.29s, grad 2.32s
+finesse      aligo-am        1000 all eager #3: import 1.15s, build 0.0312s, first 0.0759s, warm 2.03s, fd_grad 3.48s
+difo         aligo-am        1000 all eager #4: import 0.118s, build 0.00764s, first 0.0541s, warm 0.26s, grad_first 0.0182s, grad 0.428s
+difo         aligo-am        1000 all jit   #4: import 0.521s, build 0.211s, first 0.171s, warm 0.753s, grad_first 0.269s, grad 1.61s
+differometor aligo-am        1000 all jit   #4: import 0.53s, build 0.694s, first 2.6s, warm 2.23s, grad_first 6.26s, grad 2.29s
+finesse      aligo-am        1000 all eager #4: import 1.14s, build 0.0312s, first 0.0771s, warm 2.15s, fd_grad 4.17s
+difo         voyager-am      1000   1 eager #0: import 0.0943s, build 0.007s, first 0.104s, warm 1.25s, grad_first 0.137s, grad 2.06s
+difo         voyager-am      1000   1 jit   #0: import 0.485s, build 0.242s, first 0.214s, warm 1.36s, grad_first 0.369s, grad 2.13s
+differometor voyager-am      1000   1 jit   #0: import 0.504s, build 0.749s, first 3.32s, warm 4.81s, grad_first 7.42s, grad 7.13s
+finesse      voyager-am      1000   1 eager #0: import 1.05s, build 0.0516s, first 0.13s, warm 2.15s, fd_grad 10.1s
+difo         voyager-am      1000   1 eager #1: import 0.0937s, build 0.00726s, first 0.102s, warm 1.22s, grad_first 0.132s, grad 2.02s
+difo         voyager-am      1000   1 jit   #1: import 0.484s, build 0.242s, first 0.217s, warm 1.35s, grad_first 0.372s, grad 2.13s
+differometor voyager-am      1000   1 jit   #1: import 0.509s, build 0.755s, first 3.42s, warm 5.2s, grad_first 7.13s, grad 6.72s
+finesse      voyager-am      1000   1 eager #1: import 1.05s, build 0.0509s, first 0.131s, warm 2.15s, fd_grad 10.1s
+difo         voyager-am      1000   1 eager #2: import 0.0932s, build 0.00699s, first 0.105s, warm 1.26s, grad_first 0.137s, grad 2.07s
+difo         voyager-am      1000   1 jit   #2: import 0.487s, build 0.242s, first 0.216s, warm 1.36s, grad_first 0.367s, grad 2.04s
+differometor voyager-am      1000   1 jit   #2: import 0.504s, build 0.743s, first 3.31s, warm 4.82s, grad_first 7.02s, grad 6.64s
+finesse      voyager-am      1000   1 eager #2: import 1.05s, build 0.0514s, first 0.131s, warm 2.16s, fd_grad 10.1s
+difo         voyager-am      1000   1 eager #3: import 0.0934s, build 0.00729s, first 0.104s, warm 1.25s, grad_first 0.136s, grad 2.05s
+difo         voyager-am      1000   1 jit   #3: import 0.485s, build 0.242s, first 0.22s, warm 1.36s, grad_first 0.372s, grad 2.04s
+differometor voyager-am      1000   1 jit   #3: import 0.508s, build 0.75s, first 3.38s, warm 4.82s, grad_first 7.12s, grad 6.69s
+finesse      voyager-am      1000   1 eager #3: import 1.06s, build 0.0512s, first 0.131s, warm 2.13s, fd_grad 10.1s
+difo         voyager-am      1000   1 eager #4: import 0.0948s, build 0.00732s, first 0.103s, warm 1.22s, grad_first 0.133s, grad 2.02s
+difo         voyager-am      1000   1 jit   #4: import 0.486s, build 0.241s, first 0.22s, warm 1.34s, grad_first 0.365s, grad 2.13s
+differometor voyager-am      1000   1 jit   #4: import 0.506s, build 0.744s, first 3.38s, warm 4.92s, grad_first 7.11s, grad 6.83s
+finesse      voyager-am      1000   1 eager #4: import 1.06s, build 0.0505s, first 0.13s, warm 2.13s, fd_grad 10s
+difo         voyager-am      1000 all eager #0: import 0.13s, build 0.00911s, first 0.0563s, warm 0.428s, grad_first 0.04s, grad 0.797s
+difo         voyager-am      1000 all jit   #0: import 0.528s, build 0.233s, first 0.211s, warm 1.33s, grad_first 0.381s, grad 2.12s
+differometor voyager-am      1000 all jit   #0: import 0.532s, build 0.742s, first 16.2s, warm 115s, grad_first 25s, grad 91s
+finesse      voyager-am      1000 all eager #0: import 1.09s, build 0.049s, first 0.132s, warm 2.18s, fd_grad 10.1s
+difo         voyager-am      1000 all eager #1: import 0.115s, build 0.0103s, first 0.0645s, warm 0.433s, grad_first 0.0377s, grad 0.754s
+difo         voyager-am      1000 all jit   #1: import 0.513s, build 0.234s, first 0.21s, warm 1.3s, grad_first 0.39s, grad 2.05s
+differometor voyager-am      1000 all jit   #1: import 0.538s, build 0.747s, first 20.8s, warm 72.8s, grad_first 24.7s, grad 91.3s
+finesse      voyager-am      1000 all eager #1: import 1.11s, build 0.0499s, first 0.132s, warm 2.22s, fd_grad 10.1s
+difo         voyager-am      1000 all eager #2: import 0.109s, build 0.00911s, first 0.0689s, warm 0.42s, grad_first 0.04s, grad 0.837s
+difo         voyager-am      1000 all jit   #2: import 0.539s, build 0.241s, first 0.217s, warm 1.32s, grad_first 0.375s, grad 2.14s
+differometor voyager-am      1000 all jit   #2: import 0.531s, build 0.719s, first 21.3s, warm 119s, grad_first 24.4s, grad 77.5s
+finesse      voyager-am      1000 all eager #2: import 1.13s, build 0.0501s, first 0.134s, warm 2.23s, fd_grad 10.1s
+difo         voyager-am      1000 all eager #3: import 0.107s, build 0.00917s, first 0.0681s, warm 0.407s, grad_first 0.038s, grad 0.792s
+difo         voyager-am      1000 all jit   #3: import 0.518s, build 0.24s, first 0.215s, warm 1.33s, grad_first 0.363s, grad 2.08s
+differometor voyager-am      1000 all jit   #3: import 0.518s, build 0.717s, first 23.5s, warm 121s, grad_first 21.6s, grad 85.5s
+finesse      voyager-am      1000 all eager #3: import 1.13s, build 0.0497s, first 0.133s, warm 2.21s, fd_grad 10.2s
+difo         voyager-am      1000 all eager #4: import 0.109s, build 0.0092s, first 0.0683s, warm 0.432s, grad_first 0.0414s, grad 0.848s
+difo         voyager-am      1000 all jit   #4: import 0.518s, build 0.235s, first 0.211s, warm 1.34s, grad_first 0.382s, grad 2.04s
+differometor voyager-am      1000 all jit   #4: import 0.539s, build 0.753s, first 25.4s, warm 118s, grad_first 24.8s, grad 97.4s
+finesse      voyager-am      1000 all eager #4: import 1.14s, build 0.0494s, first 0.131s, warm 2.18s, fd_grad 9.97s
+difo         uifo3-147374465  1000   1 eager #0: import 0.0949s, build 0.0433s, first 0.328s, warm 2.55s, grad_first 0.673s, grad 3.34s
+difo         uifo3-147374465  1000   1 jit   #0: import 0.5s, build 0.247s, first 0.53s, warm 2.62s, grad_first 0.946s, grad 3.78s
+differometor uifo3-147374465  1000   1 jit   #0: exceeded the 24 GB memory cap
+finesse      uifo3-147374465  1000   1 eager #0: import 1.06s, build 0.347s, first 0.788s, warm 4.75s, fd_grad 147s
+difo         uifo3-147374465  1000   1 eager #1: import 0.0991s, build 0.0442s, first 0.331s, warm 2.57s, grad_first 0.672s, grad 3.35s
+difo         uifo3-147374465  1000   1 jit   #1: import 0.499s, build 0.239s, first 0.518s, warm 2.55s, grad_first 0.936s, grad 3.72s
+finesse      uifo3-147374465  1000   1 eager #1: import 1.13s, build 0.339s, first 0.783s, warm 4.73s, fd_grad 151s
+difo         uifo3-147374465  1000   1 eager #2: import 0.096s, build 0.0443s, first 0.331s, warm 2.3s, grad_first 0.674s, grad 3.37s
+difo         uifo3-147374465  1000   1 jit   #2: import 0.495s, build 0.236s, first 0.522s, warm 2.58s, grad_first 0.93s, grad 3.73s
+finesse      uifo3-147374465  1000   1 eager #2: import 1.05s, build 0.341s, first 0.776s, warm 4.69s, fd_grad 150s
+difo         uifo3-147374465  1000   1 eager #3: import 0.0935s, build 0.0428s, first 0.329s, warm 2.32s, grad_first 0.68s, grad 3.39s
+difo         uifo3-147374465  1000   1 jit   #3: import 0.485s, build 0.237s, first 0.52s, warm 2.52s, grad_first 0.929s, grad 3.74s
+finesse      uifo3-147374465  1000   1 eager #3: import 1.05s, build 0.339s, first 0.765s, warm 4.63s, fd_grad 148s
+difo         uifo3-147374465  1000   1 eager #4: import 0.093s, build 0.0431s, first 0.337s, warm 2.32s, grad_first 0.684s, grad 3.42s
+difo         uifo3-147374465  1000   1 jit   #4: import 0.486s, build 0.236s, first 0.525s, warm 2.6s, grad_first 0.935s, grad 3.8s
+finesse      uifo3-147374465  1000   1 eager #4: import 1.04s, build 0.339s, first 0.773s, warm 4.68s, fd_grad 150s
+difo         uifo3-147374465  1000 all eager #0: import 0.118s, build 0.0557s, first 0.126s, warm 2.09s, grad_first 0.184s, grad 2.15s
+difo         uifo3-147374465  1000 all jit   #0: import 0.532s, build 0.223s, first 0.512s, warm 2.36s, grad_first 0.939s, grad 3.71s
+differometor uifo3-147374465  1000 all jit   #0: exceeded the 24 GB memory cap
+finesse      uifo3-147374465  1000 all eager #0: import 1.12s, build 0.339s, first 0.809s, warm 4.76s, fd_grad 150s
+difo         uifo3-147374465  1000 all eager #1: import 0.108s, build 0.0558s, first 0.126s, warm 2.08s, grad_first 0.182s, grad 2.12s
+difo         uifo3-147374465  1000 all jit   #1: import 0.517s, build 0.237s, first 0.54s, warm 2.59s, grad_first 0.925s, grad 3.71s
+finesse      uifo3-147374465  1000 all eager #1: import 1.14s, build 0.341s, first 0.78s, warm 4.64s, fd_grad 149s
+difo         uifo3-147374465  1000 all eager #2: import 0.123s, build 0.0577s, first 0.126s, warm 2.08s, grad_first 0.185s, grad 2.13s
+difo         uifo3-147374465  1000 all jit   #2: import 0.515s, build 0.236s, first 0.528s, warm 2.6s, grad_first 0.929s, grad 3.76s
+finesse      uifo3-147374465  1000 all eager #2: import 1.11s, build 0.341s, first 0.824s, warm 4.83s, fd_grad 153s
+difo         uifo3-147374465  1000 all eager #3: import 0.113s, build 0.0587s, first 0.126s, warm 2.07s, grad_first 0.18s, grad 2.12s
+difo         uifo3-147374465  1000 all jit   #3: import 0.566s, build 0.238s, first 0.535s, warm 2.58s, grad_first 0.929s, grad 3.72s
+finesse      uifo3-147374465  1000 all eager #3: import 1.11s, build 0.339s, first 0.808s, warm 4.76s, fd_grad 152s
+difo         uifo3-147374465  1000 all eager #4: import 0.0974s, build 0.0531s, first 0.13s, warm 2.04s, grad_first 0.179s, grad 2.13s
+difo         uifo3-147374465  1000 all jit   #4: import 0.555s, build 0.243s, first 0.521s, warm 2.6s, grad_first 0.934s, grad 3.75s
+finesse      uifo3-147374465  1000 all eager #4: import 1.15s, build 0.344s, first 0.815s, warm 4.77s, fd_grad 151s
+difo         uifo3-751635400  1000   1 eager #0: import 0.0935s, build 0.0437s, first 0.334s, warm 2.52s, grad_first 0.684s, grad 3.4s
+difo         uifo3-751635400  1000   1 jit   #0: import 0.49s, build 0.235s, first 0.522s, warm 2.57s, grad_first 0.941s, grad 3.66s
+differometor uifo3-751635400  1000   1 jit   #0: exceeded the 24 GB memory cap
+finesse      uifo3-751635400  1000   1 eager #0: import 1.07s, build 0.346s, first 0.899s, warm 5.47s, fd_grad 173s
+difo         uifo3-751635400  1000   1 eager #1: import 0.1s, build 0.0461s, first 0.33s, warm 2.54s, grad_first 0.667s, grad 3.34s
+difo         uifo3-751635400  1000   1 jit   #1: import 0.496s, build 0.245s, first 0.522s, warm 2.52s, grad_first 0.947s, grad 3.73s
+finesse      uifo3-751635400  1000   1 eager #1: import 1.05s, build 0.342s, first 0.791s, warm 4.77s, fd_grad 151s
+difo         uifo3-751635400  1000   1 eager #2: import 0.103s, build 0.0444s, first 0.335s, warm 2.3s, grad_first 0.677s, grad 3.4s
+difo         uifo3-751635400  1000   1 jit   #2: import 0.549s, build 0.247s, first 0.531s, warm 2.51s, grad_first 0.933s, grad 3.71s
+finesse      uifo3-751635400  1000   1 eager #2: import 1.05s, build 0.342s, first 0.786s, warm 4.76s, fd_grad 151s
+difo         uifo3-751635400  1000   1 eager #3: import 0.0971s, build 0.0472s, first 0.325s, warm 2.32s, grad_first 0.674s, grad 3.38s
+difo         uifo3-751635400  1000   1 jit   #3: import 0.493s, build 0.245s, first 0.52s, warm 2.59s, grad_first 0.939s, grad 3.73s
+finesse      uifo3-751635400  1000   1 eager #3: import 1.04s, build 0.342s, first 0.779s, warm 4.71s, fd_grad 150s
+difo         uifo3-751635400  1000   1 eager #4: import 0.0954s, build 0.0479s, first 0.336s, warm 2.32s, grad_first 0.681s, grad 3.4s
+difo         uifo3-751635400  1000   1 jit   #4: import 0.49s, build 0.23s, first 0.509s, warm 2.36s, grad_first 0.957s, grad 3.73s
+finesse      uifo3-751635400  1000   1 eager #4: import 1.04s, build 0.341s, first 0.777s, warm 4.69s, fd_grad 148s
+difo         uifo3-751635400  1000 all eager #0: import 0.115s, build 0.0566s, first 0.127s, warm 2.06s, grad_first 0.182s, grad 2.15s
+difo         uifo3-751635400  1000 all jit   #0: import 0.52s, build 0.235s, first 0.518s, warm 2.58s, grad_first 0.948s, grad 3.76s
+differometor uifo3-751635400  1000 all jit   #0: exceeded the 24 GB memory cap
+finesse      uifo3-751635400  1000 all eager #0: import 1.12s, build 0.339s, first 0.797s, warm 4.68s, fd_grad 147s
+difo         uifo3-751635400  1000 all eager #1: import 0.108s, build 0.0563s, first 0.126s, warm 2.05s, grad_first 0.181s, grad 2.15s
+difo         uifo3-751635400  1000 all jit   #1: import 0.518s, build 0.238s, first 0.526s, warm 2.59s, grad_first 0.954s, grad 3.75s
+finesse      uifo3-751635400  1000 all eager #1: import 1.13s, build 0.341s, first 0.78s, warm 4.63s, fd_grad 148s
+difo         uifo3-751635400  1000 all eager #2: import 0.134s, build 0.0521s, first 0.124s, warm 2.08s, grad_first 0.18s, grad 2.14s
+difo         uifo3-751635400  1000 all jit   #2: import 0.517s, build 0.222s, first 0.504s, warm 2.33s, grad_first 0.943s, grad 3.71s
+finesse      uifo3-751635400  1000 all eager #2: import 1.12s, build 0.338s, first 0.796s, warm 4.67s, fd_grad 147s
+difo         uifo3-751635400  1000 all eager #3: import 0.108s, build 0.055s, first 0.124s, warm 2.05s, grad_first 0.184s, grad 2.18s
+difo         uifo3-751635400  1000 all jit   #3: import 0.528s, build 0.245s, first 0.521s, warm 2.59s, grad_first 0.939s, grad 3.72s
+finesse      uifo3-751635400  1000 all eager #3: import 1.11s, build 0.338s, first 0.799s, warm 4.66s, fd_grad 143s
+difo         uifo3-751635400  1000 all eager #4: import 0.112s, build 0.0565s, first 0.126s, warm 2.06s, grad_first 0.182s, grad 2.1s
+difo         uifo3-751635400  1000 all jit   #4: import 0.528s, build 0.227s, first 0.503s, warm 2.37s, grad_first 0.952s, grad 3.75s
+finesse      uifo3-751635400  1000 all eager #4: import 1.15s, build 0.342s, first 0.807s, warm 4.74s, fd_grad 146s
+difo         uifo3-1092747224  1000   1 eager #0: import 0.0951s, build 0.044s, first 0.329s, warm 2.34s, grad_first 0.703s, grad 3.41s
+difo         uifo3-1092747224  1000   1 jit   #0: import 0.492s, build 0.238s, first 0.53s, warm 2.6s, grad_first 0.94s, grad 3.74s
+differometor uifo3-1092747224  1000   1 jit   #0: exceeded the 24 GB memory cap
+finesse      uifo3-1092747224  1000   1 eager #0: import 1.06s, build 0.342s, first 0.777s, warm 4.69s, fd_grad 146s
+difo         uifo3-1092747224  1000   1 eager #1: import 0.095s, build 0.0433s, first 0.334s, warm 2.33s, grad_first 0.681s, grad 3.4s
+difo         uifo3-1092747224  1000   1 jit   #1: import 0.484s, build 0.234s, first 0.523s, warm 2.59s, grad_first 0.919s, grad 3.72s
+finesse      uifo3-1092747224  1000   1 eager #1: import 1.04s, build 0.338s, first 0.778s, warm 4.7s, fd_grad 150s
+difo         uifo3-1092747224  1000   1 eager #2: import 0.0939s, build 0.044s, first 0.335s, warm 2.34s, grad_first 0.681s, grad 3.4s
+difo         uifo3-1092747224  1000   1 jit   #2: import 0.49s, build 0.236s, first 0.534s, warm 2.62s, grad_first 0.926s, grad 3.72s
+finesse      uifo3-1092747224  1000   1 eager #2: import 1.07s, build 0.339s, first 0.784s, warm 4.74s, fd_grad 151s
+difo         uifo3-1092747224  1000   1 eager #3: import 0.122s, build 0.051s, first 0.334s, warm 2.32s, grad_first 0.664s, grad 3.31s
+difo         uifo3-1092747224  1000   1 jit   #3: import 0.568s, build 0.257s, first 0.553s, warm 2.63s, grad_first 0.946s, grad 3.75s
+finesse      uifo3-1092747224  1000   1 eager #3: import 1.07s, build 0.338s, first 0.775s, warm 4.68s, fd_grad 148s
+difo         uifo3-1092747224  1000   1 eager #4: import 0.0946s, build 0.0436s, first 0.327s, warm 2.57s, grad_first 0.672s, grad 3.34s
+difo         uifo3-1092747224  1000   1 jit   #4: import 0.482s, build 0.232s, first 0.526s, warm 2.61s, grad_first 0.956s, grad 3.72s
+finesse      uifo3-1092747224  1000   1 eager #4: import 1.11s, build 0.337s, first 0.771s, warm 4.66s, fd_grad 149s
+difo         uifo3-1092747224  1000 all eager #0: import 0.115s, build 0.0558s, first 0.129s, warm 2.08s, grad_first 0.18s, grad 2.13s
+difo         uifo3-1092747224  1000 all jit   #0: import 0.518s, build 0.235s, first 0.518s, warm 2.59s, grad_first 0.936s, grad 3.78s
+differometor uifo3-1092747224  1000 all jit   #0: exceeded the 24 GB memory cap
+finesse      uifo3-1092747224  1000 all eager #0: import 1.11s, build 0.335s, first 0.804s, warm 4.7s, fd_grad 149s
+difo         uifo3-1092747224  1000 all eager #1: import 0.108s, build 0.0544s, first 0.126s, warm 2.07s, grad_first 0.183s, grad 2.13s
+difo         uifo3-1092747224  1000 all jit   #1: import 0.53s, build 0.229s, first 0.507s, warm 2.36s, grad_first 0.944s, grad 3.71s
+finesse      uifo3-1092747224  1000 all eager #1: import 1.15s, build 0.341s, first 0.891s, warm 5.34s, fd_grad 171s
+difo         uifo3-1092747224  1000 all eager #2: import 0.108s, build 0.0556s, first 0.125s, warm 2.07s, grad_first 0.184s, grad 2.15s
+difo         uifo3-1092747224  1000 all jit   #2: import 0.517s, build 0.235s, first 0.522s, warm 2.53s, grad_first 0.936s, grad 3.74s
+finesse      uifo3-1092747224  1000 all eager #2: import 1.15s, build 0.338s, first 0.777s, warm 4.64s, fd_grad 149s
+difo         uifo3-1092747224  1000 all eager #3: import 0.111s, build 0.0545s, first 0.124s, warm 2.02s, grad_first 0.177s, grad 2.12s
+difo         uifo3-1092747224  1000 all jit   #3: import 0.545s, build 0.24s, first 0.528s, warm 2.56s, grad_first 0.934s, grad 3.72s
+finesse      uifo3-1092747224  1000 all eager #3: import 1.13s, build 0.342s, first 0.816s, warm 4.76s, fd_grad 151s
+difo         uifo3-1092747224  1000 all eager #4: import 0.146s, build 0.0477s, first 0.124s, warm 2.08s, grad_first 0.185s, grad 2.15s
+difo         uifo3-1092747224  1000 all jit   #4: import 0.53s, build 0.224s, first 0.507s, warm 2.61s, grad_first 0.963s, grad 3.78s
+finesse      uifo3-1092747224  1000 all eager #4: import 1.18s, build 0.346s, first 0.938s, warm 5.46s, fd_grad 174s
+difo         uifo3-854759059  1000   1 eager #0: import 0.0948s, build 0.0463s, first 0.356s, warm 2.48s, grad_first 0.719s, grad 3.58s
+difo         uifo3-854759059  1000   1 jit   #0: import 0.489s, build 0.238s, first 0.548s, warm 2.42s, grad_first 0.975s, grad 3.94s
+differometor uifo3-854759059  1000   1 jit   #0: exceeded the 24 GB memory cap
+finesse      uifo3-854759059  1000   1 eager #0: import 1.07s, build 0.391s, first 0.935s, warm 5.64s, fd_grad 185s
+difo         uifo3-854759059  1000   1 eager #1: import 0.0938s, build 0.0443s, first 0.346s, warm 2.45s, grad_first 0.717s, grad 3.57s
+difo         uifo3-854759059  1000   1 jit   #1: import 0.484s, build 0.238s, first 0.546s, warm 2.39s, grad_first 0.978s, grad 3.88s
+finesse      uifo3-854759059  1000   1 eager #1: import 1.04s, build 0.383s, first 0.806s, warm 4.88s, fd_grad 160s
+difo         uifo3-854759059  1000   1 eager #2: import 0.0934s, build 0.0448s, first 0.354s, warm 2.48s, grad_first 0.72s, grad 3.58s
+difo         uifo3-854759059  1000   1 jit   #2: import 0.485s, build 0.234s, first 0.542s, warm 2.43s, grad_first 0.97s, grad 3.94s
+finesse      uifo3-854759059  1000   1 eager #2: import 1.04s, build 0.385s, first 0.818s, warm 4.85s, fd_grad 159s
+difo         uifo3-854759059  1000   1 eager #3: import 0.0932s, build 0.0442s, first 0.344s, warm 2.4s, grad_first 0.696s, grad 3.48s
+difo         uifo3-854759059  1000   1 jit   #3: import 0.483s, build 0.237s, first 0.54s, warm 2.37s, grad_first 0.975s, grad 3.93s
+finesse      uifo3-854759059  1000   1 eager #3: import 1.04s, build 0.383s, first 0.802s, warm 4.82s, fd_grad 159s
+difo         uifo3-854759059  1000   1 eager #4: import 0.0956s, build 0.0452s, first 0.347s, warm 2.42s, grad_first 0.701s, grad 3.51s
+difo         uifo3-854759059  1000   1 jit   #4: import 0.487s, build 0.238s, first 0.54s, warm 2.41s, grad_first 0.973s, grad 3.97s
+finesse      uifo3-854759059  1000   1 eager #4: import 1.06s, build 0.388s, first 0.822s, warm 5s, fd_grad 163s
+difo         uifo3-854759059  1000 all eager #0: import 0.108s, build 0.0565s, first 0.133s, warm 2.09s, grad_first 0.191s, grad 2.06s
+difo         uifo3-854759059  1000 all jit   #0: import 0.514s, build 0.227s, first 0.531s, warm 2.52s, grad_first 0.977s, grad 3.87s
+differometor uifo3-854759059  1000 all jit   #0: exceeded the 24 GB memory cap
+finesse      uifo3-854759059  1000 all eager #0: import 1.13s, build 0.385s, first 0.814s, warm 4.88s, fd_grad 161s
+difo         uifo3-854759059  1000 all eager #1: import 0.108s, build 0.0563s, first 0.133s, warm 2.13s, grad_first 0.194s, grad 2.08s
+difo         uifo3-854759059  1000 all jit   #1: import 0.509s, build 0.225s, first 0.526s, warm 2.5s, grad_first 0.983s, grad 3.94s
+finesse      uifo3-854759059  1000 all eager #1: import 1.1s, build 0.382s, first 0.825s, warm 4.82s, fd_grad 160s
+difo         uifo3-854759059  1000 all eager #2: import 0.154s, build 0.0494s, first 0.129s, warm 2.09s, grad_first 0.191s, grad 2.06s
+difo         uifo3-854759059  1000 all jit   #2: import 0.568s, build 0.243s, first 0.555s, warm 2.41s, grad_first 0.978s, grad 3.94s
+finesse      uifo3-854759059  1000 all eager #2: import 1.1s, build 0.389s, first 0.806s, warm 4.8s, fd_grad 154s
+difo         uifo3-854759059  1000 all eager #3: import 0.108s, build 0.0569s, first 0.132s, warm 2.12s, grad_first 0.2s, grad 2.09s
+difo         uifo3-854759059  1000 all jit   #3: import 0.524s, build 0.239s, first 0.553s, warm 2.42s, grad_first 0.976s, grad 3.97s
+finesse      uifo3-854759059  1000 all eager #3: import 1.11s, build 0.384s, first 0.844s, warm 4.92s, fd_grad 157s
+difo         uifo3-854759059  1000 all eager #4: import 0.108s, build 0.0557s, first 0.132s, warm 2.09s, grad_first 0.188s, grad 2.05s
+difo         uifo3-854759059  1000 all jit   #4: import 0.525s, build 0.238s, first 0.55s, warm 2.43s, grad_first 0.977s, grad 3.95s
+finesse      uifo3-854759059  1000 all eager #4: import 1.15s, build 0.387s, first 0.867s, warm 5.05s, fd_grad 160s
+difo         voyager-tuning  1000   1 eager #0: import 0.0952s, build 0.00766s, first 0.114s, warm 2.14s, grad_first 0.207s, grad 2.1s
+difo         voyager-tuning  1000   1 jit   #0: import 0.494s, build 0.196s, first 0.239s, warm 2.19s, grad_first 0.451s, grad 2.18s
+differometor voyager-tuning  1000   1 jit   #0: import 0.545s, build 0.753s, first 3.56s, warm 5.66s, grad_first 7.67s, grad 7.64s
+finesse      voyager-tuning  1000   1 eager #0: import 1.02s, build 0.052s, first 0.0938s, warm 2.14s, fd_grad 8.27s
+difo         voyager-tuning  1000   1 eager #1: import 0.0937s, build 0.00722s, first 0.11s, warm 2.12s, grad_first 0.207s, grad 2.08s
+difo         voyager-tuning  1000   1 jit   #1: import 0.486s, build 0.2s, first 0.246s, warm 2.11s, grad_first 0.44s, grad 2.15s
+differometor voyager-tuning  1000   1 jit   #1: import 0.506s, build 0.743s, first 3.5s, warm 5.74s, grad_first 7.61s, grad 7.59s
+finesse      voyager-tuning  1000   1 eager #1: import 1.06s, build 0.053s, first 0.0976s, warm 2.18s, fd_grad 7.62s
+difo         voyager-tuning  1000   1 eager #2: import 0.0944s, build 0.00767s, first 0.113s, warm 2.15s, grad_first 0.205s, grad 2.09s
+difo         voyager-tuning  1000   1 jit   #2: import 0.487s, build 0.198s, first 0.244s, warm 2.11s, grad_first 0.445s, grad 2.18s
+differometor voyager-tuning  1000   1 jit   #2: import 0.512s, build 0.752s, first 3.52s, warm 5.62s, grad_first 7.67s, grad 7.64s
+finesse      voyager-tuning  1000   1 eager #2: import 1.06s, build 0.0523s, first 0.0976s, warm 2.18s, fd_grad 7.63s
+difo         voyager-tuning  1000   1 eager #3: import 0.0943s, build 0.00747s, first 0.114s, warm 2.15s, grad_first 0.207s, grad 2.08s
+difo         voyager-tuning  1000   1 jit   #3: import 0.487s, build 0.198s, first 0.248s, warm 2.19s, grad_first 0.432s, grad 2.16s
+differometor voyager-tuning  1000   1 jit   #3: import 0.5s, build 0.736s, first 3.5s, warm 5.68s, grad_first 7.65s, grad 7.67s
+finesse      voyager-tuning  1000   1 eager #3: import 1.02s, build 0.054s, first 0.0983s, warm 2.13s, fd_grad 7.66s
+difo         voyager-tuning  1000   1 eager #4: import 0.0943s, build 0.0072s, first 0.114s, warm 2.15s, grad_first 0.209s, grad 2.09s
+difo         voyager-tuning  1000   1 jit   #4: import 0.49s, build 0.197s, first 0.242s, warm 2.18s, grad_first 0.434s, grad 2.18s
+differometor voyager-tuning  1000   1 jit   #4: import 0.508s, build 0.756s, first 3.6s, warm 5.63s, grad_first 7.41s, grad 7.58s
+finesse      voyager-tuning  1000   1 eager #4: import 1.05s, build 0.0517s, first 0.0968s, warm 2.18s, fd_grad 7.6s
+difo         voyager-tuning  1000 all eager #0: import 0.155s, build 0.0101s, first 0.0676s, warm 0.613s, grad_first 0.0556s, grad 1.42s
+difo         voyager-tuning  1000 all jit   #0: import 0.519s, build 0.191s, first 0.239s, warm 2.1s, grad_first 0.444s, grad 2.18s
+differometor voyager-tuning  1000 all jit   #0: import 0.537s, build 0.751s, first 23.1s, warm 135s, grad_first 29.3s, grad 98.3s
+finesse      voyager-tuning  1000 all eager #0: import 1.13s, build 0.0484s, first 0.0933s, warm 2.17s, fd_grad 8.21s
+difo         voyager-tuning  1000 all eager #1: import 0.109s, build 0.00918s, first 0.0727s, warm 0.633s, grad_first 0.0591s, grad 1.45s
+difo         voyager-tuning  1000 all jit   #1: import 0.52s, build 0.197s, first 0.247s, warm 2.12s, grad_first 0.436s, grad 2.17s
+differometor voyager-tuning  1000 all jit   #1: import 0.553s, build 0.758s, first 24.3s, warm 127s, grad_first 20.4s, grad 102s
+finesse      voyager-tuning  1000 all eager #1: import 1.14s, build 0.0518s, first 0.098s, warm 2.11s, fd_grad 7.63s
+difo         voyager-tuning  1000 all eager #2: import 0.121s, build 0.00966s, first 0.0664s, warm 0.648s, grad_first 0.0585s, grad 1.45s
+difo         voyager-tuning  1000 all jit   #2: import 0.521s, build 0.195s, first 0.242s, warm 2.14s, grad_first 0.432s, grad 2.17s
+differometor voyager-tuning  1000 all jit   #2: import 0.538s, build 0.723s, first 23.4s, warm 108s, grad_first 27s, grad 101s
+finesse      voyager-tuning  1000 all eager #2: import 1.18s, build 0.052s, first 0.0975s, warm 2.11s, fd_grad 7.62s
+difo         voyager-tuning  1000 all eager #3: import 0.108s, build 0.00915s, first 0.0745s, warm 0.642s, grad_first 0.0607s, grad 1.5s
+difo         voyager-tuning  1000 all jit   #3: import 0.53s, build 0.198s, first 0.247s, warm 2.2s, grad_first 0.438s, grad 2.16s
+differometor voyager-tuning  1000 all jit   #3: import 0.535s, build 0.746s, first 21.5s, warm 134s, grad_first 27.6s, grad 94.5s
+finesse      voyager-tuning  1000 all eager #3: import 1.14s, build 0.052s, first 0.105s, warm 2.13s, fd_grad 8.22s
+difo         voyager-tuning  1000 all eager #4: import 0.107s, build 0.00947s, first 0.074s, warm 0.643s, grad_first 0.0592s, grad 1.45s
+difo         voyager-tuning  1000 all jit   #4: import 0.518s, build 0.198s, first 0.247s, warm 2.11s, grad_first 0.433s, grad 2.16s
+differometor voyager-tuning  1000 all jit   #4: import 0.542s, build 0.754s, first 25.8s, warm 109s, grad_first 28.2s, grad 107s
+finesse      voyager-tuning  1000 all eager #4: import 1.14s, build 0.0509s, first 0.0981s, warm 2.19s, fd_grad 7.62s
+aligo {"difo": {"power": 0.0, "signal": 2.2193536093805665e-13, "noise": 4.4308214882402735e-13, "sensitivity": 2.2292836352464315e-13, "label": "unknown"}, "differometor": {"power": 9.021097393719745e-13, "signal": 2.220480946794741e-10, "noise": 1.2737970684372461e-10, "sensitivity": 1.2779846383215167e-10, "label": "0.0.6"}, "finesse": {"power": 4.4284097909429954e-13, "signal": 9.82347398909483e-11, "noise": 2.0188857685005329e-10, "sensitivity": 1.166481605893633e-10, "label": "3.0.3"}}
+voyager {"difo": {"power": 0.0, "signal": 8.627549026332784e-13, "noise": 1.4719695405401735e-12, "sensitivity": 1.4486032577599257e-12, "label": "unknown"}, "differometor": {"power": 0.0, "signal": 1.1555191545396815e-09, "noise": 9.03107191337043e-11, "sensitivity": 1.8195898463440027e-10, "label": "0.0.6"}, "finesse": {"power": 3.469481646770015e-16, "signal": 3.8294793272699184e-13, "noise": null, "sensitivity": null, "label": "3.0.3"}}
+fabry-perot {"difo": {"power": 0.0, "signal": 1.1070651792391872e-14, "noise": 1.9339784346045705e-16, "sensitivity": 7.022879833925649e-15, "label": "unknown"}, "differometor": {"power": 1.010664045451464e-15, "signal": 1.6864914502174413e-11, "noise": 1.9296852993481604e-15, "sensitivity": 1.540156066841196e-11, "label": "0.0.6"}, "finesse": {"power": 1.2994252012947392e-15, "signal": 2.289756113324852e-14, "noise": 1.931847940527646e-15, "sensitivity": 1.2561634350167049e-14, "label": "3.0.3"}}
+michelson {"difo": {"power": 0.0, "signal": 2.3162032602902295e-16, "noise": 2.7100159664985005e-16, "sensitivity": 5.201688300920122e-16, "label": "unknown"}, "differometor": {"power": 0.0, "signal": 1.3807031154476552e-11, "noise": 5.420031932997001e-16, "sensitivity": 4.83225767919267e-13, "label": "0.0.6"}, "finesse": {"power": 1.4238633569771091e-16, "signal": 4.626545920583986e-16, "noise": 4.065023949747751e-16, "sensitivity": 5.202705235502464e-16, "label": "3.0.3"}}
+aligo-am {"difo": {"power": 0.0, "signal": 5.736204413292452e-11, "noise": 4.4308214882402735e-13, "sensitivity": 3.037172044319242e-11, "label": "unknown"}, "differometor": {"power": 9.021097393719745e-13, "signal": 0.00029953766021396114, "noise": 4.842685634880942e-11, "sensitivity": 0.0002996274079513281, "label": "0.0.6"}, "finesse": {"power": 4.4284097909429954e-13, "signal": 5.301750138687147e-05, "noise": 9.851137430371842e-11, "sensitivity": 3.141756500287137e-05, "label": "3.0.3"}}
+voyager-am {"difo": {"power": 0.0, "signal": 6.419525549293104e-11, "noise": 1.4719695405401735e-12, "sensitivity": 8.700149162662652e-07, "label": "unknown"}, "differometor": {"power": 0.0, "signal": 2.370101488705773e-05, "noise": 9.030922601886696e-11, "sensitivity": 0.08076720560132573, "label": "0.0.6"}, "finesse": {"power": 3.469481646770015e-16, "signal": 3.3842273084635084e-06, "noise": null, "sensitivity": null, "label": "3.0.3"}}
+uifo3-147374465 {"difo": {"power": 0.0, "signal": 7.884252230569512e-15, "noise": 3.984874693729275e-16, "sensitivity": 5.466619064430221e-15, "label": "unknown"}, "differometor": {"power": 1.4419513262824248e-15, "signal": 2.933669997017468e-08, "noise": 2.0711883328112477e-09, "sensitivity": 2.6582213956641222e-08, "label": "0.0.6"}, "finesse": {"power": 2.082818582407947e-15, "signal": 8.746570491375552e-15, "noise": 1.944075317357471e-15, "sensitivity": 7.524766748367745e-15, "label": "3.0.3"}}
+uifo3-751635400 {"difo": {"power": 0.0, "signal": 3.3935038326247486e-15, "noise": 2.5055911403358794e-16, "sensitivity": 2.1304433361388735e-15, "label": "unknown"}, "differometor": {"power": 1.0030552238192378e-15, "signal": 4.041852219895426e-09, "noise": 9.349328324400998e-11, "sensitivity": 3.843842565802285e-09, "label": "0.0.6"}, "finesse": {"power": 7.522914178644284e-16, "signal": 4.615372480069583e-15, "noise": 6.266760724873577e-16, "sensitivity": 3.4159441276801314e-15, "label": "3.0.3"}}
+uifo3-1092747224 {"difo": {"power": 0.0, "signal": 3.745740436695665e-15, "noise": 3.0836790689756463e-16, "sensitivity": 3.212466537888148e-15, "label": "unknown"}, "differometor": {"power": 8.051717195037926e-16, "signal": 2.998568702411499e-08, "noise": 2.6467315294496768e-09, "sensitivity": 1.950669260871885e-08, "label": "0.0.6"}, "finesse": {"power": 6.843959615782237e-15, "signal": 7.0410428472098566e-15, "noise": 5.027510216134894e-15, "sensitivity": 5.275441742135115e-15, "label": "3.0.3"}}
+uifo3-854759059 {"difo": {"power": 0.0, "signal": 4.511644302648053e-15, "noise": 2.1900791884643288e-16, "sensitivity": 3.722781658262726e-15, "label": "unknown"}, "differometor": {"power": 2.4178542161793696e-15, "signal": 4.220711355339211e-09, "noise": 2.4276963736123518e-12, "sensitivity": 4.190701336729456e-09, "label": "0.0.6"}, "finesse": {"power": 1.3019215010196605e-15, "signal": 2.9443650263174185e-15, "noise": 6.570242443358148e-16, "sensitivity": 2.3912981311536976e-15, "label": "3.0.3"}}
+wrote /mnt/lustre/work/gehler/gfh527/difo-preprint/runs/quiet-20261129a/out/compare/compare.json, headline.json, REPORT.md

@@ -5,3 +5,4 @@
 {"tool": "differometor", "n": 16, "points": 100, "unknowns": 70, "params": 34, "value_and_grad_s": 2.0331993782892823, "loss": -34.26705205986668}
 {"tool": "differometor", "n": 32, "points": 100, "unknowns": 134, "params": 66, "value_and_grad_s": 10.355535542592406, "loss": -34.5805979888297}
 {"tool": "differometor", "n": 64, "points": 100, "unknowns": 262, "params": 130, "value_and_grad_s": 19.698809176683426, "loss": -35.14318595354385}
+{"tool": "differometor", "n": 128, "points": 100, "unknowns": 518, "params": 258, "value_and_grad_s": 48.855800952762365, "loss": -35.560778802279614}

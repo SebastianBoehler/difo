@@ -75,10 +75,11 @@ def fig_chain(ps, plt):
     fig, ax = plt.subplots(figsize=(WIDTH * 0.55, 2.6))
 
     def band(data, key, fmt, color, label):
-        vals = np.array([[x[key] for x in data[n]] for n in ns])
-        med = np.median(vals, axis=1)
-        ax.loglog(unk, med, fmt, color=color, ms=3, label=label)
-        ax.fill_between(unk, vals.min(axis=1), vals.max(axis=1), color=color, alpha=0.25, lw=0)
+        keep = [n for n in ns if data.get(n)]
+        u = np.array([difo[n][0]["unknowns"] for n in keep])
+        vals = [[x[key] for x in data[n]] for n in keep]
+        ax.loglog(u, [np.median(v) for v in vals], fmt, color=color, ms=3, label=label)
+        ax.fill_between(u, [min(v) for v in vals], [max(v) for v in vals], color=color, alpha=0.25, lw=0)
 
     band(fin, "fd_value_and_grad_s_projected", "s--", ps.G2, "Finesse 3.0.3, forward differences (projected)")
     band(dfm, "value_and_grad_s", "o-", ps.BLUE, "differometor 0.0.6, jit(value_and_grad)")
@@ -98,7 +99,7 @@ def fig_fd(ps, plt):
     shown = ["tuning", "reflectivity", "loss", "length", "mass", "refractive_index"]
     classes = [c for c in shown if c in r["difo_sweep"]]
     styles = dict(zip(shown, [(ps.ACC, "-"), (ps.BLUE, "-"), (ps.G2, "-"), (ps.ACC, "--"), (ps.BLUE, "--"), (ps.G2, "--")]))
-    fig, ax = plt.subplots(1, 2, figsize=(WIDTH, 2.5), sharey=True)
+    fig, ax = plt.subplots(1, 2, figsize=(WIDTH, 2.8), sharey=True)
     for a, key, title in ((ax[0], "difo_sweep", "(a) difo values"), (ax[1], "finesse_sweep", "(b) Finesse 3.0.3 values")):
         for c in classes:
             e = np.array([np.nan if v is None else v for v in r[key][c]["errors"]], float)
@@ -107,8 +108,9 @@ def fig_fd(ps, plt):
         a.set_title(title, loc="left")
         a.set_ylim(1e-11, 1e3)
     ax[0].set_ylabel("error of the class gradient\n(normwise, against the adjoint)")
-    ax[1].legend(fontsize=5.5, ncol=2, loc="upper left")
-    fig.tight_layout()
+    handles, labels = ax[0].get_legend_handles_labels()
+    fig.tight_layout(rect=(0, 0.1, 1, 1))
+    fig.legend(handles, labels, loc="lower center", ncol=6, fontsize=6.5)
     fig.savefig(FIG / "fd.pdf")
 
 
