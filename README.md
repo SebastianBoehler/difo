@@ -70,6 +70,8 @@ values, gradients = jax.vmap(loss)(jnp.stack([x0, 1.001 * x0]))
 
 aLIGO strain on an Apple M4 Max CPU. Timing uses 100 frequencies and batches of 128. Accuracy uses nine frequencies. Finesse gradients use forward differences. [Full benchmarks](https://github.com/SebastianBoehler/difo/blob/main/docs/benchmarks.md) · [Engine accuracy](https://github.com/SebastianBoehler/difo/blob/main/docs/accuracy.md#solver-accuracy-of-every-engine)
 
+[Optical simulator capabilities](https://github.com/SebastianBoehler/difo/blob/main/docs/simulator-comparison.md) compares difo with ten frameworks across quantum optics, wave optics and interferometry.
+
 ## Features
 
 - A plain `simulate` call is solved directly, with nothing traced or compiled.
