@@ -1,29 +1,27 @@
-"""differometor-fast: an exact, faster solver backend for the differometor interferometer simulator.
+"""differometor-fast: a fast, differentiable frequency-domain interferometer simulator.
 
-Public API:
+Public API (the names and signatures of differometor, so ``import differometor_fast as df``
+replaces ``import differometor as df``):
 
-* ``import differometor_fast as df`` in place of ``import differometor as df``: ``simulate``,
-  ``run_simulation_step``, ``run`` and ``run_setups`` with the fast engine, plus differometor's own
-  ``Setup``, ``run_build_step``, ``visualize_setup``, ``power_detector`` and ``signal_detector``.
-* ``patch_differometor()`` -- route differometor's own ``simulate`` / ``run`` through the fast engine.
-* ``fast_simulate(**simulate_kwargs)`` -- ``simulate`` with engine options (``kind``, refinement).
-* ``make_fast_objective(topology_seed, **objective_kwargs)`` -- a genuine ``dfbench.Objective``
-  over ``UIFOProblem(size=3)`` with the fast evaluation core.
-* ``patch_uifo_problem(problem)`` -- install the fast core on an existing ``UIFOProblem``.
-* ``grids`` -- dfbench's broadband grid and the GraviTune bands; ``make_uifo_problem(grid, ...)``.
-* ``VERIFIED_CONFIGS`` -- the (size, grid, sensitivity) configurations that passed parity.
-* ``enable_startup_caches()`` -- persistent compilation cache and dfbench reference memo
-  (bitwise neutral; see docs/performance.md).
-* ``configure(profile="cold")`` -- prioritize first evaluation on CPU; ``configure(device="gpu")``,
-  ``configure(eager="jax")``, ``configure(build="jax")`` (see ``configure``).
+* ``Setup``, ``setups`` (``voyager``, ``aligo``, ``uifo``), ``components``, ``build``, ``utils``,
+  ``visualize_setup``, ``power_detector``, ``signal_detector`` -- describing an interferometer.
+* ``run_build_step`` -- build a setup into arrays; ``simulate``, ``run_simulation_step``, ``run``,
+  ``run_setups`` -- solve them (carrier fields, signal sidebands, quantum noise). ``simulate``
+  composes with ``jax.jit``, ``jax.grad`` and ``jax.vmap``.
+* ``physics`` -- the model: Finesse 3's (docs/accuracy.md).
 * ``host`` -- the NumPy host engine: ``host.simulate`` and ``host.simulate_with_pullback`` solve a
   built setup without JAX (no tracing, no compilation).
+* ``fast_simulate(**simulate_kwargs)`` -- ``simulate`` with engine options (``kind``, refinement).
+* ``configure(profile=..., device=..., eager=..., build=...)`` -- process-wide options (see
+  ``configure``); ``enable_startup_caches()`` -- persistent compilation cache.
+* dfbench integration (optional): ``make_uifo_problem(grid, ...)``, ``make_fast_objective``,
+  ``patch_uifo_problem``, ``grids``, ``VERIFIED_CONFIGS``.
+* ``patch_differometor()`` -- route an installed differometor package through this one.
 
 Importing the package does not import JAX: it loads on the first use of a JAX path (``jit``,
 ``grad``, the dfbench integration, a cold profile). Supported CPU calls use the native
-kernel by default. Select ``configure(profile="jax")`` to use the JAX engine. Requires
-64-bit JAX; the package enables ``jax_enable_x64``
-(differometor does too), through ``JAX_ENABLE_X64`` when JAX is not imported yet.
+kernel by default. Select ``configure(profile="jax")`` to use the JAX engine. The package
+sets ``jax_enable_x64`` for JAX paths.
 """
 
 import importlib as _importlib
@@ -31,21 +29,21 @@ import os as _os
 import sys as _sys
 import types as _types
 
-from . import _lazy, _upstream
+from . import _compat, _lazy
 from ._profile import configure
+
+_compat.install()
 
 if "jax" in _sys.modules:
     _lazy.ready()
 else:
     # JAX reads this when it is imported, by this package or by anyone else.
     _os.environ["JAX_ENABLE_X64"] = "true"
-    _upstream.ensure()
 configure(
     profile=_os.environ.get("DIFFEROMETOR_FAST_PROFILE", "default"),
     eager=_os.environ.get("DIFFEROMETOR_FAST_EAGER"),
     build=_os.environ.get("DIFFEROMETOR_FAST_BUILD"),
     device=_os.environ.get("DIFFEROMETOR_FAST_DEVICE"),
-    physics=_os.environ.get("DIFFEROMETOR_FAST_PHYSICS"),
 )
 
 # Public name -> defining submodule. Everything is imported on first access.
@@ -93,7 +91,11 @@ _EXPORTS = {
         "uifo",
     ),
 }
-_SUBMODULES = {"grids": "grids", "host": "_host", "physics": "physics", "finesse_reference": "finesse_reference"}
+_SUBMODULES = {
+    **{name: name for name in ("build", "components", "grids", "physics", "plot", "setups", "utils")},
+    "finesse_reference": "finesse_reference",
+    "host": "_host",
+}
 
 
 def __getattr__(name):
@@ -112,8 +114,8 @@ def __dir__():
 
 
 class _Package(_types.ModuleType):
-    """``differometor_fast.simulate`` is the drop-in function, as in differometor, although a
-    submodule has the same name: importing the submodule must not rebind the attribute."""
+    """``differometor_fast.simulate`` is the function, as in differometor, although a submodule
+    has the same name: importing the submodule must not rebind the attribute."""
 
     @property
     def simulate(self):
@@ -140,8 +142,14 @@ _sys.modules[__name__].__class__ = _Package
 __version__ = "0.2.0"
 
 __all__ = [
-    # differometor's top-level names
+    # the simulator
     "Setup",
+    "build",
+    "components",
+    "physics",
+    "plot",
+    "setups",
+    "utils",
     "power_detector",
     "run",
     "run_build_step",
@@ -150,7 +158,7 @@ __all__ = [
     "signal_detector",
     "simulate",
     "visualize_setup",
-    # drop-in controls
+    # controls
     "differometor_patched",
     "initial_parameters",
     "patch_differometor",

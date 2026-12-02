@@ -23,9 +23,9 @@ def ready() -> None:
     import jax
 
     jax.config.update("jax_enable_x64", True)
-    from . import _upstream
+    from . import _arraylib
 
-    _upstream.on_jax()
+    _arraylib.on_jax()
 
 
 def loaded() -> bool:

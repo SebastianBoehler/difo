@@ -1,15 +1,17 @@
-"""Drop-in replacements for differometor's simulation entry points.
+"""The simulation entry points: ``simulate``, ``run_build_step``, ``run_simulation_step``,
+``run`` and ``run_setups``.
 
-``import differometor_fast as df`` provides the top-level names of ``import differometor as df``.
-``simulate``, ``run_simulation_step``, ``run`` and ``run_setups`` solve with the fast engine;
-``Setup``, ``visualize_setup`` and the detector functions are differometor's own, and
-``run_build_step`` is differometor's builder, computed in NumPy.
-``patch_differometor()`` routes differometor's ``simulate`` and ``run_simulation_step`` through
-the fast engine, for code that imports differometor directly.
+``import differometor_fast as df`` provides the top-level names of ``import differometor as
+df``, with the same signatures: ``Setup``, ``visualize_setup`` and the detector functions,
+``run_build_step`` (the builder, computed in NumPy, with the model of
+``differometor_fast.physics``), and ``simulate``, ``run_simulation_step``, ``run`` and
+``run_setups`` on the fast engines. ``patch_differometor()`` routes the differometor package's
+own ``simulate``, ``run_simulation_step`` and ``run_build_step`` through this package, for
+code that must keep importing differometor.
 
 The fast engine builds its sparse plans from the index arrays, so these must be concrete. A call
-whose index arrays are traced (for example ``jax.jit(simulate)(**arrays)``) falls back to
-differometor's solver with a warning; close over the arrays and pass only
+whose index arrays are traced (for example ``jax.jit(simulate)(**arrays)``) falls back to the
+dense solver (``_dense.simulate``) with a warning; close over the arrays and pass only
 ``optimized_parameters`` through ``jit``/``grad``/``vmap`` instead.
 
 A call whose inputs are all concrete (no ``jit``, ``grad`` or ``vmap`` around it) is solved on
@@ -25,12 +27,11 @@ import inspect
 import sys
 import threading
 import warnings
-from importlib.metadata import version
 from time import time
 
 import numpy as np
 
-from . import _lazy, _profile, _upstream
+from . import _compat, _lazy, _profile
 from ._lazy import jax
 
 KINDS = ("root", "dense")  # _engine.KINDS
@@ -38,45 +39,24 @@ KINDS = ("root", "dense")  # _engine.KINDS
 _DEFAULT_OPTIONS = {"kind": "root", "carrier_refine": 3, "core_refine": 2}
 _OPTIONS = dict(_DEFAULT_OPTIONS)
 _LAZY = {
-    "Setup": ("differometor.setups", "Setup"),
-    "power_detector": ("differometor.components", "power_detector"),
-    "signal_detector": ("differometor.components", "signal_detector"),
-    "visualize_setup": ("differometor.plot", "visualize_setup"),
-    "REFERENCE_SIMULATE": ("differometor.simulate", "simulate"),
-    "REFERENCE_RUN_SIMULATION_STEP": ("differometor.simulate", "run_simulation_step"),
-    "reference_run_build_step": ("differometor.simulate", "run_build_step"),
+    "Setup": ("setups", "Setup"),
+    "power_detector": ("components", "power_detector"),
+    "signal_detector": ("components", "signal_detector"),
+    "visualize_setup": ("plot", "visualize_setup"),
+    "REFERENCE_SIMULATE": ("_dense", "simulate"),  # the dense solver, one LAPACK solve per system
 }
 
 
 def __getattr__(name):
-    # differometor's own names; its JAX modules (and Plotly) are imported when first asked for.
+    # The model modules are imported when first asked for (``_dense`` imports JAX).
     try:
         module, attr = _LAZY[name]
     except KeyError:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from None
-    if name.startswith("REFERENCE_"):
-        _reference()
-        return _ORIGINALS[name]
     import importlib
 
-    value = globals()[name] = getattr(importlib.import_module(module), attr)
+    value = globals()[name] = getattr(importlib.import_module(f"{__package__}.{module}"), attr)
     return value
-
-
-_ORIGINALS = {}
-
-
-def _reference():
-    """The module ``differometor.simulate``, with its original functions recorded."""
-    import importlib
-
-    module = importlib.import_module("differometor.simulate")
-    if not _ORIGINALS:
-        if getattr(module.simulate, "__module__", None) == __name__:
-            raise RuntimeError("differometor.simulate was patched before differometor_fast recorded the original")
-        _ORIGINALS["REFERENCE_SIMULATE"] = module.simulate
-        _ORIGINALS["REFERENCE_RUN_SIMULATION_STEP"] = module.run_simulation_step
-    return module
 
 
 def set_simulate_options(kind=None, carrier_refine=None, core_refine=None) -> dict:
@@ -97,23 +77,23 @@ def simulate_options() -> dict:
     return dict(_OPTIONS)
 
 
-_BUILD_MODULES = ("differometor.build", "differometor.components")
+_BUILD_MODULES = ("build", "components")
 _BUILD_LOCK = threading.Lock()
 
 
 def numpy_builder():
-    """The module ``differometor.build``."""
+    """The module ``differometor_fast.build``."""
     import importlib
 
-    return importlib.import_module("differometor.build")
+    return importlib.import_module(f"{__package__}.build")
 
 
 @contextlib.contextmanager
 def numpy_components():
-    """Within the block differometor's builder and component functions compute with NumPy for
+    """Within the block the builder and the component functions compute with NumPy for
     ``jax.numpy``.  Not reentrant; other threads must not call them meanwhile."""
     numpy_builder()
-    modules = [sys.modules[name] for name in _BUILD_MODULES]
+    modules = [sys.modules[f"{__package__}.{name}"] for name in _BUILD_MODULES]
     with _BUILD_LOCK:
         saved = [module.jnp for module in modules]
         for module in modules:
@@ -125,12 +105,14 @@ def numpy_components():
                 module.jnp = jnp
 
 
-def _numpy_build(setup, changing_pairs, changing_values, optimization_pairs, timeit):
-    """The body of ``differometor.simulate.run_build_step`` on differometor's builder, with
-    NumPy for ``jax.numpy`` in the builder and the component functions."""
-    start = time()
+def _builder_arrays(setup, changing_pairs, changing_values, optimization_pairs, numpy=True):
+    """``(arrays, metadata, layout)`` of the builder for ``setup``: the ``simulate`` arrays by
+    name, the index metadata, and ``(parameter names, port_to_index)``. With ``numpy`` the
+    builder and the component functions compute with NumPy, else with eager JAX."""
     builder = numpy_builder()
-    with numpy_components():
+    if not numpy:
+        _lazy.ready()
+    with numpy_components() if numpy else contextlib.nullcontext():
         instructions, matrices, metadata = builder.build(setup)
         to_prepare, carrier, signal, noise = builder.pairs_to_arrays(*instructions, optimization_pairs, changing_pairs)
         prepared = builder.prepare_arrays(*to_prepare, changing_values, parameters=matrices[0])
@@ -138,60 +120,59 @@ def _numpy_build(setup, changing_pairs, changing_values, optimization_pairs, tim
     built = (*prepared, *matrices, *carrier, *signal, *noise)
     if len(names) != len(built):
         raise ValueError(f"simulate expects {len(names)} arguments, but build produced {len(built)} arrays.")
-    # differometor returns JAX arrays; the transfers compile nothing. Without JAX in the
-    # process the arrays stay NumPy.
+    # The arrays are JAX arrays; the transfers compile nothing. Without JAX in the process
+    # they stay NumPy.
     arrays, metadata = _lazy.as_arrays((dict(zip(names, built)), tuple(metadata)))
-    if timeit:
-        return time() - start, (arrays, metadata)
-    return arrays, *metadata
+    return arrays, metadata, (instructions[4], metadata[4])
 
 
-def _upstream_build(setup, changing_pairs, changing_values, optimization_pairs, timeit):
+def run_build_step(setup, changing_pairs=None, changing_values=None, optimization_pairs=None, timeit=False):
+    """Build ``setup`` into the ``simulate`` arrays: ``(arrays, detector_indices,
+    mirror_indices, beamsplitter_indices, isolator_indices, port_to_index, port_to_index)``,
+    or ``(seconds, (arrays, metadata))`` with ``timeit``.
+
+    changing_pairs / changing_values: the swept ``(component, property)`` pairs and their
+    values, shape ``(pairs, points)``. optimization_pairs: the pairs that
+    ``optimized_parameters`` sets (a list of pairs shares one value).
+
+    The builder and the component functions run with NumPy (``configure(build="jax")`` runs
+    them with eager JAX, which compiles one program per operation and shape: 64 for the
+    public UIFO setup, 0.4 s). Concurrent threads must not call the component functions
+    during a build. The result holds JAX arrays (NumPy arrays in a process that has not
+    imported JAX). If the NumPy build fails, or ``changing_values`` is traced, the JAX build
+    runs instead.
+
+    The arrays hold the model of ``differometor_fast.physics``: differometor's, with the lower
+    signal sideband at -f and vacuum noise at every open port, as in Finesse 3."""
+    start = time()
+    result = None
     if _profile.numpy_build() and not _lazy.is_tracer(changing_values):
         values = None if changing_values is None else np.asarray(changing_values)
         try:
-            return _numpy_build(setup, changing_pairs, values, optimization_pairs, timeit)
+            result = _builder_arrays(setup, changing_pairs, values, optimization_pairs)
         except Exception:  # noqa: BLE001  (an invalid setup fails the JAX build below too)
             pass
-    return _reference().run_build_step(setup, changing_pairs, changing_values, optimization_pairs, timeit)
+    if result is None:
+        result = _builder_arrays(setup, changing_pairs, changing_values, optimization_pairs, numpy=False)
+    arrays, metadata, layout = result
+    if not _profile.legacy_model():
+        from . import physics
 
-
-def run_build_step(
-    setup, changing_pairs=None, changing_values=None, optimization_pairs=None, timeit=False, *, physics=None
-):
-    """``differometor.simulate.run_build_step``: build ``setup`` into the ``simulate`` arrays.
-
-    By default differometor's builder and component functions run with NumPy for
-    ``jax.numpy`` (``configure(build="jax")`` restores the eager JAX build). The build is
-    concrete work, and eager JAX compiles one program per operation and shape (64 for the
-    public UIFO setup, 0.4 s). Concurrent threads must not call differometor's component
-    functions during this build. The result holds JAX arrays as usual (NumPy arrays in a
-    process that has not imported JAX). NumPy and XLA may round elementary functions
-    differently: the public UIFO fixture builds bit for bit, voyager differs by one ulp in a
-    few matrix entries that ``simulate`` recomputes (identical outputs). If the NumPy build
-    fails, or ``changing_values`` is traced, differometor's JAX build runs instead.
-
-    physics: ``"upstream"`` builds differometor's model, ``"finesse"`` the model that agrees
-    with Finesse 3 (the lower sideband at -f, vacuum at every open port; see
-    ``differometor_fast.physics``). ``None`` takes ``configure(physics=...)``, default
-    ``"upstream"``. The arrays have the same names either way and run on every engine."""
-    physics = _profile.physics() if physics is None else physics
-    if physics not in ("upstream", "finesse"):
-        raise ValueError(f"physics must be 'upstream' or 'finesse', got {physics!r}")
-    result = _upstream_build(setup, changing_pairs, changing_values, optimization_pairs, timeit)
-    if physics == "upstream":
-        return result
-    if _lazy.is_tracer(changing_values):
-        raise ValueError("physics='finesse' needs concrete changing_values: build outside jit")
-    from .physics import finesse_arrays
-
+        try:
+            arrays = physics.corrected(setup, arrays, layout)
+        except Exception as exc:  # noqa: BLE001
+            # A build that the builder completes must not fail here: say what the arrays hold.
+            warnings.warn(
+                "differometor_fast: the Finesse corrections (differometor_fast.physics) could not be applied "
+                f"to this build ({type(exc).__name__}: {exc}); its arrays hold differometor 0.0.5's model.",
+                physics.ModelWarning,
+                stacklevel=2,
+            )
     if timeit:
-        seconds, (arrays, metadata) = result
-        start = time()
-        arrays = finesse_arrays(setup, arrays)
-        return seconds + time() - start, (arrays, metadata)
-    arrays, *metadata = result
-    return finesse_arrays(setup, arrays), *metadata
+        if _lazy.loaded():
+            jax.block_until_ready(arrays)
+        return time() - start, (arrays, metadata)
+    return arrays, *metadata
 
 
 def initial_parameters(simulation_arrays: dict):
@@ -224,8 +205,8 @@ def _host_route(x, arrays) -> bool:
     return _host.applicable(arrays, native_only=_profile.eager_requires_native())
 
 
-# The parameter names and order must equal differometor.simulate.simulate's: run_build_step
-# names the built arrays after them (``simulate.__code__.co_varnames``).
+# run_build_step names the built arrays after these parameters, in this order
+# (``simulate.__code__.co_varnames``); they are differometor's.
 def simulate(
     optimized_parameters,
     optimized_parameter_indices,
@@ -259,21 +240,26 @@ def simulate(
     noise_output_indices,
     noise_system_matrix_indices,
 ):
-    """``differometor.simulate.simulate`` solved by the fast engine: ``(carrier.T, signal.T, noise)``.
+    """Solve a built setup: ``(carrier.T, signal.T, noise)``; ``**arrays`` of ``run_build_step``.
 
-    ``optimized_parameters=None`` means the setup's own values (``initial_parameters``)."""
+    carrier: the field at every port, shape (ports, carrier points). signal: the upper and
+    lower signal sidebands and the mechanical unknowns, shape (2 ports + mechanical, signal
+    points). noise: the quantum noise amplitude spectral density at each ``qnoised``/``qhd``
+    detector. ``optimized_parameters=None`` means the setup's own values
+    (``initial_parameters``)."""
     arrays = dict(locals())
     x = arrays.pop("optimized_parameters")
     if x is None:
         x = initial_parameters(arrays)
     if _traced(arrays):
         warnings.warn(
-            "differometor_fast.simulate got traced index arrays and used differometor's solver; "
+            "differometor_fast.simulate got traced index arrays and used the dense solver; "
             "close over the build arrays and pass only optimized_parameters through jit",
             stacklevel=2,
         )
-        _reference()
-        return _ORIGINALS["REFERENCE_SIMULATE"](optimized_parameters=x, **arrays)
+        from . import _dense
+
+        return _dense.simulate(optimized_parameters=x, **arrays)
     if _host_route(x, arrays):
         from . import _host
 
@@ -300,7 +286,7 @@ def simulate(
 
 
 def run_simulation_step(simulation_arrays: dict, jit_simulation: bool = False, timeit: bool = False):
-    """``differometor.simulate.run_simulation_step`` with the fast engine.
+    """Run ``simulate`` on the arrays of ``run_build_step``; ``(seconds, results)`` with ``timeit``.
 
     With ``jit_simulation`` the build arrays are closed over and only ``optimized_parameters``
     is a jit argument, so the fast engine applies."""
@@ -321,7 +307,7 @@ def run_simulation_step(simulation_arrays: dict, jit_simulation: bool = False, t
 
 
 def run(setup, changing_pairs=None, changing_values=None, optimization_pairs=None):
-    """``differometor.run``: build ``setup`` and simulate it with the fast engine.
+    """Build ``setup`` and simulate it.
 
     Returns ``(carrier, signal, noise, detector_indices, mirror_indices, beamsplitter_indices,
     isolator_indices)``."""
@@ -331,14 +317,40 @@ def run(setup, changing_pairs=None, changing_values=None, optimization_pairs=Non
 
 
 def run_setups(setups, frequencies):
-    """``differometor.simulate.run_setups``: ``run(setup, [("f", "frequency")], frequencies)`` per setup."""
+    """``run(setup, [("f", "frequency")], frequencies)`` for each setup."""
     return [run(setup, [("f", "frequency")], frequencies) for setup in setups]
 
 
+# ---- the differometor package, when it is installed ---------------------------------------
+_ORIGINALS = {}
+_PATCHED = ("simulate", "run_simulation_step", "run_build_step")
+
+
+def _differometor():
+    """The differometor package and its module ``differometor.simulate``, originals recorded."""
+    import importlib
+
+    try:
+        package = importlib.import_module("differometor")
+        module = importlib.import_module("differometor.simulate")
+    except ImportError as exc:
+        raise ImportError(
+            "patch_differometor() routes the differometor package through differometor_fast and needs "
+            "it installed (pip install differometor); code that imports differometor_fast needs no patch"
+        ) from exc
+    if not _ORIGINALS:
+        if getattr(module.simulate, "__module__", None) == __name__:
+            raise RuntimeError("differometor.simulate was patched before differometor_fast recorded the original")
+        for name in _PATCHED:
+            _ORIGINALS[name] = getattr(module, name)
+    return package, module
+
+
 def _check_signature():
-    _reference()
+    from importlib.metadata import version
+
     ours = list(inspect.signature(simulate).parameters)
-    theirs = list(inspect.signature(_ORIGINALS["REFERENCE_SIMULATE"]).parameters)
+    theirs = list(inspect.signature(_ORIGINALS["simulate"]).parameters)
     if ours != theirs:
         raise RuntimeError(
             f"differometor {version('differometor')} changed the arguments of simulate; "
@@ -358,26 +370,29 @@ class _Restore:
 
 
 def patch_differometor() -> _Restore:
-    """Make differometor's own ``simulate``, ``run_simulation_step``, ``run`` and ``run_setups``
-    use the fast engine.
+    """Make the differometor package's own ``simulate``, ``run_simulation_step``,
+    ``run_build_step``, ``run`` and ``run_setups`` use this package, for code that imports
+    differometor and cannot change the import. Needs the differometor package installed.
 
-    Patches ``differometor.simulate``, ``differometor.run_simulation_step`` and the same names
-    in the module ``differometor.simulate`` (which ``run`` and ``run_setups`` call). Code that
-    bound these names before patching (``from differometor import simulate``) keeps the
-    original. ``unpatch_differometor()`` restores them; ``with patch_differometor(): ...``
-    patches for one block."""
+    Patches ``differometor.simulate``, ``differometor.run_simulation_step`` and
+    ``differometor.run_build_step``, and the same names in the module ``differometor.simulate``
+    (which ``run`` and ``run_setups`` call). Code that bound these names before patching
+    (``from differometor import simulate``) keeps the original. ``unpatch_differometor()``
+    restores them; ``with patch_differometor(): ...`` patches for one block."""
+    owners = _differometor()
     _check_signature()
-    for owner in (_upstream.package(), _reference()):
-        owner.simulate = simulate
-        owner.run_simulation_step = run_simulation_step
+    _compat.share()
+    ours = {"simulate": simulate, "run_simulation_step": run_simulation_step, "run_build_step": run_build_step}
+    for owner in owners:
+        for name in _PATCHED:
+            setattr(owner, name, ours[name])
     return _Restore()
 
 
 def unpatch_differometor() -> None:
-    reference = _reference()
-    for owner in (_upstream.package(), reference):
-        owner.simulate = _ORIGINALS["REFERENCE_SIMULATE"]
-        owner.run_simulation_step = _ORIGINALS["REFERENCE_RUN_SIMULATION_STEP"]
+    for owner in _differometor():
+        for name in _PATCHED:
+            setattr(owner, name, _ORIGINALS[name])
 
 
 def differometor_patched() -> bool:

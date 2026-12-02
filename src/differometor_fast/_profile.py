@@ -23,7 +23,7 @@ _eager = None
 _build = "numpy"
 _device = "auto"
 _gpu = None
-_physics = "upstream"
+_legacy_model = False  # tests only: see _testing.legacy_model
 
 
 def _cpu_compiler_flags() -> bool:
@@ -73,7 +73,6 @@ def configure(
     eager: str | None = None,
     build: str | None = None,
     device: str | None = None,
-    physics: str | None = None,
 ) -> None:
     """Process-wide options; ``None`` keeps a setting.
 
@@ -97,25 +96,18 @@ def configure(
         ``default``. ``"host"`` also allows the NumPy host kernel. ``"jax"`` runs the JAX
         engine eagerly. Calls under ``jit``, ``grad`` or ``vmap`` are unaffected.
 
-    build: ``"numpy"`` (default) runs differometor's builder with NumPy for ``jax.numpy``;
-        ``"jax"`` runs it with eager JAX, as differometor does.
+    build: ``"numpy"`` (default) runs the builder with NumPy; ``"jax"`` runs it with eager
+        JAX (slower: one small compilation per operation and shape).
 
     device: ``"auto"`` (default), ``"cpu"`` or ``"gpu"``. ``"gpu"`` keeps every ``simulate``
         call in JAX (no host route, no host callbacks) and places the inputs on the first GPU;
         without a GPU backend it warns once and behaves like ``"auto"``. See docs/gpu.md.
-
-    physics: ``"upstream"`` (default) builds differometor's model, so results equal
-        differometor's. ``"finesse"`` makes ``run_build_step`` (and ``run``, ``run_setups``,
-        ``make_uifo_problem``) build the model that agrees with Finesse 3: the lower signal
-        sideband at -f and vacuum noise at every open port. Setups built before the call keep
-        their physics. See docs/accuracy.md.
     """
-    global _eager, _build, _device, _physics
+    global _eager, _build, _device
     for name, value, choices in (
         ("eager", eager, ("host", "jax")),
         ("build", build, ("numpy", "jax")),
         ("device", device, ("auto", "cpu", "gpu")),
-        ("physics", physics, ("upstream", "finesse")),
     ):
         if value is not None and value not in choices:
             raise ValueError(f"{name} must be one of {choices}, got {value!r}")
@@ -125,8 +117,6 @@ def configure(
         _eager = eager
     if build is not None:
         _build = build
-    if physics is not None:
-        _physics = physics
     if device is not None and device != _device:
         _configure_device(device)
 
@@ -264,9 +254,8 @@ def numpy_build() -> bool:
     return _build == "numpy"
 
 
-def physics() -> str:
-    """The physics option in effect: ``upstream`` or ``finesse``."""
-    return _physics
+def legacy_model() -> bool:
+    return _legacy_model
 
 
 def static_gathers() -> bool:

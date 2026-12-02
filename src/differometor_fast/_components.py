@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import functools
 
-from differometor import components as upstream
-
+from . import components as upstream
 from ._lazy import jax, jnp, lax
 
 
@@ -41,7 +40,7 @@ def incidence_angle_right(alpha, refractive_index_left, refractive_index_right):
 
 def _reflectivity_right(reflectivity, tuning, frequency, n_left, n_right, alpha):
     return -jnp.sqrt(reflectivity) * jnp.exp(
-        -1j * upstream.phase_shift(tuning, frequency, n_right) * incidence_angle_right(alpha, n_right, n_left)
+        -1j * upstream.phase_shift(tuning, frequency, n_right) * incidence_angle_right(alpha, n_left, n_right)
     )
 
 
