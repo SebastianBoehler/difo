@@ -288,9 +288,14 @@ def test_the_differometor_package_next_to_this_one():
         import sys
         import numpy as np
         import difo
+        from difo import _native
+        assert 'differometor' not in sys.modules and 'jax' not in sys.modules
         setup, pairs = difo.setups.voyager('amplitude_modulation')       # registers linking functions here
         ours = difo.run(setup, [('f', 'frequency')], np.array([[30., 300.]]))
-        assert 'differometor' not in sys.modules and 'jax' not in sys.modules
+        assert 'differometor' not in sys.modules
+        # The default profile can use JAX to solve Voyager when the native kernel is absent.
+        if _native.available():
+            assert 'jax' not in sys.modules
         import differometor
         import jax.numpy as jnp
         assert differometor.Setup is not difo.Setup and differometor.simulate is not difo.simulate
@@ -439,34 +444,49 @@ def test_native_kernel_matches_the_numpy_engine_on_a_frequency_sweep(name, mode,
         assert rel(np.real(ours), np.real(theirs)) < tolerance
 
 
-def test_cached_build_arrays_cannot_change_in_place():
+@pytest.mark.parametrize(
+    "batched",
+    [
+        pytest.param(False, id="single-design"),
+        pytest.param(
+            True, id="native-batch", marks=pytest.mark.skipif(not _native.available(), reason="needs the native kernel")
+        ),
+    ],
+)
+def test_cached_build_arrays_cannot_change_in_place(batched):
     """The plan caches key build arrays by identity. Without JAX loaded the arrays are NumPy
     arrays, and an in-place edit (a new frequency sweep written into the same array) used to
     return the previous sweep's results. Cached arrays are read-only, as JAX arrays are."""
     _fresh(
-        """
+        f"""
 import sys
 import numpy as np
 import difo
+# Exercise the host plan cache even on a JAX-enabled install without the native kernel.
+difo.configure(eager='host')
 setup, pairs = difo.setups.aligo()[:2]
 frequencies = np.geomspace(5, 5000, 6)
 arrays = difo.run_build_step(setup, [('f', 'frequency')], frequencies, pairs)[0]
 assert 'jax' not in sys.modules and isinstance(arrays['signal_changing_values'], np.ndarray)
-difo.simulate(**arrays)
-x = np.asarray(difo.initial_parameters(arrays)).real
-difo.simulate_batch(x[None], arrays)
+def simulate_noise(build):
+    if {batched}:
+        x = np.asarray(difo.initial_parameters(build)).real
+        return difo.simulate_batch(x[None], build)[2]
+    return difo.simulate(**build)[2]
+
+assert isinstance(simulate_noise(arrays), np.ndarray) and 'jax' not in sys.modules
 for name in ('signal_changing_values', 'carrier_changing_values', 'parameters', 'signal_matrix'):
     try:
         arrays[name][...] = 0
     except ValueError:
         pass
     else:
-        raise AssertionError(f'{name} changed in place under a cached plan')
+        raise AssertionError(f'{{name}} changed in place under a cached plan')
 # a copy is a new key: it is planned afresh and is writable
-fresh = {k: (v.copy() if isinstance(v, np.ndarray) else v) for k, v in arrays.items()}
+fresh = {{k: (v.copy() if isinstance(v, np.ndarray) else v) for k, v in arrays.items()}}
 fresh['signal_changing_values'][...] *= 2
 moved = difo.run_build_step(setup, [('f', 'frequency')], 2 * frequencies, pairs)[0]
-np.testing.assert_array_equal(difo.simulate(**fresh)[2], difo.simulate(**moved)[2])
+np.testing.assert_array_equal(simulate_noise(fresh), simulate_noise(moved))
 """,
         profile="auto",
     )
