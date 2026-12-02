@@ -31,11 +31,12 @@ frequency-domain interferometry. **AD** means automatic differentiation.
 channel, classical wave simulators can model attenuation or absorption, and
 frequency-domain interferometer simulators such as difo model lossy optical transfer.
 
-² [Scalar HG mode tools](spatial.md) shipped on this experimental branch:
-normalized field evaluation, free-space propagation, and centered
-mode-mismatch coupling. No optical-graph HOM propagation, multimode cavity
-solve, misalignment, or polarization. A scalar Gaussian beam envelope is not
-a Gaussian **quantum-state** representation. The other classifications above
+² [Experimental scalar HG mode tools](spatial.md) cover field evaluation,
+propagation, waist mismatch, paraxial misalignment, one two-mirror cavity,
+sampled screens and weighted detector beats. [Parity gaps and matched
+benchmarks](spatial-parity.md). General optical-graph HOM support and
+polarization are still missing. A scalar Gaussian beam envelope is not a
+Gaussian **quantum-state** representation. The other classifications above
 are the paper's taxonomy, not an independent end-to-end feature audit.
 
 The performance comparison measures difo, Differometor 0.0.5 and Finesse 3.0.2

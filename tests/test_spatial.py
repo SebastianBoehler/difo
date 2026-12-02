@@ -100,3 +100,32 @@ def test_optional_finesse_crosscheck():
         np.testing.assert_array_equal(spatial.modes(order), ref.modes)
         value = spatial.coupling_matrix(qx1, qx2, q_y_in=qy1, q_y_out=qy2, order=order)
         np.testing.assert_allclose(value, np.asarray(ref.data), atol=3e-13)
+
+
+def test_misalignment_matches_independent_quadrature_and_centered_limit():
+    x = np.linspace(-0.02, 0.02, 10001)
+    q1, q2 = 1 + 3j, 2 + 4j
+    offset, tilt, wavelength = 0.0007, 45e-6, 1064e-9
+    a = spatial.hg_1d(x - offset, q1, wavelength, order=4)
+    b = spatial.hg_1d(x, q2, wavelength, order=4)
+    ramp = np.exp(2j * np.pi / wavelength * np.sin(tilt) * x)
+    numerical = np.trapezoid(b.conj()[:, :, None] * a[:, None, :] * ramp[:, None, None], x, axis=0)
+    # Modes with y order zero; a matched y-axis gives unit overlap.
+    indices = [i for i, (_, y) in enumerate(spatial.modes(4)) if y == 0]
+    k = spatial.misaligned_coupling_matrix(
+        q1, q2, order=4, q_y_in=q2, offset_x=offset, tilt_x=tilt, wavelength=wavelength
+    )
+    np.testing.assert_allclose(k[np.ix_(indices, indices)], numerical, atol=2e-14)
+    np.testing.assert_allclose(
+        spatial.misaligned_coupling_matrix(q1, q2, order=4),
+        spatial.coupling_matrix(q1, q2, order=4),
+        atol=2e-14,
+    )
+
+
+def test_finesse_small_angle_sign_convention():
+    bh = pytest.importorskip("finesse.knm.bayerhelms")
+    source, target, tilt = 1 + 3j, 2 + 4j, 25e-6
+    k = spatial.misaligned_coupling_matrix(source, target, order=6, tilt_x=tilt)
+    ref = bh.make_bayerhelms_matrix(source, target, source, target, -tilt, 0, maxtem=6, parallel=False)
+    np.testing.assert_allclose(k, np.asarray(ref.data), rtol=0, atol=1e-10)

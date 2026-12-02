@@ -129,45 +129,60 @@ def _overlap_axis(xp, q_in, q_out, order):
         b, cd, pd = _beam(xp, q_out, xp.pi)
         z = a**2 + b**2 + 1j * (cs - cd)
     seed = xp.sqrt(2 * a * b / z)
+    return _assemble_axis(xp, a, b, z, ps, pd, seed, order)
+
+
+def _assemble_axis(xp, a, b, z, ps, pd, seed, order, linear=None):
     u, v, w = 2 * a**2 / z - 1, 2 * a * b / z, 2 * b**2 / z - 1
     # Coefficients of exp((u*t^2+w*s^2)/2 + v*s*t), in the normalized
     # generating basis s^n*t^m / sqrt(n!*m!). Build whole destination rows.
     j, root, sub = _weights(order)
     root, sub = xp.asarray(root), xp.asarray(sub)
     if xp is np:
-        grid = _overlap_rows_numpy(u, v, w, root, sub, order)
+        grid = _overlap_rows_numpy(u, v, w, root, sub, order, linear)
     else:
-        grid = _overlap_rows_jax(xp, u, v, w, root, sub, order)
+        grid = _overlap_rows_jax(xp, u, v, w, root, sub, order, linear)
     phase = xp.exp(1j * (ps[..., None] * (j + 0.5)))[..., None, :]
     phase_out = xp.exp(-1j * (pd[..., None] * (j + 0.5)))[..., :, None]
     return seed[..., None, None] * grid * phase * phase_out
 
 
-def _overlap_rows_numpy(u, v, w, root, sub, order):
+def _overlap_rows_numpy(u, v, w, root, sub, order, linear):
     # One contiguous array; no per-row allocation/concatenation just to pad a zero.
     grid = np.zeros(u.shape + (order + 1, order + 1), dtype=np.complex128)
     grid[..., 0, 0] = 1
-    for m in range(2, order + 1, 2):
-        grid[..., 0, m] = u * sub[m - 2] * grid[..., 0, m - 2]
+    if linear is None:
+        for m in range(2, order + 1, 2):
+            grid[..., 0, m] = u * sub[m - 2] * grid[..., 0, m - 2]
+    else:
+        for m in range(1, order + 1):
+            grid[..., 0, m] = linear[0] / root[m - 1] * grid[..., 0, m - 1]
+            if m > 1:
+                grid[..., 0, m] += u * sub[m - 2] * grid[..., 0, m - 2]
     for n in range(1, order + 1):
         grid[..., n, 1:] = grid[..., n - 1, :-1] * (v[..., None] / root[n - 1] * root)
+        if linear is not None:
+            grid[..., n, :] += (linear[1][..., None] / root[n - 1]) * grid[..., n - 1, :]
         if n > 1:
             grid[..., n, :] += (w[..., None] * sub[n - 2]) * grid[..., n - 2, :]
     return grid
 
 
-def _overlap_rows_jax(xp, u, v, w, root, sub, order):
+def _overlap_rows_jax(xp, u, v, w, root, sub, order, linear):
     first = [xp.ones_like(u)]
-    if order:
-        first.append(xp.zeros_like(u))
-        for m in range(2, order + 1):
-            first.append(u * sub[m - 2] * first[m - 2])
+    for m in range(1, order + 1):
+        right = xp.zeros_like(u) if m == 1 else u * sub[m - 2] * first[m - 2]
+        if linear is not None:
+            right = right + linear[0] * first[m - 1] / root[m - 1]
+        first.append(right)
     rows = [xp.stack(first, axis=-1)]
     for n in range(1, order + 1):
         next_row = xp.concatenate(
             (xp.zeros_like(rows[0][..., :1]), rows[-1][..., :-1] * root),
             axis=-1,
         ) * (v[..., None] / root[n - 1])
+        if linear is not None:
+            next_row = next_row + (linear[1][..., None] / root[n - 1]) * rows[-1]
         if n > 1:
             next_row = next_row + (w[..., None] * sub[n - 2]) * rows[-2]
         rows.append(next_row)
@@ -194,6 +209,56 @@ def coupling_matrix(q_in, q_out, *, order=0, q_y_in=None, q_y_out=None):
             q_out if q_y_out is None else q_y_out,
             order,
         )
+    )
+    nx, ny = _axes(order)
+    return x[..., nx[:, None], nx] * y[..., ny[:, None], ny]
+
+
+def _shift_axis(xp, q_in, q_out, order, wavelength, offset, tilt):
+    a, cs, ps = _beam(xp, q_in, wavelength)
+    b, cd, pd = _beam(xp, q_out, wavelength)
+    offset, tilt = xp.asarray(offset), xp.asarray(tilt)
+    source_a = a**2 + 1j * cs
+    z = source_a + b**2 - 1j * cd
+    gaussian_b = 2 * source_a * offset + 2j * xp.pi / wavelength * xp.sin(tilt)
+    central_shift = gaussian_b / (2 * z)
+    linear = 2 * a * (central_shift - offset), 2 * b * central_shift
+    seed = xp.sqrt(2 * a * b / z) * xp.exp(-source_a * offset**2 + z * central_shift**2)
+    return _assemble_axis(xp, a, b, z, ps, pd, seed, order, linear)
+
+
+def misaligned_coupling_matrix(
+    q_in,
+    q_out,
+    *,
+    order=0,
+    wavelength=1.064e-6,
+    offset_x=0.0,
+    offset_y=0.0,
+    tilt_x=0.0,
+    tilt_y=0.0,
+    q_y_in=None,
+    q_y_out=None,
+):
+    """Project a transversely displaced, phase-ramped HG field at one plane.
+
+    Offsets are source shifts in metres. The ramp is exp(+ik sin(tilt)*x),
+    with tilt in radians. This models small-angle paraxial alignment, not
+    exact rotation of the optical axis or a whole misaligned optical network.
+    Returns the truncated operator indexed [target, source], as in coupling_matrix.
+    """
+    order = _order(order)
+    xp = _xp(q_in, q_out, q_y_in, q_y_out, wavelength, offset_x, offset_y, tilt_x, tilt_y)
+    wavelength = xp.asarray(wavelength, dtype=xp.float64)
+    x = _shift_axis(xp, q_in, q_out, order, wavelength, offset_x, tilt_x)
+    y = _shift_axis(
+        xp,
+        q_in if q_y_in is None else q_y_in,
+        q_out if q_y_out is None else q_y_out,
+        order,
+        wavelength,
+        offset_y,
+        tilt_y,
     )
     nx, ny = _axes(order)
     return x[..., nx[:, None], nx] * y[..., ny[:, None], ny]
