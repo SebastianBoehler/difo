@@ -1,0 +1,44 @@
+{
+  "system": "macOS-27.2.1-arm64-arm-64bit",
+  "python": "3.12.13",
+  "numpy": "2.5.4",
+  "finesse": "3.0.2",
+  "rows": [
+    {
+      "order": 0,
+      "modes": 1,
+      "active_phase_groups": 1,
+      "points": 1001,
+      "max_abs_transmission_error": 1.1657341758564144e-14,
+      "max_abs_circulating_error": 1.1795009413617663e-12,
+      "finesse_scan_ms": 4.46366700634826,
+      "difo_setup_plus_scan_ms": 0.024416249943897128,
+      "difo_prepared_scan_ms": 0.0075041600211989135,
+      "difo_uncompressed_prepared_scan_ms": 0.0067103996116202325
+    },
+    {
+      "order": 4,
+      "modes": 15,
+      "active_phase_groups": 3,
+      "points": 1001,
+      "max_abs_transmission_error": 1.1546319456101628e-14,
+      "max_abs_circulating_error": 1.1652900866465643e-12,
+      "finesse_scan_ms": 18.358708010055125,
+      "difo_setup_plus_scan_ms": 0.0658633399871178,
+      "difo_prepared_scan_ms": 0.02745750010944903,
+      "difo_uncompressed_prepared_scan_ms": 0.07060205025481991
+    },
+    {
+      "order": 8,
+      "modes": 45,
+      "active_phase_groups": 5,
+      "points": 1001,
+      "max_abs_transmission_error": 1.176836406102666e-14,
+      "max_abs_circulating_error": 1.1510792319313623e-12,
+      "finesse_scan_ms": 149.24712499487214,
+      "difo_setup_plus_scan_ms": 0.08988749992568046,
+      "difo_prepared_scan_ms": 0.03800916994805448,
+      "difo_uncompressed_prepared_scan_ms": 0.17962290003197268
+    }
+  ]
+}

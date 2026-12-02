@@ -97,7 +97,22 @@ _EXPORTS = {
     ),
 }
 _SUBMODULES = {
-    **{name: name for name in ("build", "components", "grids", "losses", "physics", "plot", "setups", "spatial", "utils")},
+    **{
+        name: name
+        for name in (
+            "build",
+            "components",
+            "grids",
+            "losses",
+            "physics",
+            "plot",
+            "setups",
+            "spatial",
+            "spatial_cavity",
+            "spatial_maps",
+            "utils",
+        )
+    },
     "finesse_reference": "finesse_reference",
     "host": "_host",
 }
@@ -154,6 +169,8 @@ __all__ = [
     "losses",
     "physics",
     "spatial",
+    "spatial_cavity",
+    "spatial_maps",
     "plot",
     "setups",
     "utils",

@@ -36,12 +36,32 @@ NumPy is the default even when JAX happens to be imported. Pass JAX arrays to
 use `jit`, `vmap` or differentiate. The requested order is a static shape.
 Validation of traced parameter values is the caller's responsibility.
 
-**Not implemented:** optical-graph HOM solving (cavity eigenmodes, reflection,
-mode-dependent photodetection), angular/lateral misalignment, apertures,
-scattering maps, polarization/vector fields, or quantum-state evolution.
-The next high-value step toward Finesse parity is a finite-order two-mirror
-cavity with explicit spatial round trips and an independent resonance
-comparison; it is not counted as supported.
+## Additional scalar tools
+
+- `misaligned_coupling_matrix` adds a transverse translation and paraxial
+  phase tilt at the projection plane. Tilt is in radians and has the opposite
+  sign from the Finesse Bayer–Helms argument with this explicit phase-ramp
+  convention. Validated for weak tilt and smooth Gaussian bases; not a
+  wave-optical model of rotated surfaces.
+- `spatial_cavity.FabryPerot` prepares an aligned two-mirror HG eigenbasis,
+  using mirror radii positive when concave facing the cavity. It projects
+  a mismatched HG00 drive and provides total or per-mode transmission and
+  circulating power. Two astigmatic radius pairs are supported. Set
+  `phase = 2*np.deg2rad(ETM_phi_deg)` for the tested Finesse convention.
+  Detuning uses a relative phase with no TEM00 Gouy shift.
+- `spatial_cavity.round_trip_solve` accepts a caller-built finite complex
+  modal operator and drive, including off-diagonal coupling. This does
+  not build or trace an optical network.
+- `spatial_maps.project_screen` projects a sampled aperture/amplitude/phase
+  mask onto the HG basis using separable product quadrature. Physical
+  grid axes are in metres, data are indexed `[y, x]`. Use `screen_from_opd`
+  for path delays; validate convergence for sharp apertures. `detector_matrix`
+  and `detector_beat` provide weighted spatial DC or bilinear beat terms;
+  they do not supply detector electronics or automatic RF demodulation.
+  Sampled maps and beat helpers are NumPy-only.
+
+See [spatial parity checklist](spatial-parity.md) for what is verified,
+remaining model gaps, and cavity and map scorecards.
 
 ## Checks and CPU timings
 
