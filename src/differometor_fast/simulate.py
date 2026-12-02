@@ -1,21 +1,31 @@
-"""``fast_simulate``: a drop-in for ``differometor.simulate.simulate`` with engine options."""
+"""``simulate`` and the run functions (as in ``differometor.simulate``), and ``fast_simulate``:
+``simulate`` with engine options."""
 
 from __future__ import annotations
 
-from . import _engine as E
+from .dropin import _DEFAULT_OPTIONS
+
+_ENTRY_POINTS = ("simulate", "run", "run_build_step", "run_simulation_step", "run_setups")
+
+
+def __getattr__(name):
+    if name in _ENTRY_POINTS:
+        from . import dropin
+
+        return getattr(dropin, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def fast_simulate(
     *,
     kind="root",
-    carrier_refine=E.CARRIER_REFINE,
-    core_refine=E.CORE_REFINE,
+    carrier_refine=_DEFAULT_OPTIONS["carrier_refine"],  # _engine.CARRIER_REFINE
+    core_refine=_DEFAULT_OPTIONS["core_refine"],  # _engine.CORE_REFINE
     allow_unverified=False,
     engine="v1",
     **simulate_kwargs,
 ):
-    """Same keyword inputs and outputs as ``differometor.simulate.simulate``:
-    ``(carrier.T, signal.T, noise)``.
+    """Same keyword inputs and outputs as ``simulate``: ``(carrier.T, signal.T, noise)``.
 
     Every array except ``optimized_parameters`` must be concrete (e.g. the dict returned
     by ``run_build_step``, closed over by the function you jit), because the sparse plans
@@ -35,4 +45,6 @@ def fast_simulate(
         from . import _engine3 as E3
 
         return E3.simulate_arrays(a, x, E3.get_config(engine))
+    from . import _engine as E
+
     return E.simulate_arrays(a, x, kind, carrier_refine, core_refine)

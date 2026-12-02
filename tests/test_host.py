@@ -245,7 +245,7 @@ def test_package_import_and_host_path_never_import_jax():
         assert 'jax' not in sys.modules and 'plotly' not in sys.modules
         dff.configure(eager='host')
         import numpy as np
-        from differometor import setups
+        from differometor_fast import setups
 
         setup, pairs = setups.voyager('amplitude_modulation')
         arrays, ports, *_ = dff.run_build_step(setup, [('f', 'frequency')], np.logspace(1, 3, 7)[None], pairs)
@@ -266,38 +266,48 @@ def test_package_import_and_host_path_never_import_jax():
 
         # The same arrays under jit afterwards: JAX loads now, in x64, and agrees.
         import jax, jax.numpy as jnp
-        import differometor
         assert jax.config.jax_enable_x64 and jnp.ones(1).dtype == jnp.float64
         jitted = jax.jit(lambda p: dff.fast_simulate(optimized_parameters=p, **arrays))(jnp.asarray(x))
-        assert differometor.build.jnp is jnp and differometor.components.jnp is jnp
+        assert dff.build.jnp is jnp and dff.components.jnp is jnp and dff.utils.jnp is jnp
         for a, b in zip(jitted, outputs):
             assert float(jnp.linalg.norm(a - b) / jnp.linalg.norm(b)) < 1e-9
         assert isinstance(dff.simulate(x, **arrays)[2], jax.Array)  # JAX arrays once JAX is loaded
-        reference = differometor.simulate(optimized_parameters=jnp.asarray(x), **{k: jnp.asarray(v) for k, v in arrays.items()})
-        assert float(jnp.linalg.norm(reference[2] - outputs[2]) / jnp.linalg.norm(outputs[2])) < 1e-6
+        dense = dff.dropin.REFERENCE_SIMULATE(optimized_parameters=jnp.asarray(x), **{k: jnp.asarray(v) for k, v in arrays.items()})
+        assert float(jnp.linalg.norm(dense[2] - outputs[2]) / jnp.linalg.norm(outputs[2])) < 1e-6
+        assert 'differometor' not in sys.modules and 'plotly' not in sys.modules
         """,
         timeout=300,
     )
 
 
-def test_differometor_initializes_on_first_use_after_the_lazy_import():
+def test_the_differometor_package_next_to_this_one():
+    """Both packages in one process: separate modules, one registry of linking functions, and
+    setups and arrays of either run here."""
     _fresh(
         """
         import sys
+        import numpy as np
         import differometor_fast as dff
+        setup, pairs = dff.setups.voyager('amplitude_modulation')       # registers linking functions here
+        ours = dff.run(setup, [('f', 'frequency')], np.array([[30., 300.]]))
+        assert 'differometor' not in sys.modules and 'jax' not in sys.modules
         import differometor
-        from differometor.setups import voyager
-        assert 'jax' not in sys.modules
-        assert callable(differometor.run) and 'jax' in sys.modules      # the package initializer ran
         import jax.numpy as jnp
-        assert differometor.Setup is dff.Setup and differometor.simulate is not dff.simulate
-        assert differometor.build.jnp is jnp
-        setup, pairs = voyager()
-        carrier, signal, noise, *ports = differometor.run(setup, [('f', 'frequency')], jnp.array([[30., 300.]]))
+        assert differometor.Setup is not dff.Setup and differometor.simulate is not dff.simulate
+        theirs_setup, _ = differometor.setups.voyager('amplitude_modulation')
+        arrays, *_ = differometor.run_build_step(theirs_setup, [('f', 'frequency')], jnp.array([[30., 300.]]))
+        assert differometor.build.LINKING_FUNCTIONS is dff.build.LINKING_FUNCTIONS
+        carrier, signal, noise = differometor.simulate(**arrays)
+        mine = dff.simulate(**arrays)                                   # differometor's arrays on this engine
+        assert float(jnp.linalg.norm(mine[1] - signal) / jnp.linalg.norm(signal)) < 1e-6
+        built_here = dff.run(theirs_setup, [('f', 'frequency')], np.array([[30., 300.]]))  # differometor's Setup
+        assert float(jnp.linalg.norm(built_here[2] - ours[2]) / jnp.linalg.norm(ours[2])) < 1e-12
         with dff.patch_differometor():
             assert differometor.simulate is dff.simulate and dff.differometor_patched()
-            fast = differometor.run(setup, [('f', 'frequency')], jnp.array([[30., 300.]]))
+            assert differometor.run_build_step is dff.run_build_step
+            fast = differometor.run(theirs_setup, [('f', 'frequency')], jnp.array([[30., 300.]]))
         assert not dff.differometor_patched()
+        assert float(jnp.linalg.norm(fast[2] - ours[2]) / jnp.linalg.norm(ours[2])) < 1e-12
         assert float(jnp.linalg.norm(fast[2] - noise) / jnp.linalg.norm(noise)) < 1e-6
         """,
         timeout=300,
@@ -335,12 +345,10 @@ def test_importing_after_jax_configures_it_immediately():
         import sys
         import jax
         import differometor_fast as dff
-        from differometor_fast import _upstream
-        assert jax.config.jax_enable_x64 and not _upstream.deferred()
-        assert 'differometor' not in sys.modules          # nothing was pre-registered
+        assert jax.config.jax_enable_x64
         import jax.numpy as jnp
-        import differometor.build
-        assert differometor.build.jnp is jnp
+        assert dff.build.jnp is jnp and dff.setups.jnp is jnp
+        assert 'differometor' not in sys.modules
         """,
         timeout=120,
     )
@@ -353,13 +361,14 @@ def test_lazy_stand_ins_do_not_import_jax_for_introspection():
     assert _lazy.loaded() and not _lazy.is_tracer(1.0)
 
 
-def test_fast_build_matches_dfbench_construction():
+def test_fast_build_matches_dfbench_construction(legacy_model):
+    """With differometor's model the fast construction equals dfbench's own."""
     from conftest import problem
     from differometor.utils import sigmoid_bounding
 
     seed = 1491006541
     plain = problem(seed)
-    fast = dff.make_uifo_problem(size=3, topology_seed=seed, fast_build=True)
+    fast = dff.make_uifo_problem(size=3, topology_seed=seed)
     assert type(fast) is type(plain)
     for a, b in zip(jax.tree.leaves(fast._target_sensitivities), jax.tree.leaves(plain._target_sensitivities)):
         assert rel(a, b) < 1e-9

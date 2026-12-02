@@ -35,11 +35,15 @@ def cache_dir(path=None) -> pathlib.Path:
 
 
 def _versions():
-    import differometor
+    from importlib import metadata
 
     from . import __version__
 
-    return [__version__, getattr(differometor, "__version__", "?"), jax.__version__, jax.default_backend()]
+    try:  # the cached reference is dfbench's, computed with the differometor package
+        reference = metadata.version("differometor")
+    except metadata.PackageNotFoundError:
+        reference = "none"
+    return [__version__, reference, jax.__version__, jax.default_backend()]
 
 
 def enable_compilation_cache(path=None, min_compile_time_secs=0.0):

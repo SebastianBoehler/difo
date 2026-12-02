@@ -128,7 +128,7 @@ def __getattr__(name):
 @contextlib.contextmanager
 def _fast_build():
     """Within the block dfbench's ``UIFOProblem`` builds with this package's ``run_build_step``
-    (NumPy) and simulates its Voyager reference with ``run_setups`` (host route)."""
+    and simulates its Voyager reference with ``run_setups`` (host route)."""
     import dfbench.problems.uifo.uifo_problem as up
 
     from . import dropin
@@ -141,49 +141,31 @@ def _fast_build():
         up.run_build_step, up.run_setups = saved
 
 
-@contextlib.contextmanager
-def _physics(mode):
-    from . import _profile
+def make_uifo_problem(frequency_grid=DEFAULT_GRID, *, reference_cache=None, fast_build=True, **kwargs):
+    """A dfbench ``UIFOProblem`` on ``frequency_grid``; the plain ``UIFOProblem`` class for
+    the dfbench default grid. Needs dfbench (``pip install differometor-fast[dfbench]``).
 
-    saved = _profile.physics()
-    _profile.configure(physics=mode)
-    try:
-        yield
-    finally:
-        _profile.configure(physics=saved)
+    fast_build: ``True`` (default) constructs the problem with this package: its builder
+    (NumPy) for the three UIFO builds and its host engine for the Voyager reference, instead
+    of eager JAX (0.4 s instead of about 8 s of a 9 s construction on a laptop), and with
+    this package's model (``differometor_fast.physics``). ``False`` is dfbench's own
+    construction, bit for bit, with the differometor package's builder, solver and model.
 
-
-def make_uifo_problem(frequency_grid=DEFAULT_GRID, *, reference_cache=None, fast_build=False, physics=None, **kwargs):
-    """A dfbench ``UIFOProblem`` on ``frequency_grid``; the plain ``UIFOProblem`` for the
-    dfbench default grid (so the default path is unchanged).
-
-    reference_cache: reuse dfbench's Voyager reference simulation, which depends only on
-    the grid (``_cache.reusing_reference``): ``True`` (in process and in the default cache
-    directory), a directory, or ``"memory"`` (in process only).  Default: off, unless
-    ``enable_startup_caches()`` was called.  Bitwise identical either way.
-
-    fast_build: construct the problem with this package's NumPy build and host route instead
-    of differometor's eager JAX build and reference simulation (about 8 s of a 9 s
-    construction on a laptop). The build arrays are equal; the Voyager target sensitivities,
-    and with them the objective, agree with dfbench's to about 1e-12 relative instead of
-    bit for bit, so it is opt-in. The reference cache is not used with it.
-
-    physics: ``"upstream"`` or ``"finesse"`` for this problem (``None``: the configured one,
-    see ``configure(physics=...)``). ``"finesse"`` builds the UIFO and the Voyager reference
-    with Finesse's physics (``differometor_fast.physics``); that needs this package's build,
-    so it implies ``fast_build``."""
+    reference_cache: only with ``fast_build=False``: reuse dfbench's Voyager reference
+    simulation, which depends only on the grid (``_cache.reusing_reference``): ``True`` (in
+    process and in the default cache directory), a directory, or ``"memory"`` (in process
+    only).  Default: off, unless ``enable_startup_caches()`` was called.  Bitwise identical
+    either way."""
     from contextlib import nullcontext
 
-    from . import _profile
     from ._cache import default_reference_cache, reusing_reference
 
-    physics = _profile.physics() if physics is None else physics
-    rc = default_reference_cache() if reference_cache is None else reference_cache
-    if fast_build or physics == "finesse":
+    if fast_build:
         ctx = _fast_build()
     else:
+        rc = default_reference_cache() if reference_cache is None else reference_cache
         ctx = reusing_reference(None if rc == "memory" else rc) if rc else nullcontext()
-    with ctx, _physics(physics):
+    with ctx:
         if frequency_grid == DEFAULT_GRID:
             from dfbench.problems.uifo.uifo_problem import UIFOProblem
 

@@ -17,7 +17,6 @@ from typing import NamedTuple
 
 import jax.numpy as jnp
 import numpy as np
-from differometor.utils import calculate_powers, calculate_sensitivities
 
 from . import _engine as E
 from . import _joint as J
@@ -26,6 +25,7 @@ from . import _sparselu as SL
 from ._shared import shared_traces_enabled, tracing_with
 from ._shareproof import _share_check, can_share_carrier, can_share_core  # noqa: F401  (public)
 from ._vmaps import jit_objective_vmaps  # noqa: F401  (public, re-exported)
+from .utils import calculate_powers, calculate_sensitivities
 
 VERIFIED_SIZE = 3  # the original verified configuration (kept for callers that read these)
 VERIFIED_FREQUENCIES = 50

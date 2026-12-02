@@ -43,6 +43,9 @@ Differometor = "https://github.com/artificial-scientist-lab/Differometor"
 [tool.hatch.version]
 path = "src/differometor_fast/__init__.py"
 
+[tool.hatch.build]
+exclude = ["**/_native_kernel-*"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/differometor_fast"]
 

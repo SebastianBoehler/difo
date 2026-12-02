@@ -246,12 +246,13 @@ _SETUPS = [
 
 
 @pytest.mark.parametrize("setup_case", _SETUPS, ids=lambda c: f"{c[0]}-{next(iter(c[1].values()))}")
-def test_cold_numpy_build_matches_jax_build(monkeypatch, setup_case):
-    import differometor.build
-    import differometor.components
+def test_cold_numpy_build_matches_jax_build(monkeypatch, setup_case, legacy_model):
+    """The NumPy build of differometor's model equals the differometor package's JAX build."""
     from differometor.simulate import run_build_step as reference
 
     import differometor_fast as dff
+    import differometor_fast.build
+    import differometor_fast.components
     from differometor_fast import _profile
 
     setup, pairs, freqs = _builds(setup_case)
@@ -259,7 +260,7 @@ def test_cold_numpy_build_matches_jax_build(monkeypatch, setup_case):
     monkeypatch.setattr(_profile, "numpy_build", lambda: True)
     setup, pairs, freqs = _builds(setup_case)
     got = dff.run_build_step(setup, [("f", "frequency")], freqs, pairs)
-    assert differometor.build.jnp is jnp and differometor.components.jnp is jnp
+    assert differometor_fast.build.jnp is jnp and differometor_fast.components.jnp is jnp
     assert jax.tree.structure(got) == jax.tree.structure(expected)
     for (path, a), b in zip(jax.tree_util.tree_leaves_with_path(expected), jax.tree.leaves(got)):
         assert type(a) is type(b)
@@ -268,7 +269,7 @@ def test_cold_numpy_build_matches_jax_build(monkeypatch, setup_case):
             continue
         assert a.dtype == b.dtype and a.shape == b.shape
         if "linking_function_indices" in jax.tree_util.keystr(path):
-            continue  # differometor's LINKING_FUNCTIONS list grows with every build
+            continue  # the LINKING_FUNCTIONS list grows with every build
         if jnp.issubdtype(a.dtype, jnp.inexact):
             # NumPy and XLA may round elementary functions differently (voyager: 1 ulp).
             np.testing.assert_allclose(np.asarray(b), np.asarray(a), rtol=4e-16, atol=0)
@@ -277,23 +278,22 @@ def test_cold_numpy_build_matches_jax_build(monkeypatch, setup_case):
 
 
 def test_cold_numpy_build_falls_back_to_jax(monkeypatch):
-    import differometor.build
-
     import differometor_fast as dff
+    import differometor_fast.build as builder
     from differometor_fast import _profile
 
     monkeypatch.setattr(_profile, "numpy_build", lambda: True)
-    original = differometor.build.prepare_arrays
+    original = builder.prepare_arrays
 
     def jax_only(*args, **kwargs):
-        if differometor.build.jnp is np:
+        if builder.jnp is np:
             raise TypeError("needs jax.numpy")
         return original(*args, **kwargs)
 
-    monkeypatch.setattr(sys.modules["differometor.simulate"], "prepare_arrays", jax_only)
+    monkeypatch.setattr(builder, "prepare_arrays", jax_only)
     setup, pairs, freqs = _builds(_SETUPS[0])
     arrays, *_ = dff.run_build_step(setup, [("f", "frequency")], freqs, pairs)
-    assert differometor.build.jnp is jnp
+    assert builder.jnp is jnp
     assert isinstance(arrays["parameters"], jax.Array)
 
 
