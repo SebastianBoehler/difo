@@ -8,6 +8,7 @@ replaces ``import differometor as df``):
 * ``run_build_step`` -- build a setup into arrays; ``simulate``, ``run_simulation_step``, ``run``,
   ``run_setups`` -- solve them (carrier fields, signal sidebands, quantum noise). ``simulate``
   composes with ``jax.jit``, ``jax.grad`` and ``jax.vmap``.
+* ``spatial`` -- scalar Hermite–Gaussian mode fields and centered mode-mismatch coupling.
 * ``physics`` -- the model: Finesse 3's (docs/accuracy.md).
 * ``host`` -- the NumPy host engine: ``host.simulate`` and ``host.simulate_with_pullback`` solve a
   built setup without JAX (no tracing, no compilation).
@@ -96,7 +97,7 @@ _EXPORTS = {
     ),
 }
 _SUBMODULES = {
-    **{name: name for name in ("build", "components", "grids", "losses", "physics", "plot", "setups", "utils")},
+    **{name: name for name in ("build", "components", "grids", "losses", "physics", "plot", "setups", "spatial", "utils")},
     "finesse_reference": "finesse_reference",
     "host": "_host",
 }
@@ -152,6 +153,7 @@ __all__ = [
     "components",
     "losses",
     "physics",
+    "spatial",
     "plot",
     "setups",
     "utils",
