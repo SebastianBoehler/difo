@@ -1,9 +1,19 @@
 # Benchmarks
 
 Every number on this page was measured; the machine and the method are named with each table.
-"difo" is this package (it was called difo when these runs were made),
 "differometor 0.0.5" is the [Differometor](https://github.com/artificial-scientist-lab/Differometor)
-release from PyPI, on the same machine, Python and JAX.
+release from PyPI and "Finesse 3.0.2" the [Finesse](https://finesse.ifosim.org) release from PyPI,
+on the same machine.
+
+<!-- compare:page:begin -->
+<!-- compare:page:end -->
+
+## Earlier measurements against differometor
+
+The sections from here on are earlier runs of difo against differometor alone, on JAX 0.9.0.1 and
+before the comparison above existed (the package was still called differometor-fast). They cover
+workloads the comparison does not: the dfbench UIFO objective, the engines side by side, and the
+start-up profile.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/benchmark-dark.svg">

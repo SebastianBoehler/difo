@@ -4,7 +4,7 @@
     python scripts/compare.py prepare   --root DIR            # the Finesse model of every case, checked
     python scripts/compare.py run       --root DIR            # the timed sessions, a fresh process each
     python scripts/compare.py accuracy  --root DIR            # every tool against extended-precision truth
-    python scripts/compare.py report    --root DIR --out OUT  # compare.json, REPORT.md, the docs page
+    python scripts/compare.py report    --root DIR --out OUT --docs docs/benchmarks.md --readme README.md
 
 ``DIR`` holds the environments and the raw rows (``raw/<tool>.jsonl``, one line per process), so a
 run can be interrupted and continued, and one tool can be measured again without the others
@@ -24,7 +24,7 @@ batch    128 designs: ``jit(vmap(...))`` forward and value_and_grad; Finesse: a 
 Every phase records wall time, CPU time of the process and its peak RSS.  Cold numbers are the
 median over ``--reps`` fresh processes (``--slow-reps`` for a session longer than ``--slow``
 seconds); warm numbers are the median of at least five calls in each process, then the median
-over the processes.  See docs/comparison.md for the method.
+over the processes.  See docs/benchmarks.md for the method.
 """
 
 from __future__ import annotations
@@ -124,20 +124,18 @@ def envs(args):
     os.makedirs(os.path.join(root, "envs"), exist_ok=True)
     difo = [os.path.abspath(args.difo)]
     out = {}
-    for name, specs in (("difo", difo), ("differometor", SPECS["differometor"]), ("finesse", SPECS["finesse"])):
+    working = [*SPECS["finesse"], "ipython"]
+    for name, specs in (("difo", difo), ("differometor", SPECS["differometor"]), ("finesse", working)):
         make_env(root, name, specs, args.fresh)
         out[name] = dict(install=" ".join("." if s == difo[0] else s for s in specs), **footprint(root, name))
-    # Finesse 3.0.2 imports IPython without declaring it: record the declared installation,
-    # then add what the import needs.
-    check = sh(env_python(root, "finesse"), "-c", "import finesse")
+    # Finesse 3.0.2 imports IPython without declaring it: the declared installation, on its own,
+    # is recorded too (size, and what its import says).
+    make_env(root, "finesse-declared", SPECS["finesse"], args.fresh)
+    check = sh(env_python(root, "finesse-declared"), "-c", "import finesse")
     if check.returncode:
-        missing = check.stderr.strip().splitlines()[-1]
-        out["finesse"] = dict(
-            install="finesse==3.0.2 ipython",
-            declared=dict(out["finesse"], import_error=missing),
+        out["finesse"]["declared"] = dict(
+            footprint(root, "finesse-declared"), import_error=check.stderr.strip().splitlines()[-1]
         )
-        sh("uv", "pip", "install", "--python", env_python(root, "finesse"), "ipython")
-        out["finesse"].update(footprint(root, "finesse"))
     make_env(root, "tools", [*SPECS["finesse"], "ipython", *difo], args.fresh)
     with open(os.path.join(root, "envs.json"), "w") as handle:
         json.dump(out, handle, indent=1)
@@ -159,6 +157,20 @@ def tool_env(args, tool, threads="all"):
     return env_python(root, tool), env
 
 
+def memory_gb(pid):
+    """Memory a process occupies, in GB.  On macOS the physical footprint (resident plus
+    compressed and swapped pages: a process under memory pressure keeps a small RSS while it
+    thrashes); elsewhere the resident set size."""
+    if sys.platform == "darwin":
+        import ctypes
+
+        buffer = (ctypes.c_uint64 * 64)()  # rusage_info_v2: a 16-byte uuid, then 64-bit counters
+        if ctypes.CDLL("/usr/lib/libproc.dylib").proc_pid_rusage(pid, 2, ctypes.byref(buffer)) == 0:
+            return buffer[2 + 7] / 2**30  # ri_phys_footprint
+    rss = sh("ps", "-o", "rss=", "-p", str(pid)).stdout.strip()
+    return int(rss) / 2**20 if rss.isdigit() else 0.0
+
+
 def worker(args, tool, mode, *options, threads="all", timeout=None, rss_cap_gb=None, locked=False):
     """Run ``compare_worker.py`` in the tool's environment.  Returns the ``ROW`` it printed, or a
     row with ``error`` (and the phases reached) when it failed, timed out or outgrew the RSS cap."""
@@ -176,12 +188,11 @@ def worker(args, tool, mode, *options, threads="all", timeout=None, rss_cap_gb=N
 
         def watch():
             while process.poll() is None:
-                rss = sh("ps", "-o", "rss=", "-p", str(process.pid)).stdout.strip()
-                if rss.isdigit():
-                    state["peak"] = max(state["peak"], int(rss) / 2**20)
-                    if rss_cap_gb and int(rss) / 2**20 > rss_cap_gb:
-                        state["reason"] = f"exceeded the {rss_cap_gb:g} GB memory cap"
-                        process.kill()
+                used = memory_gb(process.pid)
+                state["peak"] = max(state["peak"], used)
+                if rss_cap_gb and used > rss_cap_gb:
+                    state["reason"] = f"exceeded the {rss_cap_gb:g} GB memory cap"
+                    process.kill()
                 if timeout and time.time() - started > timeout:
                     state["reason"] = f"timeout after {timeout:.0f} s"
                     process.kill()
@@ -209,7 +220,7 @@ def worker(args, tool, mode, *options, threads="all", timeout=None, rss_cap_gb=N
         tail = "".join(errors).strip().splitlines()[-1:] or ["no output"]
         row = dict(error=state["reason"] or tail[0][:300], phases=phases)
     if isinstance(row, dict):
-        row.update(load1=round(load, 2), wall_s=round(time.time() - started, 2), watched_rss_gb=round(state["peak"], 2))
+        row.update(load1=round(load, 2), wall_s=round(time.time() - started, 2), watched_memory_gb=round(state["peak"], 2))
     return row
 
 
@@ -412,11 +423,16 @@ def main():
     )
     parser.add_argument("--batch", type=int, default=128)
     parser.add_argument("--timeout", type=float, default=1800.0)
-    parser.add_argument("--rss-cap", type=float, default=24.0, help="GB of resident memory a session may use")
+    parser.add_argument("--rss-cap", type=float, default=24.0, help="GB of memory a session may occupy")
     parser.add_argument("--no-lock", action="store_true", help=f"do not serialize sessions through {LOCK}")
     parser.add_argument("--accuracy-points", type=int, default=9)
     parser.add_argument("--out", default="", help="report: folder of compare.json and REPORT.md")
-    parser.add_argument("--docs", default="", help="report: also write the documentation page here")
+    parser.add_argument(
+        "--docs",
+        default="",
+        help="report: also write the page here (between <!-- compare:page:begin/end --> markers if the file has them)",
+    )
+    parser.add_argument("--readme", default="", help="report: fill the <!-- compare:readme:begin/end --> block of this file")
     args = parser.parse_args()
     if args.command == "report":
         import compare_report

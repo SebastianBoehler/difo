@@ -406,22 +406,8 @@ def page(data, title, intro):
         out += [f"## {h['label']}: all metrics", ""]
         rows = []
         for r in h["rows"]:
-            def show(v, r=r):
-                if v is None:
-                    return "n/a"
-                if r["unit"] == "s":
-                    return seconds(v)
-                if r["unit"] == "ms":
-                    return millis(v)
-                if r["unit"] == "MB":
-                    return memory(v)
-                if r["unit"] == "relative":
-                    return error(v)
-                if r["unit"] == "":
-                    return f"{v:.0f}"
-                return rate(v)
             label = r["label"] + (f" ({r['unit']})" if r["unit"] == "designs/s" else "")
-            rows.append([label, *(show(r[tool]) for tool in TOOLS)])
+            rows.append([label, *(show(r, r[tool]) for tool in TOOLS)])
         out += [table(["", *(NAMES[t] for t in TOOLS)], rows), ""]
         out += [
             f"{h['label']}, {h['points']} frequencies, {h['parameters'] or 0:.0f} optimized parameters, all threads. "
@@ -641,13 +627,115 @@ def page(data, title, intro):
         "python scripts/compare.py prepare  --root .compare     # Finesse models of the cases, checked against the translator",
         "python scripts/compare.py run      --root .compare     # all sessions (hours; resumable)",
         "python scripts/compare.py accuracy --root .compare",
-        "python scripts/compare.py report   --root .compare --out results --docs docs/comparison.md",
+        "python scripts/compare.py report   --root .compare --out results --docs docs/benchmarks.md --readme README.md",
         "```",
         "",
         "`uv` creates the environments. `run --tools difo` measures this package again and keeps the other columns.",
         "",
     ]
     return "\n".join(out)
+
+
+def show(row, value):
+    """A headline value in the unit of its row."""
+    if value is None:
+        return "n/a"
+    unit = row["unit"]
+    if unit == "s":
+        return seconds(value)
+    if unit == "ms":
+        return millis(value)
+    if unit == "MB":
+        return memory(value)
+    if unit == "relative":
+        return error(value)
+    return f"{value:.0f}" if unit == "" else rate(value)
+
+
+README_ROWS = (
+    ("import", "Import"),
+    ("build", "Model build"),
+    ("first_result", "Time to first result"),
+    ("warm_eval", "Warm evaluation"),
+    ("gradient", "Value and gradient, {parameters} parameters"),
+    ("batch", "Batched evaluations, designs per second"),
+    ("batch_gradient", "Batched gradients, designs per second"),
+    ("memory_eval", "Peak memory, evaluations"),
+    ("memory_gradient", "Peak memory, gradients"),
+    ("cpu_first", "CPU seconds to first result"),
+    ("install_size", "Install size (fresh venv)"),
+    ("accuracy", "Largest sensitivity error"),
+)
+README_FEATURES = (
+    "Reverse-mode automatic differentiation",
+    "`jit` / `vmap` batching of designs",
+    "GPU",
+    "Native compiled kernel",
+    "Balanced-homodyne quantum noise",
+    "Higher-order spatial modes, RF modulation, locks, control loops",
+)
+
+
+def readme_block(data, docs="docs/benchmarks.md"):
+    """The README's comparison: every metric on aLIGO, and the features that differ."""
+    h = data["headline"]["aligo"]
+    by_id = {row["id"]: row for row in h["rows"]}
+    rows = []
+    for key, label in README_ROWS:
+        row = by_id[key]
+        cells = [show(row, row[tool]) for tool in TOOLS]
+        if key == "gradient" and row["finesse"] is not None:
+            cells[2] += " ¹"
+        if key == "batch_gradient":
+            cells[2] = "n/a ¹"
+        rows.append([label.format(parameters=f"{h['parameters']:.0f}"), *cells])
+    m, versions = data["machine"], data["versions"]
+    install = data.get("install", {})
+    dists = " / ".join(str(install.get(tool, {}).get("distributions", "?")) for tool in TOOLS)
+    feature_rows = [
+        [f["feature"], f["difo"], f["differometor"], f["finesse"]]
+        for f in data["features"]
+        if f["feature"] in README_FEATURES
+    ]
+    return "\n".join(
+        [
+            table(["", "difo", "differometor 0.0.5", "Finesse 3.0.2"], rows),
+            "",
+            f"aLIGO, {h['points']} frequencies, on an {m.get('cpu')} (CPU, all threads), Python "
+            f"{versions['difo'].get('python')}, JAX {versions['difo'].get('jax')}; every tool in its own fresh "
+            "environment and a fresh process, medians. First result is process start to the first output. "
+            "Sensitivity error is the largest relative deviation, over aLIGO's strain and laser-amplitude readouts, "
+            "from Finesse's own matrices solved in extended precision. "
+            f"The installs bring {dists} distributions.",
+            "",
+            "¹ Finesse has no automatic differentiation: its gradient is forward differences, one run per parameter "
+            "plus one.",
+            "",
+            table(["", "difo", "differometor 0.0.5", "Finesse 3.0.2"], feature_rows),
+            "",
+            "Voyager, Fabry–Pérot, Michelson and random UIFO grids up to 4×4, 1000-point grids, one thread against "
+            f"all threads, CPU seconds, the method and the caveats: [{docs}]({docs}).",
+        ]
+    )
+
+
+def inject(path, name, text):
+    """Replace what stands between the markers ``<!-- compare:name:begin/end -->`` in a file."""
+    begin, end = f"<!-- compare:{name}:begin -->", f"<!-- compare:{name}:end -->"
+    with open(path) as handle:
+        content = handle.read()
+    if begin not in content or end not in content:
+        return False
+    head, rest = content.split(begin, 1)
+    tail = rest.split(end, 1)[1]
+    with open(path, "w") as handle:
+        handle.write(f"{head}{begin}\n{text.strip()}\n{end}{tail}")
+    return True
+
+
+def demote(text):
+    """The page as a section of another page: every heading one level down."""
+    return "\n".join("#" + line if line.startswith("#") else line for line in text.splitlines())
 
 
 def write(args):
@@ -718,8 +806,8 @@ def write(args):
     intro = (
         "difo against [differometor](https://github.com/artificial-scientist-lab/Differometor) 0.0.5 and "
         "[Finesse](https://finesse.ifosim.org) 3.0.2 on the same machine: the same interferometers, the same "
-        "frequencies, a fresh process and a fresh virtual environment per tool. Generated by `scripts/compare.py`; "
-        "nothing on this page is typed by hand."
+        "frequencies, a fresh process and a fresh virtual environment per tool. `scripts/compare.py` measured and "
+        "wrote this section; none of its numbers is typed by hand."
     )
     text = page(data, "difo, differometor and Finesse 3 compared", intro)
     with open(os.path.join(out, "REPORT.md"), "w") as handle:
@@ -728,7 +816,10 @@ def write(args):
         json.dump(dict(data["headline"], ratios=data["ratios"], machine=machine, labels=labels, date=data["date"]), handle, indent=1)
     with open(os.path.join(out, "compare.json"), "w") as handle:
         json.dump(dict(data, raw=raw), handle, indent=1)
-    if args.docs:
+    if args.docs and not inject(args.docs, "page", demote(text)):
         with open(args.docs, "w") as handle:
             handle.write(text)
-    print(f"wrote {out}/compare.json, headline.json, REPORT.md" + (f" and {args.docs}" if args.docs else ""))
+    if args.readme and "aligo" in data["headline"]:
+        if not inject(args.readme, "readme", readme_block(data)):
+            raise SystemExit(f"{args.readme} has no <!-- compare:readme:begin/end --> markers")
+    print(f"wrote {out}/compare.json, headline.json, REPORT.md" + "".join(f", {p}" for p in (args.docs, args.readme) if p))
