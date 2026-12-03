@@ -28,8 +28,9 @@ def main():
     ap.add_argument("--out", default=str(DATA / "envelope.json"))
     a = ap.parse_args()
     sys.path.insert(0, str(pathlib.Path(a.public) / "scripts"))
-    import difo as df
     import app_band_sweep as abs_
+
+    import difo as df
 
     grid = np.logspace(np.log10(20), np.log10(5000), 200)
     out = {"grid_hz": grid.tolist(), "variants": {}}
@@ -52,8 +53,15 @@ def main():
             lo, hi = b["band"]
             own = np.logspace(np.log10(lo), np.log10(hi), rec["points"])
             check = float(np.mean(curve(b["best_x"], own)))
-            bands.append(dict(band=[lo, hi], best=b["best"], recomputed=check, best_x=b["best_x"],
-                              ln_sens=curve(b["best_x"], grid).tolist()))
+            bands.append(
+                dict(
+                    band=[lo, hi],
+                    best=b["best"],
+                    recomputed=check,
+                    best_x=b["best_x"],
+                    ln_sens=curve(b["best_x"], grid).tolist(),
+                )
+            )
         stock = curve(rec["bands"][0]["x0"], grid).tolist()
         out["variants"][variant] = dict(pairs=pairs, stock_ln_sens=stock, bands=bands)
         worst = max(abs(x["best"] - x["recomputed"]) for x in bands)

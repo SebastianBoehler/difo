@@ -19,7 +19,9 @@ DATA = HERE.parents[2] / "data"
 FIG = HERE.parents[1] / "figures"
 GPU_DIR = next(DATA.glob("gpu-a100-*[0-9]"))
 QUIET = next(DATA.glob("quiet-galvani-*[0-9]"))  # quiet-node CPU run (directory name holds the job id)
-FOLLOW = next(DATA.glob("followup-galvani-*[0-9]"))  # same node, differometor on one thread  # raw A100 benchmark (directory name holds the run id)
+FOLLOW = next(
+    DATA.glob("followup-galvani-*[0-9]")
+)  # same node, differometor on one thread  # raw A100 benchmark (directory name holds the run id)
 WIDTH = 6.3  # inches, close to the elsarticle preprint text width
 
 
@@ -36,8 +38,9 @@ def fig_darkport(ps, plt):
     for a, kind in zip(ax, ("loss", "grad")):
         a.loglog(r, get(f"differometor_{kind}_err"), "o-", color=ps.BLUE, ms=3, label="differometor 0.0.5 (dense LU)")
         if kind == "loss":
-            a.loglog(r, np.maximum(get("finesse_loss_err"), 1e-17), "s-", color=ps.G2, ms=3,
-                     label="Finesse 3.0.3 (KLU)")
+            a.loglog(
+                r, np.maximum(get("finesse_loss_err"), 1e-17), "s-", color=ps.G2, ms=3, label="Finesse 3.0.3 (KLU)"
+            )
         a.loglog(r, get(f"difo_{kind}_gap"), "o-", color=ps.ACC, ms=3, label="difo")
         guide = 1e-17 / r if kind == "loss" else 2e-14 / r
         a.loglog(r, guide, ":", color=ps.G3, lw=1)
@@ -72,11 +75,14 @@ def fig_chain(ps, plt):
     dfm32, _ = chain_runs("differometor")
     dfm1, _ = chain_runs("differometor", FOLLOW, "chain_differometor_1t_rep*.jsonl")
     # differometor at its faster thread setting per size (its 32-thread XLA backend oversubscribes)
-    dfm = {n: min((dfm1.get(n), dfm32.get(n)), key=lambda r: np.median([x["value_and_grad_s"] for x in r]) if r else np.inf)
-           for n in set(dfm1) | set(dfm32)}
+    dfm = {
+        n: min(
+            (dfm1.get(n), dfm32.get(n)), key=lambda r: np.median([x["value_and_grad_s"] for x in r]) if r else np.inf
+        )
+        for n in set(dfm1) | set(dfm32)
+    }
     fin, _ = chain_runs("finesse")
     ns = sorted(difo)
-    unk = np.array([difo[n][0]["unknowns"] for n in ns])
     fig, ax = plt.subplots(figsize=(WIDTH * 0.55, 2.6))
 
     def band(data, key, fmt, color, label):
@@ -103,9 +109,14 @@ def fig_fd(ps, plt):
     steps = np.array(r["steps"])
     shown = ["tuning", "reflectivity", "loss", "length", "mass", "refractive_index"]
     classes = [c for c in shown if c in r["difo_sweep"]]
-    styles = dict(zip(shown, [(ps.ACC, "-"), (ps.BLUE, "-"), (ps.G2, "-"), (ps.ACC, "--"), (ps.BLUE, "--"), (ps.G2, "--")]))
+    styles = dict(
+        zip(shown, [(ps.ACC, "-"), (ps.BLUE, "-"), (ps.G2, "-"), (ps.ACC, "--"), (ps.BLUE, "--"), (ps.G2, "--")])
+    )
     fig, ax = plt.subplots(1, 2, figsize=(WIDTH, 2.8), sharey=True)
-    for a, key, title in ((ax[0], "difo_sweep", "(a) difo values"), (ax[1], "finesse_sweep", "(b) Finesse 3.0.3 values")):
+    for a, key, title in (
+        (ax[0], "difo_sweep", "(a) difo values"),
+        (ax[1], "finesse_sweep", "(b) Finesse 3.0.3 values"),
+    ):
         for c in classes:
             e = np.array([np.nan if v is None else v for v in r[key][c]["errors"]], float)
             a.loglog(steps, np.maximum(e, 1e-12), styles[c][1], color=styles[c][0], lw=1, label=c.replace("_", " "))
@@ -155,7 +166,10 @@ def fig_envelope(ps, plt):
     fig, ax = plt.subplots(1, 2, figsize=(WIDTH, 2.6))
     stock = np.exp(env["variants"]["dc"]["stock_ln_sens"])
     ax[0].loglog(f, stock, color=ps.G2, lw=1.2, label="stock aLIGO")
-    for variant, color, label in (("dc", ps.BLUE, "envelope, DC readout"), ("bhd", ps.ACC, "envelope, homodyne (LO phase free)")):
+    for variant, color, label in (
+        ("dc", ps.BLUE, "envelope, DC readout"),
+        ("bhd", ps.ACC, "envelope, homodyne (LO phase free)"),
+    ):
         curves = np.exp(np.array([b["ln_sens"] for b in env["variants"][variant]["bands"]]))
         if variant == "bhd":
             for b, c in list(zip(env["variants"][variant]["bands"], curves))[::4]:

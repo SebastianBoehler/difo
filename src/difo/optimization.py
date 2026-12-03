@@ -19,6 +19,7 @@ def _batch_outputs(outputs):
 
 class _Batch:
     def __init__(self, x, arrays, *, gradient=False, full_outputs=False, sensitivity=False):
+        _host.check_parameters(x, _host.parameter_count(np.asarray(arrays["optimized_value_indices"])))
         self.shape = x.shape[:-1]
         self.count = prod(self.shape)
         self.x = x.reshape(self.count, x.shape[-1])
