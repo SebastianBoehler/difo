@@ -14,8 +14,8 @@ or the carrier, sideband, and noise solvers.
 | Manual off-diagonal round trip | Available | Solved a coupled linear operator and cross-checked with iterative round trips |
 | Sampled amplitude, aperture, or phase screen | Available | Finesse complex matrix parity on a smooth amplitude + OPD screen; sharp edges require convergence checks |
 | Segmented detector beats | Available | Weighted HG overlap and an analytic split-detector check; not automatic RF detection |
-| Directed optical graph with diagonal mode transfer | Partial | Six complex carrier port fields on a dual-recycled Michelson; selected complex HOM fields in a separate matched cavity |
-| Automatic general tracing and off-diagonal port coupling | Missing | Requires basis propagation, reflection-frame and mode-mixing conventions throughout the graph |
+| Directed optical graph, including explicit mode conversion on any link | Partial | Six complex carrier port fields on a dual-recycled Michelson; matched and mirror-map HOM cavities checked separately |
+| General automatic tracing and component conventions | Missing | Requires basis propagation and reflection-frame conventions throughout the graph |
 | HOM sidebands/noise, locks, RF segmented detectors; vector/polarization models | Missing | Separate verification required; no checkbox implied |
 
 ## Measurements on an Apple M4 Max
@@ -73,11 +73,13 @@ References: [Finesse mode mismatch and cavity scans](https://finesse.ifosim.org/
 ### Directed port networks
 
 `difo.spatial_network` solves named-port carrier fields with one linear
-system per scalar mode. Ideal mirror and beam-splitter helpers use Finesse's
+system per scalar mode for diagonal links, or a block system for explicit
+mode-mixing links. Ideal mirror and beam-splitter helpers use Finesse's
 port ordering. Free-space segments accept an explicit gain or calculate the
 mode-dependent Gouy phase from the supplied upstream beam parameter. For a
 single scanned edge, a rank-one update reuses the initial factorization.
-It does not refactor a matrix at each sample.
+For coupled modes it solves a mode-sized update at each point, not the full
+port-by-mode system.
 
 The [Finesse introductory dual-recycled Michelson](https://finesse.ifosim.org/docs/latest/getting_started/a_first_finesse_example.html)
 is the network reference, with its modulator removed and a single carrier.
@@ -101,8 +103,22 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
 python scripts/bench_hom_network.py
 ```
 
+An astigmatic height map on the end mirror also converts HG00 into higher
+modes *inside* the cavity. In the 1,001-point, 15-mode solve the six even
+circulating-mode amplitudes matched Finesse 3.0.2 to **8.32e-13 sqrt(W)**.
+On the same M4 Max Difo took **3.37 ms** including projection, construction,
+factorization and scan, versus **23.35 ms** in Finesse with its model already
+built. That is about 6.9× on this mapped-cavity workload. The map uses one
+verified normal-incidence reflection convention; arbitrary clipping and
+frame rotation need separate validation.
+[Raw timings](profile/spatial-mapped-network-m4max.json).
+
+```sh
+python scripts/bench_hom_mapped_network.py
+```
+
 This network remains experimental. It does not import a `difo.Setup` graph,
-infer a basis through arbitrary coupled cavities and lenses, support
-off-diagonal coupling at arbitrary ports, account for odd-mode reflection
-frame flips, calculate modulation sidebands or quantum noise in the spatial
-basis, or solve vector/polarization models.
+infer a basis through arbitrary coupled cavities and lenses, automatically
+translate arbitrary surface maps between port frames, account for odd-mode
+reflection frame flips, calculate modulation sidebands or quantum noise in
+the spatial basis, or solve vector/polarization models.

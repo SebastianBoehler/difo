@@ -1,14 +1,19 @@
-"""Experimental directed optical port networks with diagonal scalar mode transfer."""
+"""Experimental directed optical port networks with scalar mode transfer."""
 
 from dataclasses import dataclass
 
 import numpy as np
 
 
-def _vector(value):
+def _vector(value, *, matrix=False):
     vec = np.atleast_1d(np.asarray(value, dtype=np.complex128))
-    if vec.ndim != 1 or not vec.size or not np.isfinite(vec).all():
-        raise ValueError("expected a nonempty finite scalar or one-dimensional mode vector")
+    if (
+        not vec.size
+        or not np.isfinite(vec).all()
+        or not (vec.ndim == 1 or (matrix and vec.ndim == 2 and vec.shape[0] == vec.shape[1]))
+    ):
+        label = " or square mode matrix" if matrix else ""
+        raise ValueError(f"expected a finite scalar or mode vector{label}")
     return vec
 
 
@@ -29,13 +34,40 @@ class _PhaseScan:
         return self.static + (delta / den)[..., None] * self.driven_response
 
 
+@dataclass(frozen=True)
+class _BlockPhaseScan:
+    static: np.ndarray
+    src_field: np.ndarray
+    response: np.ndarray
+    feedback: np.ndarray
+
+    def __call__(self, phase):
+        phase = np.asarray(phase, dtype=float)
+        if not np.isfinite(phase).all():
+            raise ValueError("phase must be finite")
+        flat = phase.ravel()
+        out = np.empty((len(flat), *self.static.shape), dtype=complex)
+        eye = np.eye(len(self.src_field), dtype=complex)
+        # Bound temporary matrix storage independently of the sweep length.
+        chunk = max(1, (4 * 1024**2) // eye.nbytes)
+        for start in range(0, len(flat), chunk):
+            sl = slice(start, start + chunk)
+            delta = np.expm1(1j * flat[sl, None, None])
+            low_rank = eye - delta * self.feedback
+            gain = np.linalg.solve(low_rank, delta * self.src_field[:, None])[..., 0]
+            update = gain @ self.response
+            out[sl] = self.static + update.reshape(-1, *self.static.shape)
+        return out.reshape(*phase.shape, *self.static.shape)
+
+
 class PortNetwork:
-    """Solve linear steady-state fields on a directed graph, independently per mode.
+    """Solve linear steady-state fields on a directed graph.
 
     A link is (input port, output port, complex field gain). A source maps a
     port to a mode vector. Scalars broadcast across modes; supply an explicit
-    vector such as [1, 0, ...] to launch HG00 only. Mode conversion and
-    polarization are not included. Outputs are ordered (..., mode, port).
+    vector such as [1, 0, ...] to launch HG00 only. A square transfer matrix
+    maps the source mode vector into the destination basis. Diagonal gains use
+    the fast independent-mode path. Outputs are ordered (..., mode, port).
     """
 
     def __init__(self, links, sources):
@@ -44,7 +76,7 @@ class PortNetwork:
             key = src, dst
             if key in edges:
                 raise ValueError(f"duplicate edge {key}")
-            edges[key] = _vector(gain)
+            edges[key] = _vector(gain, matrix=True)
         if not sources:
             raise ValueError("at least one source is required")
         sources = {port: _vector(value) for port, value in sources.items()}
@@ -55,17 +87,32 @@ class PortNetwork:
         self.ports = tuple(names)
         self._indices = dict(zip(names, range(len(names))))
         n = len(names)
-        widths = {len(a) for a in (*edges.values(), *sources.values())} - {1}
+        widths = {len(a) for a in (*edges.values(), *sources.values()) if a.ndim == 2 or len(a) > 1}
         if len(widths) > 1:
             raise ValueError("inconsistent mode vector lengths")
         m = widths.pop() if widths else 1
+        self._edges = frozenset(edges)
+        self._coupled = any(g.ndim == 2 for g in edges.values())
+        self._modes = m
+        if self._coupled:
+            self._matrix = np.eye(n * m, dtype=complex)
+            self._drive = np.zeros(n * m, dtype=complex)
+            for (src, dst), gain in edges.items():
+                block = gain if gain.ndim == 2 else np.diag(np.broadcast_to(gain, (m,)))
+                self._matrix[self._slice(dst), self._slice(src)] -= block
+            for port, amp in sources.items():
+                self._drive[self._slice(port)] = amp
+            return
         self._matrix = np.broadcast_to(np.eye(n, dtype=complex), (m, n, n)).copy()
         self._drive = np.zeros((m, n), dtype=complex)
-        self._edges = frozenset(edges)
         for (src, dst), gain in edges.items():
             self._matrix[:, self._indices[dst], self._indices[src]] -= gain
         for port, amp in sources.items():
             self._drive[:, self._indices[port]] = amp
+
+    def _slice(self, port):
+        pos = self._indices[port] * self._modes
+        return slice(pos, pos + self._modes)
 
     def _select(self, ports):
         return slice(None) if ports is None else [self._indices[p] for p in ports]
@@ -73,16 +120,32 @@ class PortNetwork:
     def solve(self, ports=None):
         """Return the complex amplitudes with the original edge gains."""
         fields = np.linalg.solve(self._matrix, self._drive[..., None])[..., 0]
+        if self._coupled:
+            fields = fields.reshape(-1, self._modes).T
         return fields[:, self._select(ports)]
 
     def prepare_phase_scan(self, src, dst, ports=None):
         """Factor once, then scan an additional phase in radians on one edge.
 
-        Per-mode rank-one updates are evaluated without constructing or
-        factoring a new system matrix at each point. Other links stay fixed.
+        Uses a rank-one update per independent mode, or a mode-sized block
+        update for coupled networks, without refactoring the full graph.
         """
         if (src, dst) not in self._edges:
             raise ValueError(f"no edge from {src!r} to {dst!r}")
+        keep = self._select(ports)
+        if self._coupled:
+            m = self._modes
+            i, j = self._slice(src), self._slice(dst)
+            rhs = np.zeros((len(self._drive), 1 + m), dtype=complex)
+            rhs[:, 0] = self._drive
+            rhs[j, 1:] = -self._matrix[j, i]
+            if src == dst:
+                rhs[j, 1:] += np.eye(m)
+            solved = np.linalg.solve(self._matrix, rhs)
+            fields = solved[:, 0].reshape(-1, m).T[:, keep]
+            response = solved[:, 1:].reshape(-1, m, m).transpose(2, 1, 0)[..., keep]
+            return _BlockPhaseScan(fields, solved[i, 0], response.reshape(m, -1), solved[i, 1:])
+
         i, j = self._indices[src], self._indices[dst]
         rhs = np.zeros((*self._drive.shape, 2), dtype=complex)
         rhs[..., 0] = self._drive
@@ -92,7 +155,6 @@ class PortNetwork:
         rhs[:, j, 1] = gain
         solved = np.linalg.solve(self._matrix, rhs)
         field, response = solved[..., 0], solved[..., 1]
-        keep = self._select(ports)
         return _PhaseScan(field[:, keep], field[:, i, None] * response[:, keep], response[:, i])
 
 

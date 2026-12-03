@@ -90,3 +90,31 @@ def test_optional_finesse_traced_cavity_with_injected_even_modes():
         np.testing.assert_allclose(ref[f"src{k}"], source[idx.index(mode)], atol=1e-12)
         np.testing.assert_allclose(out[:, idx.index(mode), 0], ref[f"circ{k}"], atol=1e-10)
         np.testing.assert_allclose(out[:, idx.index(mode), 1], ref[f"trans{k}"], atol=1e-10)
+
+
+def test_mode_coupling_and_prepared_scan_agree_with_full_block_equations():
+    from difo.spatial_network import PortNetwork
+
+    coupling = np.array([[0.7, 0.1j], [0.2j, 0.6]])
+    feedback = np.array([[0.2, 0.13j], [0.05j, 0.35]])
+    launch = np.array([1.0, 0.03j])
+    network = PortNetwork([("a", "b", coupling), ("b", "a", feedback)], {"a": launch})
+    phase = np.linspace(-np.pi, np.pi, 523).reshape(1, -1)
+    got = network.prepare_phase_scan("b", "a")(phase)
+    a = np.linalg.solve(
+        np.eye(2) - np.exp(1j * phase[..., None, None]) * feedback @ coupling,
+        np.broadcast_to(launch[:, None], (*phase.shape, 2, 1)),
+    )[..., 0]
+    b = a @ coupling.T
+    np.testing.assert_allclose(got, np.stack((a, b), axis=-1), atol=1e-14)
+    np.testing.assert_allclose(network.solve(), network.prepare_phase_scan("b", "a")(0), atol=1e-14)
+
+
+def test_optional_finesse_curved_reflection_map_mixes_modes_in_network():
+    pytest.importorskip("finesse")
+    from scripts.bench_hom_mapped_network import compare
+
+    result = compare(4, 121)
+    assert result["modes"] == 15
+    assert len(result["readout_modes"]) == 6
+    assert result["max_complex_field_error"] < 3e-10

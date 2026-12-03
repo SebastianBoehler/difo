@@ -76,7 +76,8 @@ jobs:
         with:
           python-version: "3.12"
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
-      - run: uv pip install --system -e ".[jax,test]" "finesse==3.0.2"
+      # Finesse 3.0.2 imports IPython without declaring it for this install.
+      - run: uv pip install --system -e ".[jax,test]" "finesse==3.0.2" ipython
       - run: python -c "import finesse; assert finesse.__version__ == '3.0.2'"
       - run: python -m pytest -q tests/test_spatial*.py
         env:
