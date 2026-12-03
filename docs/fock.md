@@ -56,8 +56,50 @@ PYTHONPATH=src /tmp/difo-esqueranto-check/bin/python scripts/check_esqueranto_fo
 
 ## Still missing
 
-General in-circuit squeezing, multi-sector and mixed-state
-circuit composition, mode-selective detection and automatic
+General in-circuit squeezing, native mode-selective detection and automatic
 Laguerre–Gaussian spatial-quantum propagation are not implemented as circuit
-features. This is an initial implementation, not esQueranto API or feature
-parity. See the [simulator comparison](simulator-comparison.md).
+features. This is not esQueranto API or feature parity. See the
+[simulator comparison](simulator-comparison.md) and
+[coverage roadmap](simulator-roadmap.md).
+
+## Mixed-state circuits
+
+```python
+import numpy as np
+from difo.fock_density import FockSpace
+
+space = FockSpace(2, cutoff=2)
+ket = np.zeros(len(space.occupations))
+ket[space.occupations.index((1, 1))] = 1
+rho = space.passive(space.density(ket), np.array([[1, -1], [1, 1]]) / np.sqrt(2))
+rho = space.dephase(rho, [0.2, 0.0])
+rho = space.loss(rho, 0, 0.7)
+conditioned, probability = space.project(rho, {0: 1})
+```
+
+This global-cutoff basis retains cross-sector coherences. `loss` traces out
+unobserved loss outcomes; `project` postselects in the same Hilbert space.
+Arbitrary finite trace-preserving Kraus channels can also be supplied.
+These density operations are NumPy-only and subject to an explicit size cap.
+
+## Open-system dynamics
+
+Install the optional `difo[quantum]` extra for SciPy. A constant Hamiltonian
+and collapse operators (with square-root rates included) define a small
+Lindblad generator:
+
+```python
+import numpy as np
+from difo.open_system import Lindblad
+
+lowering = np.array([[0, 1], [0, 0]])
+plan = Lindblad.prepare(np.zeros((2, 2)), [np.sqrt(0.7) * lowering])
+out = plan.propagate(np.diag([0, 1]), time=0.4)
+```
+
+The solver applies the exponential to a density operator without constructing
+that exponential. QuTiP 5.3.1 agreed on 51 density matrices in driven, lossy
+examples (dimensions 2, 3 and 5). Max element error: **1.09e-13**.
+See the [receipt](profile/qutip-lindblad-parity.json) and executable
+`scripts/check_qutip_lindblad.py`. This does not cover time-dependent
+generators or larger sparse systems.

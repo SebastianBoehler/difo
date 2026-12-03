@@ -91,13 +91,21 @@ class FockPlan:
         xp = _xp(transfer, coefficients)
         u = xp.asarray(transfer, dtype=xp.complex128)
         coeff = xp.asarray(coefficients, dtype=xp.complex128)
-        if u.shape != (len(self.occupations[0]), len(self.inputs[0])) or coeff.shape != (len(self.inputs),):
-            raise ValueError("transfer or input coefficient shape does not match the prepared sector")
+        if coeff.shape != (len(self.inputs),):
+            raise ValueError("input coefficient shape does not match the prepared sector")
+        return self.transition(u) @ coeff
+
+    def transition(self, transfer):
+        """Return the output-by-input Fock matrix for the prepared occupations."""
+        xp = _xp(transfer)
+        u = xp.asarray(transfer, dtype=xp.complex128)
+        if u.shape != (len(self.occupations[0]), len(self.inputs[0])):
+            raise ValueError("transfer shape does not match the prepared sector")
         columns = xp.ones((len(self.inputs), 1), dtype=xp.complex128)
         for k, (inds, roots) in enumerate(self._steps):
             scale = u[:, self._positions[:, k]].T / self._normalizers[:, k, None]
             columns = xp.sum(columns[:, inds] * roots * scale[:, None, :], axis=-1)
-        return coeff @ columns
+        return columns.T
 
 
 def coherent_state(alpha, *, cutoff=16):

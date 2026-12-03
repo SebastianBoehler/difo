@@ -1,0 +1,11 @@
+{
+  "qutip_version": "5.3.1",
+  "dimensions": [
+    2,
+    3,
+    5
+  ],
+  "density_matrices_compared": 51,
+  "max_density_element_error": 1.0827450157771612e-13,
+  "max_trace_error": 1.5607519303453422e-15
+}

@@ -25,7 +25,7 @@ frequency-domain interferometry. **AD** means automatic differentiation.
 | Chromatix | Microscopy and holography | — | — | ✓ | — | — | ✓ | ✓ | — | ✓ |
 | Finesse | Gravitational-wave detectors | — | — | ✓ | — | — | ✓ | — | ✓ | — |
 | Differometor | Gravitational-wave detectors | — | — | ✓ | — | — | — | — | ✓ | ✓ |
-| **difo** | **Frequency-domain interferometry, experimental quantum optics** | ◐³ | — | ✓ | ◐³ | — | ◐² | — | ✓ | ✓⁴ |
+| **difo** | **Frequency-domain interferometry, experimental quantum optics** | ◐³ | — | ✓ | ◐³ | ◐⁵ | ◐² | — | ✓ | ✓⁴ |
 
 ¹ Loss depends on the model. Quantum-state simulators can represent a photon-loss
 channel, classical wave simulators can model attenuation or absorption, and
@@ -39,13 +39,19 @@ auto-traced general interferometer. This is not vectorial propagation.
 ³ [Few-photon optics](fock.md): fixed photon-number sectors, passive evolution,
 photon counting, heralding, vacuum loss and independent Gaussian phase diffusion.
 The loss check includes quantum loss in this module and classical attenuation in
-the interferometer model. Coherent and squeezed vacuum sources have a finite-cutoff preparation API, but
-arbitrary in-circuit squeezing, general mixed-state propagation and an automated
-spatial-quantum circuit are not yet supported. Gaussian beam tracing does not
+the interferometer model. Coherent and squeezed-vacuum sources have a
+finite-cutoff preparation API. Small passive mixed-state circuits compose
+loss, dephasing and counting; arbitrary in-circuit squeezing and automated
+spatial-quantum circuits remain unsupported. Gaussian beam tracing does not
 constitute a Gaussian **quantum-state** representation.
 
 ⁴ The frequency-domain JAX solver and prepared passive Fock evolution are
 differentiable. The spatial port-network and lens-tracing APIs are NumPy paths.
+
+⁵ [Open-system dynamics](fock.md#open-system-dynamics): finite Kraus channels
+and small time-independent Lindblad systems. No time-dependent or sparse solver.
+
+[Full-coverage roadmap and criteria](simulator-roadmap.md).
 
 The performance comparison measures difo, Differometor 0.0.5 and Finesse 3.0.2
 on matched interferometer workloads. It includes aLIGO and Voyager timings,
