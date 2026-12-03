@@ -96,3 +96,6 @@ The optimized path preallocates NumPy rows and avoids array-based checks for
 literal/NumPy scalar q pairs. Order zero also skips polynomial assembly.
 The largest complex coefficient error on these cases was 1.6e-15. Finesse
 was still faster at order 4 on this workload.
+
+For named-port scalar carrier networks and fast one-edge phase scans, see
+[directed port networks](spatial-parity.md#directed-port-networks).

@@ -110,6 +110,7 @@ _SUBMODULES = {
             "spatial",
             "spatial_cavity",
             "spatial_maps",
+            "spatial_network",
             "utils",
         )
     },

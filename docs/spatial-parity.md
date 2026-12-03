@@ -14,7 +14,8 @@ or the carrier, sideband, and noise solvers.
 | Manual off-diagonal round trip | Available | Solved a coupled linear operator and cross-checked with iterative round trips |
 | Sampled amplitude, aperture, or phase screen | Available | Finesse complex matrix parity on a smooth amplitude + OPD screen; sharp edges require convergence checks |
 | Segmented detector beats | Available | Weighted HG overlap and an analytic split-detector check; not automatic RF detection |
-| Compiled HOM optical graph, automatic tracing, mirror/BS/lens port conventions | Missing | A first integration gate is a recycled interferometer with per-port amplitude parity |
+| Directed optical graph with diagonal mode transfer | Partial | Six complex carrier port fields on a dual-recycled Michelson; selected complex HOM fields in a separate matched cavity |
+| Automatic general tracing and off-diagonal port coupling | Missing | Requires basis propagation, reflection-frame and mode-mixing conventions throughout the graph |
 | HOM sidebands/noise, locks, RF segmented detectors; vector/polarization models | Missing | Separate verification required; no checkbox implied |
 
 ## Measurements on an Apple M4 Max
@@ -68,3 +69,40 @@ References: [Finesse mode mismatch and cavity scans](https://finesse.ifosim.org/
 [Finesse HG coupling](https://finesse.ifosim.org/docs/latest/usage/higher_order_modes/coupling.html),
 [Finesse maps](https://finesse.ifosim.org/docs/latest/usage/maps/basics.html),
 [Finesse segmented detectors](https://finesse.ifosim.org/docs/latest/usage/higher_order_modes/segemented_photodiodes.html).
+
+### Directed port networks
+
+`difo.spatial_network` solves named-port carrier fields with one linear
+system per scalar mode. Ideal mirror and beam-splitter helpers use Finesse's
+port ordering. Free-space segments accept an explicit gain or calculate the
+mode-dependent Gouy phase from the supplied upstream beam parameter. For a
+single scanned edge, a rank-one update reuses the initial factorization.
+It does not refactor a matrix at each sample.
+
+The [Finesse introductory dual-recycled Michelson](https://finesse.ifosim.org/docs/latest/getting_started/a_first_finesse_example.html)
+is the network reference, with its modulator removed and a single carrier.
+The 1,001-point ETMX scan returns the same complex amplitudes at six ports:
+the bright and dark outputs, both arm transmissions and both circulating
+fields. Maximum field difference: **3.47e-13 sqrt(W)**. On an M4 Max,
+Finesse 3.0.2 took **6.49 ms** (already-built model) and Difo took
+**0.207 ms** including graph construction, factorization, and evaluation.
+Median of seven runs with one numerical-library thread. This is roughly
+31× for this particular carrier sweep, not for Finesse in general.
+[Raw timings](profile/spatial-network-m4max.json).
+
+A separate Finesse test uses a traced 1 m cavity with independent nonzero
+HG00, HG20 and HG02 inputs and checks the complex circulating and transmitted
+fields for each mode, not just total power. The source-plane Gouy phase is
+explicitly taken into account. This verifies multi-mode transfer on a matched
+cavity, not a traced, misaligned, full recycled interferometer.
+
+```sh
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+python scripts/bench_hom_network.py
+```
+
+This network remains experimental. It does not import a `difo.Setup` graph,
+infer a basis through arbitrary coupled cavities and lenses, support
+off-diagonal coupling at arbitrary ports, account for odd-mode reflection
+frame flips, calculate modulation sidebands or quantum noise in the spatial
+basis, or solve vector/polarization models.
