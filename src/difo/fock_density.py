@@ -72,6 +72,19 @@ class FockSpace:
             start = stop
         return (v @ rho) @ v.conj().T
 
+    @lru_cache(maxsize=32)
+    def prepare_squeezing(self, mode, other_mode=None):
+        """Prepare a projected single- or two-mode squeezing gate."""
+        from .fock_squeezing import SqueezingPlan
+
+        return SqueezingPlan.prepare(self.occupations, mode, other_mode)
+
+    def squeeze(self, density, mode, strength, phase=0.0, *, other_mode=None):
+        """Apply squeezing to a density; preserve the weight lost at the cutoff."""
+        rho = self._density(density)
+        s = np.asarray(self.prepare_squeezing(mode, other_mode).matrix(strength, phase))
+        return (s @ rho) @ s.conj().T
+
     def dephase(self, density, variance):
         """Apply independent Gaussian phase diffusion; variance is in radians squared."""
         return phase_diffusion(self.occupations, self._density(density), variance)

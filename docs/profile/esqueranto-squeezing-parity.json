@@ -1,0 +1,10 @@
+{
+  "reference_commit": "f1020c5ba6f30bf7a47a87ea5169da759633add0",
+  "reference_version": "0.1.0",
+  "global_photon_cutoff": 8,
+  "num_squeezing_cases": 18,
+  "max_complex_amplitude_error": 2.5018537765542007e-16,
+  "heralded_circuit_probability": 0.1841848109747437,
+  "heralded_probability_error": 1.6653345369377348e-16,
+  "conditional_pnr_max_error": 1.8041124150158794e-16
+}

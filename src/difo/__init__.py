@@ -104,6 +104,7 @@ _SUBMODULES = {
             "components",
             "fock",
             "fock_density",
+            "fock_squeezing",
             "grids",
             "losses",
             "open_system",

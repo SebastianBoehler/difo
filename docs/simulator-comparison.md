@@ -40,9 +40,10 @@ auto-traced general interferometer. This is not vectorial propagation.
 photon counting, heralding, vacuum loss and independent Gaussian phase diffusion.
 The loss check includes quantum loss in this module and classical attenuation in
 the interferometer model. Coherent and squeezed-vacuum sources have a
-finite-cutoff preparation API. Small passive mixed-state circuits compose
-loss, dephasing and counting; arbitrary in-circuit squeezing and automated
-spatial-quantum circuits remain unsupported. Gaussian beam tracing does not
+finite-cutoff preparation API. Small mixed-state circuits compose single-
+and two-mode squeezing, passive optics, loss, dephasing and counting.
+General circuit compilation and automated spatial-quantum transport remain
+unsupported. Gaussian beam tracing does not
 constitute a Gaussian **quantum-state** representation.
 
 ⁴ The frequency-domain JAX solver and prepared passive Fock evolution are

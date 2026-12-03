@@ -19,7 +19,7 @@ tool or achieving comparable speed on dissimilar workloads.
 
 | Capability | Current scope | Next gate before treating the category as complete |
 | --- | --- | --- |
-| Photon-number / Fock representation | Fixed and global-cutoff small Fock spaces, exact passive kets, finite-cutoff coherent/squeezed vacuum, density channels and heralding | Number-nonconserving gates on arbitrary inputs, state preparation and mixed-state measurement compositions; verify nonlinear heralding from the esQueranto paper, with cutoff accounting |
+| Photon-number / Fock representation | Fixed and global-cutoff small Fock spaces, exact passive kets, finite-cutoff source preparation, single-/two-mode in-circuit squeezing, density channels and heralding | Compose squeezed sources and loss in reusable circuits, expand measurement and state preparation, and reproduce the paper’s nonlinear heralding workflows with cutoff convergence |
 | Gaussian quantum states | Not implemented | Symplectic means/covariances for multimode Gaussian states, displacement, squeezing, loss and homodyne; test conversions on overlapping few-photon examples against Piquasso or MrMustard |
 | Loss | Classical lossy transfer and binomial quantum pure loss | Verify distributed losses composed with sources, Gaussian loss and inefficient detectors; preserve normalization or report missing weight |
 | Dephasing | Independent Gaussian phase diffusion and finite density channels | Correlated phase noise, differentiated channel parameters, and a reproduced phase-estimation workflow |
@@ -31,8 +31,8 @@ tool or achieving comparable speed on dissimilar workloads.
 
 ## Dependency order
 
-1. **Quantum circuit core:** extend density spaces, state preparation and
-   detection with in-circuit squeezing and full mixed-state circuits.
+1. **Quantum circuit core:** extend the implemented squeezed and mixed-state gates into reusable
+   circuits with richer sources, detection and benchmark cases.
 2. **Gaussian backend:** separate phase-space representation sharing mode
    labels, parameter semantics and measurement vocabulary with Fock.
 3. **Structured/vector waves:** add transferable mode and polarization
