@@ -102,6 +102,7 @@ _SUBMODULES = {
         for name in (
             "build",
             "components",
+            "fock",
             "grids",
             "losses",
             "physics",
@@ -111,6 +112,7 @@ _SUBMODULES = {
             "spatial_cavity",
             "spatial_maps",
             "spatial_network",
+            "spatial_trace",
             "utils",
         )
     },

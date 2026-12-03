@@ -99,3 +99,6 @@ was still faster at order 4 on this workload.
 
 For named-port scalar carrier networks and fast one-edge phase scans, see
 [directed port networks](spatial-parity.md#directed-port-networks).
+
+Aligned trains of spaces and thin lenses can be traced from a Gaussian seed
+with `difo.spatial_trace`. See [lens tracing verification](spatial-parity.md#seeded-thin-lens-tracing).

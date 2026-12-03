@@ -1,8 +1,8 @@
 # Optical simulator capabilities
 
 The table follows the native-support categories in Table I of the esQueranto paper.
-The ten comparison rows reproduce the paper's classifications. The difo row is
-based on its documented frequency-domain model, JAX interface and experimental spatial module.
+The ten comparison rows reproduce the paper's classifications. The Difo row
+is our addition, based on the frequency-domain solver and the separately documented experimental spatial and Fock modules. This is not a benchmark table.
 [Armezzani et al. (2026), Table I](https://arxiv.org/html/2610.00750v1) ·
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) ·
 [difo model](accuracy.md) · [difo JAX interface](host.md)
@@ -25,19 +25,27 @@ frequency-domain interferometry. **AD** means automatic differentiation.
 | Chromatix | Microscopy and holography | — | — | ✓ | — | — | ✓ | ✓ | — | ✓ |
 | Finesse | Gravitational-wave detectors | — | — | ✓ | — | — | ✓ | — | ✓ | — |
 | Differometor | Gravitational-wave detectors | — | — | ✓ | — | — | — | — | ✓ | ✓ |
-| **difo** | **Gravitational-wave detectors** | — | — | ✓ | — | — | ◐² | — | ✓ | ✓ |
+| **difo** | **Frequency-domain interferometry, experimental quantum optics** | ◐³ | — | ✓ | ◐³ | — | ◐² | — | ✓ | ✓⁴ |
 
 ¹ Loss depends on the model. Quantum-state simulators can represent a photon-loss
 channel, classical wave simulators can model attenuation or absorption, and
 frequency-domain interferometer simulators such as difo model lossy optical transfer.
 
-² [Experimental scalar HG mode tools](spatial.md) cover field evaluation,
-propagation, waist mismatch, paraxial misalignment, one two-mirror cavity,
-sampled screens and weighted detector beats. [Parity gaps and matched
-benchmarks](spatial-parity.md). General optical-graph HOM support and
-polarization are still missing. A scalar Gaussian beam envelope is not a
-Gaussian **quantum-state** representation. The other classifications above
-are the paper's taxonomy, not an independent end-to-end feature audit.
+² [Scalar structured optics](spatial-parity.md): seeded HG lens trains,
+mismatch and misalignment operators, port-network carrier fields, mapped cavities,
+and weighted detection. Finesse comparisons cover specific fixtures, not a fully
+auto-traced general interferometer. This is not vectorial propagation.
+
+³ [Few-photon optics](fock.md): fixed photon-number sectors, passive evolution,
+photon counting, heralding, vacuum loss and independent Gaussian phase diffusion.
+The loss check includes quantum loss in this module and classical attenuation in
+the interferometer model. Coherent and squeezed vacuum sources have a finite-cutoff preparation API, but
+arbitrary in-circuit squeezing, general mixed-state propagation and an automated
+spatial-quantum circuit are not yet supported. Gaussian beam tracing does not
+constitute a Gaussian **quantum-state** representation.
+
+⁴ The frequency-domain JAX solver and prepared passive Fock evolution are
+differentiable. The spatial port-network and lens-tracing APIs are NumPy paths.
 
 The performance comparison measures difo, Differometor 0.0.5 and Finesse 3.0.2
 on matched interferometer workloads. It includes aLIGO and Voyager timings,

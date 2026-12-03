@@ -1,0 +1,8 @@
+{
+  "reference_commit": "f1020c5ba6f30bf7a47a87ea5169da759633add0",
+  "reference_version": "0.1.0",
+  "mach_zehnder_cases": 39,
+  "two_photon_pnr_max_abs_error": 3.3306690738754696e-16,
+  "loss_cases": 9,
+  "loss_pnr_max_abs_error": 2.7755575615628914e-16
+}

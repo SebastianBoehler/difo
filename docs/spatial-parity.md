@@ -15,6 +15,7 @@ or the carrier, sideband, and noise solvers.
 | Sampled amplitude, aperture, or phase screen | Available | Finesse complex matrix parity on a smooth amplitude + OPD screen; sharp edges require convergence checks |
 | Segmented detector beats | Available | Weighted HG overlap and an analytic split-detector check; not automatic RF detection |
 | Directed optical graph, including explicit mode conversion on any link | Partial | Six complex carrier port fields on a dual-recycled Michelson; matched and mirror-map HOM cavities checked separately |
+| Seeded thin-lens tracing | Matched cases | Independent x/y beam parameters and complex carrier fields at every plane in a Finesse lens train |
 | General automatic tracing and component conventions | Missing | Requires basis propagation and reflection-frame conventions throughout the graph |
 | HOM sidebands/noise, locks, RF segmented detectors; vector/polarization models | Missing | Separate verification required; no checkbox implied |
 
@@ -122,3 +123,22 @@ infer a basis through arbitrary coupled cavities and lenses, automatically
 translate arbitrary surface maps between port frames, account for odd-mode
 reflection frame flips, calculate modulation sidebands or quantum noise in
 the spatial basis, or solve vector/polarization models.
+
+
+### Seeded thin-lens tracing
+
+`difo.spatial_trace` traces x/y Gaussian q through an explicit train of
+free-space segments and ideal lenses, including distinct astigmatic focal
+lengths. It returns the beam parameters, mode phases and complex amplitudes
+at every plane. Its forward links can be passed to `PortNetwork`.
+
+Against Finesse 3.0.2, a train of three spaces, an astigmatic lens and an
+ordinary lens matched both q parameters and all 15 complex mode amplitudes
+at six planes. Maximum errors: **4.36e-16 m** in q and **4.62e-16 sqrt(W)**
+in field. This benchmark uses seeded, continuously matched bases with the
+fundamental Gouy phase factored out; it does not trace a branched or misaligned
+interferometer. [Verification receipt](profile/spatial-trace-m4max.json).
+
+```sh
+python scripts/bench_hom_trace.py
+```
