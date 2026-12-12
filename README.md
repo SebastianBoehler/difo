@@ -57,6 +57,27 @@ values, gradients = jax.vmap(loss)(jnp.stack([x0, 1.001 * x0]))
 
 ## Performance
 
+### Native CPU speedups
+
+On an Apple M4 Max, the native kernel on `main` ran a 100-frequency aLIGO strain sweep in
+**341 µs**, down from 1.143 ms. Times are medians from the same run on 12 December 2026.
+Batch times cover 128 designs.
+
+| Workload | aLIGO | Speedup | Voyager | Speedup |
+|---|---:|---:|---:|---:|
+| Forward | 1.143 → 0.341 ms | 3.35× | 2.269 → 0.755 ms | 3.00× |
+| Value and gradient | 1.054 → 0.721 ms | 1.46× | 2.025 → 1.313 ms | 1.54× |
+| Batch forward and loss | 24.17 → 16.40 ms | 1.47× | 47.11 → 32.51 ms | 1.45× |
+| Batch value and gradient | 53.75 → 29.85 ms | 1.80× | 92.43 → 52.38 ms | 1.76× |
+
+The two builds produced identical outputs and gradients in all ten validation cases.
+[Method and raw timings](https://github.com/SebastianBoehler/difo/blob/main/docs/native-sweeps.md)
+
+### Three-tool comparison (24 November 2026)
+
+This earlier benchmark predates the native CPU changes. Its batch evaluation figure
+uses the JAX engine.
+
 | | difo | differometor 0.0.5 | Finesse 3.0.2 |
 |---|---:|---:|---:|
 | Time to first result | 57.7 ms | 1.36 s | 639 ms |
