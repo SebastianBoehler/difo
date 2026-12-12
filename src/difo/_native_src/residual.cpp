@@ -28,17 +28,23 @@ struct Residual {
 
     explicit Residual(Cx rhs) : hi(rhs), lo{} {}
 
-    void add_scaled(Cx x, double a) {
-        const Cx product = a * x;
+    void add(Cx product, Cx remainder) {
         const Cx sum = hi + product;
         const Cx right = sum - hi;
-        const Cx remainder(product_error(a, x.real(), product.real()),
-                           product_error(a, x.imag(), product.imag()));
         lo += ((hi - (sum - right)) + (product - right)) + remainder;
         hi = sum;
     }
 
+    void add_scaled(Cx x, double a) {
+        const Cx p = a * x;
+        add(p, {product_error(a, x.real(), p.real()), product_error(a, x.imag(), p.imag())});
+    }
+
     void subtract(Cx a, Cx x) {
+        if (a == Cx(1)) {
+            add(-x, {});
+            return;
+        }
         add_scaled(x, -a.real());
         add_scaled(Cx(x.imag(), -x.real()), a.imag());
     }

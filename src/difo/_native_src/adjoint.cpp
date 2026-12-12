@@ -93,9 +93,14 @@ void Model::reverse(const State& state, Workspace& w, const Cx* ct_c, const Cx* 
     if (share_entries) {
         w.signal_const_ct.assign(signal_base.size(), {});
         w.noise_const_ct.assign(noise_base.size(), {});
-        signal_parameters(w.parameters, carriers[0], 0, cx);
-        signal_entries.fill_tapes(programs, w.parameters.data(), cx, w.signal_parts, true);
-        noise_entries.fill_tapes(programs, w.parameters.data(), cx, w.noise_parts, true);
+        // prepare_stream already populated both tapes for this design.
+        if (!stream) {
+            signal_parameters(w.parameters, carriers[0], 0, cx);
+            signal_entries.fill_tapes(programs, w.parameters.data(), cx, w.signal_parts);
+            noise_entries.fill_tapes(programs, w.parameters.data(), cx, w.noise_parts);
+        }
+        w.signal_parts.reset_adjoint();
+        w.noise_parts.reset_adjoint();
     }
     if (stream && nc_rows > 1) w.carrier_grad.assign(np, {});
     constexpr Cx derivative(0, 3.14159265358979323846 / 180);
@@ -117,9 +122,9 @@ void Model::reverse(const State& state, Workspace& w, const Cx* ct_c, const Cx* 
             reverse_signal(state, w, st, carrier, ct_sig + r, ct_noise + (nd ? r : 0), c_bar, sweep_rows);
         }
 
-        signal_parameters(w.parameters, carrier, r, cx);
+        if (!stream) signal_parameters(w.parameters, carrier, r, cx);
         w.grad_row.assign(np, {});
-        const EntrySubset subset = share_entries ? swept_entries : all_entries;
+        const EntrySubset subset = !share_entries ? all_entries : (stream ? streamed_entries : swept_entries);
         signal_entries.adjoint(programs, w.parameters.data(), cx, w.signal_ct, w.grad_row.data(), w.tape, subset,
                                &w.signal_parts);
         noise_entries.adjoint(programs, w.parameters.data(), cx, w.noise_ct, w.grad_row.data(), w.tape, subset,

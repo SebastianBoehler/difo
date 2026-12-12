@@ -156,3 +156,23 @@ def test_output_cotangents_match_directional_derivative(loss, carrier_points):
     high = loss(*(v + step * d for v, d in zip(outputs, directions)))[0]
     low = loss(*(v - step * d for v, d in zip(outputs, directions)))[0]
     np.testing.assert_allclose(analytic, (high - low) / (2 * step), rtol=1e-7, atol=1e-11)
+
+
+def test_grouped_frequency_gradients_match_independent_rows():
+    setup, pairs = difo.setups.aligo("space_modulation")
+    frequencies = np.array([43.0, 1700.0, 19.0, 43.0])
+    arrays, ports, *_ = difo.run_build_step(setup, [("f", "frequency")], frequencies, pairs)
+    x = np.asarray(difo.initial_parameters(arrays)).real
+    arrays.pop("optimized_parameters")
+    loss = difo.losses.MeanLogSensitivity(np.asarray(ports).ravel())
+    designs = np.stack((x, x * (1 - 1e-6)))
+
+    # A single frequency bypasses hoisting and computes every component independently.
+    sweep = arrays["signal_changing_values"]
+    rows = [
+        difo.value_and_grad(loss, designs, dict(arrays, signal_changing_values=sweep[:, i : i + 1]))
+        for i in range(len(frequencies))
+    ]
+    values, gradients = difo.value_and_grad(loss, designs, arrays)
+    np.testing.assert_allclose(values, np.mean([v for v, _ in rows], axis=0), rtol=1e-13)
+    np.testing.assert_allclose(gradients, np.mean([g for _, g in rows], axis=0), rtol=1e-10, atol=1e-10)

@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <map>
 
 namespace difo {
 Program::Program(const ProgramSpec& spec) : code(spec.code.copy()) {
@@ -27,6 +26,19 @@ namespace {
 #define DIFO_INLINE inline
 #endif
 
+// Dispatch frequent opcodes once per group so the inner loops specialize.
+template<class Apply>
+DIFO_INLINE void dispatch(Int op, Apply apply) {
+    switch (op) {
+    case mul: apply(mul); break;
+    case div: apply(div); break;
+    case exp: apply(exp); break;
+    case add: apply(add); break;
+    case input: apply(input); break;
+    default: apply(op);
+    }
+}
+
 DIFO_INLINE void step(const Instruction& ins, std::size_t i, const Int* inputs, const Cx* p,
                      const std::vector<unsigned char>& types, Cx* v) {
     const Int op = ins.op, l = ins.left, r = ins.right;
@@ -50,7 +62,11 @@ DIFO_INLINE void step(const Instruction& ins, std::size_t i, const Int* inputs, 
     case square: v[i] = c ? x * x : Cx(a * a); break;
     case cosine: v[i] = c ? std::cos(x) : Cx(std::cos(a)); break;
     case sine: v[i] = c ? std::sin(x) : Cx(std::sin(a)); break;
-    case exp: v[i] = c ? std::exp(x) : Cx(std::exp(a)); break;
+    case exp:
+        if (!c) v[i] = std::exp(a);
+        else if (a == 0 && std::isfinite(x.imag())) v[i] = std::polar(1.0, x.imag());
+        else v[i] = std::exp(x);
+        break;
     case sqrt: v[i] = c ? std::sqrt(x) : Cx(std::sqrt(a)); break;
     case conjugate: v[i] = c ? std::conj(x) : x; break;
     case cosh: v[i] = c ? std::cosh(x) : Cx(std::cosh(a)); break;
@@ -65,10 +81,10 @@ DIFO_INLINE void step(const Instruction& ins, std::size_t i, const Int* inputs, 
 // The reverse of step for instruction i with cotangent `seed`; accumulate(index, value) receives
 // the cotangents of its operands.
 template<class Accumulate>
-DIFO_INLINE void pull(const std::vector<Instruction>& code, std::size_t i, Cx seed, const Int* inputs,
+DIFO_INLINE void pull(Int op, const std::vector<Instruction>& code, std::size_t i, Cx seed, const Int* inputs,
                      Cx* p_bar, bool cx, const std::vector<unsigned char>& types, const Cx* v,
                      Accumulate&& accumulate) {
-    const Int op = code[i].op, l = code[i].left, r = code[i].right;
+    const Int l = code[i].left, r = code[i].right;
     if (op == input) {
         p_bar[inputs[l]] += cx ? seed : Cx(seed.real());
         return;
@@ -112,21 +128,20 @@ void Program::evaluate(const Int* inputs, const Cx* p, bool cx, Cx* v) const {
     for (std::size_t i = 0; i < code.size(); ++i) step(code[i], i, inputs, p, types, v);
 }
 
-void Program::evaluate(const Variant& part, const Int* inputs, const Cx* p, bool cx, Cx* v) const {
-    const auto& types = complex[cx];
-    for (Int i : part.list) step(code[i], i, inputs, p, types, v);
-}
-
-Variant Program::variant(std::uint32_t input_mask) const {
-    Variant part;
-    part.moves.assign(code.size(), 0);
-    for (std::size_t i = 0; i < code.size(); ++i) {
-        const auto& ins = code[i];
-        if (ins.op == input) part.moves[i] = ins.left < 32 && ((input_mask >> ins.left) & 1u);
-        else if (ins.op != literal) part.moves[i] = part.moves[ins.left] || (ins.right >= 0 && part.moves[ins.right]);
-        if (part.moves[i]) part.list.push_back(static_cast<Int>(i));
+void Entries::evaluate_groups(const std::vector<Program>& programs, const Cx* p, bool cx, Hoisted& h) const {
+    // Independent components share the instruction stream but keep separate tapes.
+    for (const auto& group : groups) {
+        const auto& fn = programs[group.program];
+        for (Int i : group.part.forward) {
+            auto apply = [&](Int op) {
+                auto ins = fn.code[i];
+                ins.op = op;
+                for (Int row : group.rows)
+                    step(ins, i, inputs.data() + row * width, p, fn.complex[cx], h.values.data() + tape_offset[row]);
+            };
+            dispatch(fn.code[i].op, apply);
+        }
     }
-    return part;
 }
 
 void Program::adjoint(const Int* inputs, const std::array<Cx, 4>& ct,
@@ -143,47 +158,39 @@ void Program::adjoint(const Int* inputs, const std::array<Cx, 4>& ct,
     };
     for (int k = 0; k < 4; ++k) if (selected[k]) accumulate(outputs[k], ct[k]);
     for (std::size_t i = code.size(); i-- > 0;)
-        if (tape.active[i]) pull(code, i, tape.seeds[i], inputs, p_bar, cx, types, v, accumulate);
+        if (tape.active[i]) pull(code[i].op, code, i, tape.seeds[i], inputs, p_bar, cx, types, v, accumulate);
 }
 
-void Program::adjoint(const Variant& part, const Int* inputs, const std::array<Cx, 4>& ct,
-                      const std::array<bool, 4>& selected, Cx* p_bar, bool cx, const Cx* v, Tape& tape,
-                      Cx* held, unsigned char* held_active) const {
-    const auto& types = complex[cx];
-    tape.seeds.resize(code.size());
-    tape.active.resize(code.size());
-    for (Int i : part.list) {
-        tape.seeds[i] = {};
-        tape.active[i] = 0;
-    }
-    auto accumulate = [&](Int index, Cx x) {
-        if (code[index].op == literal) return;
-        if (part.moves[index]) {
-            tape.seeds[index] += x;
-            tape.active[index] = 1;
-        } else {
-            held[index] += x;
-            held_active[index] = 1;
+void Entries::reverse_groups(const std::vector<Program>& programs, bool cx, Hoisted& h, Cx* p_bar) const {
+    // Every moving input was overwritten by the sweep. Only fixed operands
+    // receive derivatives, accumulated independently until adjoint_held.
+    for (const auto& group : groups) {
+        const auto& fn = programs[group.program];
+        const auto& part = group.part;
+        for (Int i : part.reverse) {
+            dispatch(fn.code[i].op, [&](Int op) {
+                for (Int row : group.rows) {
+                    const auto offset = tape_offset[row];
+                    auto* held = h.held.data() + offset;
+                    auto accumulate = [&](Int index, Cx x) {
+                        if (part.differentiable[index]) held[index] += x;
+                    };
+                    pull(op, fn.code, i, held[i], inputs.data() + row * width, p_bar, cx, fn.complex[cx],
+                         h.values.data() + offset, accumulate);
+                    held[i] = {};
+                }
+            });
         }
-    };
-    for (int k = 0; k < 4; ++k) if (selected[k]) accumulate(outputs[k], ct[k]);
-    for (std::size_t k = part.list.size(); k-- > 0;) {
-        const std::size_t i = part.list[k];
-        if (tape.active[i]) pull(code, i, tape.seeds[i], inputs, p_bar, cx, types, v, accumulate);
     }
 }
 
 void Program::adjoint_held(const Variant& part, const Int* inputs, Cx* p_bar, bool cx, const Cx* v,
-                           Cx* held, unsigned char* held_active) const {
-    const auto& types = complex[cx];
+                           Cx* held) const {
     auto accumulate = [&](Int index, Cx x) {
-        if (code[index].op != literal) {
-            held[index] += x;
-            held_active[index] = 1;
-        }
+        if (part.differentiable[index]) held[index] += x;
     };
-    for (std::size_t i = code.size(); i-- > 0;)
-        if (!part.moves[i] && held_active[i]) pull(code, i, held[i], inputs, p_bar, cx, types, v, accumulate);
+    for (Int i : part.fixed_reverse)
+        pull(code[i].op, code, i, held[i], inputs, p_bar, cx, complex[cx], v, accumulate);
 }
 
 Entries::Entries(const EntrySpec& spec) : inputs(spec.inputs.copy()), width(spec.width) {
@@ -197,33 +204,8 @@ Entries::Entries(const EntrySpec& spec) : inputs(spec.inputs.copy()), width(spec
     }
 }
 
-void Entries::hoist(const std::vector<Program>& programs, const std::vector<Int>& changing) {
-    if (width > 32) return;
-    std::map<std::pair<Int, std::uint32_t>, Int> known;
-    tape_offset.assign(evaluations.size(), -1);
-    variant.assign(evaluations.size(), -1);
-    for (std::size_t i = 0; i < evaluations.size(); ++i) {
-        if (!evaluations[i].swept) continue;
-        std::uint32_t mask = 0;
-        for (Int slot = 0; slot < width; ++slot)
-            if (std::find(changing.begin(), changing.end(), inputs[i * width + slot]) != changing.end())
-                mask |= 1u << slot;
-        const Int program = evaluations[i].program;
-        auto [where, added] = known.try_emplace({program, mask}, static_cast<Int>(variants.size()));
-        if (added) variants.push_back(programs[program].variant(mask));
-        variant[i] = where->second;
-        tape_offset[i] = static_cast<Int>(tape_size);
-        tape_size += programs[program].code.size();
-    }
-}
-
-void Entries::fill_tapes(const std::vector<Program>& programs, const Cx* p, bool cx, Hoisted& hoisted,
-                         bool for_adjoint) const {
+void Entries::fill_tapes(const std::vector<Program>& programs, const Cx* p, bool cx, Hoisted& hoisted) const {
     hoisted.values.resize(tape_size);
-    if (for_adjoint) {
-        hoisted.held.assign(tape_size, {});
-        hoisted.held_active.assign(tape_size, 0);
-    }
     for (std::size_t i = 0; i < variant.size(); ++i)
         if (variant[i] >= 0)
             programs[evaluations[i].program].evaluate(inputs.data() + i * width, p, cx,
@@ -233,7 +215,8 @@ void Entries::fill_tapes(const std::vector<Program>& programs, const Cx* p, bool
 void Entries::evaluate(const std::vector<Program>& programs, const Cx* p, bool cx,
                        Vec& values, Tape& tape, const Vec* constant, bool only_constant,
                        Hoisted* hoisted) const {
-    const bool parts = hoisted && constant && !variant.empty();
+    const bool parts = hoisted && constant && !groups.empty();
+    if (parts) evaluate_groups(programs, p, cx, *hoisted);
     for (std::size_t i = 0; i < evaluations.size(); ++i) {
         const auto [program, first, count, swept] = evaluations[i];
         if (only_constant && swept) continue;
@@ -241,9 +224,7 @@ void Entries::evaluate(const std::vector<Program>& programs, const Cx* p, bool c
         const Int* args = inputs.data() + i * width;
         const Cx* v = nullptr;
         if (swept && parts) {
-            Cx* row = hoisted->values.data() + tape_offset[i];
-            fn.evaluate(variants[variant[i]], args, p, cx, row);
-            v = row;
+            v = hoisted->values.data() + tape_offset[i];
         } else if (swept || !constant) {
             fn.evaluate(args, p, cx, tape);
             v = tape.values.data();
@@ -258,10 +239,13 @@ void Entries::evaluate(const std::vector<Program>& programs, const Cx* p, bool c
 void Entries::adjoint(const std::vector<Program>& programs, const Cx* p, bool cx,
                       const Vec& ct, Cx* p_bar, Tape& tape,
                       EntrySubset subset, Hoisted* hoisted) const {
-    const bool parts = hoisted && subset == swept_entries && !variant.empty();
+    const bool swept_only = subset == swept_entries || subset == streamed_entries;
+    const bool parts = hoisted && swept_only && !groups.empty();
+    // Streamed reverse immediately follows run_signal on this same row.
+    if (parts && subset == swept_entries) evaluate_groups(programs, p, cx, *hoisted);
     for (std::size_t i = 0; i < evaluations.size(); ++i) {
         const auto [program, first, count, swept] = evaluations[i];
-        if ((subset == constant_entries && swept) || (subset == swept_entries && !swept)) continue;
+        if ((subset == constant_entries && swept) || (swept_only && !swept)) continue;
         const auto* args = inputs.data() + i * width;
         const auto& fn = programs[program];
         std::array<Cx, 4> seeds{};
@@ -272,24 +256,23 @@ void Entries::adjoint(const std::vector<Program>& programs, const Cx* p, bool cx
             selected[output] = true;
         }
         if (parts) {
-            const auto& part = variants[variant[i]];
-            Cx* row = hoisted->values.data() + tape_offset[i];
-            fn.evaluate(part, args, p, cx, row);
-            fn.adjoint(part, args, seeds, selected, p_bar, cx, row, tape,
-                       hoisted->held.data() + tape_offset[i], hoisted->held_active.data() + tape_offset[i]);
+            const auto& part = groups[variant[i]].part;
+            auto* held = hoisted->held.data() + tape_offset[i];
+            for (Int k = 0; k < 4; ++k)
+                if (selected[k] && part.differentiable[fn.outputs[k]]) held[fn.outputs[k]] += seeds[k];
         } else {
             fn.evaluate(args, p, cx, tape);
             fn.adjoint(args, seeds, selected, p_bar, cx, tape);
         }
     }
+    if (parts) reverse_groups(programs, cx, *hoisted, p_bar);
 }
 
 void Entries::adjoint_held(const std::vector<Program>& programs, bool cx, Cx* p_bar, Hoisted& hoisted) const {
     for (std::size_t i = 0; i < variant.size(); ++i)
         if (variant[i] >= 0)
             programs[evaluations[i].program].adjoint_held(
-                variants[variant[i]], inputs.data() + i * width, p_bar, cx,
-                hoisted.values.data() + tape_offset[i], hoisted.held.data() + tape_offset[i],
-                hoisted.held_active.data() + tape_offset[i]);
+                groups[variant[i]].part, inputs.data() + i * width, p_bar, cx,
+                hoisted.values.data() + tape_offset[i], hoisted.held.data() + tape_offset[i]);
 }
 }

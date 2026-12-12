@@ -126,8 +126,13 @@ void SparseLU::factor(const Pattern& p, Factor& f, Vec& matrix) const {
             require_factor(f.dense, n, matrix);
             return;
         }
-        Cx inv = f.inverse_diagonal[k] = 1.0 / pivot;
-        for (const auto& edge : step.lower) f.values[edge.slot] = product(f.values[edge.slot], inv);
+        // Most optical equations have an untouched unit diagonal.
+        if (pivot == Cx(1)) {
+            f.inverse_diagonal[k] = Cx(1);
+        } else {
+            const Cx inv = f.inverse_diagonal[k] = 1.0 / pivot;
+            for (const auto& edge : step.lower) f.values[edge.slot] = product(f.values[edge.slot], inv);
+        }
         for (const auto& update : step.updates)
             f.values[update.slot] -= product(f.values[update.lower], f.values[update.upper]);
     }
@@ -146,7 +151,8 @@ void SparseLU::triangular(const Factor& f, const Cx* b, Cx* x, Cx* work, Trans t
     const bool tr = trans != normal, conj = trans == hermitian;
     for (Int k = 0; k < n; ++k) work[k] = conj ? std::conj(b[order[k]]) : b[order[k]];
     for (Int k = 0; k < root; ++k) {
-        const Cx v = tr ? (work[k] = product(work[k], f.inverse_diagonal[k])) : work[k];
+        if (tr && f.inverse_diagonal[k] != Cx(1)) work[k] = product(work[k], f.inverse_diagonal[k]);
+        const Cx v = work[k];
         for (const auto& edge : tr ? steps[k].upper : steps[k].lower)
             work[edge.index] -= product(f.values[edge.slot], v);
     }
@@ -155,7 +161,7 @@ void SparseLU::triangular(const Factor& f, const Cx* b, Cx* x, Cx* work, Trans t
         Cx v = work[k];
         for (const auto& edge : tr ? steps[k].lower : steps[k].upper)
             v -= product(f.values[edge.slot], work[edge.index]);
-        work[k] = tr ? v : product(v, f.inverse_diagonal[k]);
+        work[k] = tr || f.inverse_diagonal[k] == Cx(1) ? v : product(v, f.inverse_diagonal[k]);
     }
     for (Int k = 0; k < n; ++k) x[order[k]] = conj ? std::conj(work[k]) : work[k];
 }
