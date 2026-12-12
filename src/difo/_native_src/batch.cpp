@@ -9,7 +9,7 @@ namespace {
 // Keep only the most recent batch, with an equal memory allowance per worker.
 constexpr std::size_t cache_budget = 128 * 1024 * 1024;
 constexpr std::size_t sweep_budget = 32 * 1024 * 1024;
-constexpr std::size_t sweep_work_per_worker = 2 * 1024 * 1024;
+constexpr std::size_t sweep_work_per_worker = 256 * 1024;
 }
 
 void Model::forward(int batch, bool cx, const Cx* p, Cx* carrier, Cx* signal, double* noise,
@@ -20,8 +20,10 @@ void Model::forward(int batch, bool cx, const Cx* p, Cx* carrier, Cx* signal, do
         // Small sweeps take less CPU time in one lane. Each extra lane pays
         // for dispatch, carrier factorization and invariant entry setup.
         const auto work = sweep_size / sweep_work_per_worker;
+        // Forward rows are independent. Gradient sweeps keep their reduction order.
+        const int lanes = std::clamp(sweep_rows / 20, 1, 5);
         const int workers = bounded && !retain && work > 1
-            ? static_cast<int>(std::min<std::size_t>(sweep_workers(), work)) : 1;
+            ? batch_workers(static_cast<int>(std::min<std::size_t>(lanes, work))) : 1;
         if (bounded && (sweep_size > sweep_budget || workers > 1)) {
             stream_single(p, cx, carrier, signal, noise, workers);
         } else {
@@ -35,13 +37,15 @@ void Model::forward(int batch, bool cx, const Cx* p, Cx* carrier, Cx* signal, do
     const bool streaming = bounded && sweep_size > sweep_budget / workers;
     auto cache = retain || workers > 1 ? take_cached_batch(batch, workers) : CachedBatch{};
     if (retain && !streaming) cache.slices.resize(workers);
+    BatchRows rows;
     run_workers(workers, [&](int index) {
         auto& lane = workers == 1 ? single : cache.lanes[index];
-        const std::size_t start = std::size_t(batch) * index / workers;
-        const std::size_t end = std::size_t(batch) * (index + 1) / workers;
+        // Retained slices must keep the same partition as backward().
+        const std::size_t start = retain ? std::size_t(batch) * index / workers : 0;
+        const std::size_t end = retain ? std::size_t(batch) * (index + 1) / workers : batch;
         auto* slice = retain && !streaming ? &cache.slices[index] : nullptr;
         auto budget = (bounded ? sweep_budget : cache_budget) / workers;
-        for (std::size_t i = start; i < end; ++i) {
+        for (auto i = retain ? start : rows.claim(); i < end; i = retain ? i + 1 : rows.claim()) {
             if (streaming) {
                 stream(lane, p + i * np, cx, carrier + i * nc * nc_rows,
                        signal + i * ns * sweep_rows, noise + i * nd * sweep_rows, 0, sweep_rows);

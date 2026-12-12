@@ -176,3 +176,29 @@ def test_grouped_frequency_gradients_match_independent_rows():
     values, gradients = difo.value_and_grad(loss, designs, arrays)
     np.testing.assert_allclose(values, np.mean([v for v, _ in rows], axis=0), rtol=1e-13)
     np.testing.assert_allclose(gradients, np.mean([g for _, g in rows], axis=0), rtol=1e-10, atol=1e-10)
+
+
+def test_parallel_sweeps_and_uneven_batches_preserve_design_order(monkeypatch):
+    from difo import _hardware
+
+    setup, pairs = difo.setups.aligo("space_modulation")
+    frequencies = np.geomspace(5.0, 5000.0, 103)
+    arrays, ports, *_ = difo.run_build_step(setup, [("f", "frequency")], frequencies, pairs)
+    x = np.asarray(difo.initial_parameters(arrays)).real
+    arrays.pop("optimized_parameters")
+    designs = x * np.linspace(0.99999, 1.0, 13)[:, None]
+    loss = difo.losses.MeanLogSensitivity(np.asarray(ports).ravel())
+
+    monkeypatch.setattr(_hardware, "threads", lambda: 1)
+    expected = difo.simulate_batch(designs, arrays)
+    values, gradients = difo.value_and_grad(loss, designs, arrays)
+
+    monkeypatch.setattr(_hardware, "threads", lambda: 5)
+    for i in [3, 3, 8]:
+        for actual, reference in zip(difo.simulate(designs[i], **arrays), expected, strict=True):
+            np.testing.assert_array_equal(actual, reference[i])
+    for actual, reference in zip(difo.simulate_batch(designs[::-1], arrays), expected, strict=True):
+        np.testing.assert_array_equal(actual, reference[::-1])
+    v, g = difo.value_and_grad(loss, designs[::-1], arrays)
+    np.testing.assert_array_equal(v, values[::-1])
+    np.testing.assert_array_equal(g, gradients[::-1])

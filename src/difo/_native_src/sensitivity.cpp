@@ -67,11 +67,10 @@ void Model::sensitivity(int batch, bool cx, const Cx* p, Int first, Int second, 
     }
     const int workers = batch_workers(batch);
     auto cache = workers > 1 ? take_cached_batch(batch, workers) : CachedBatch{};
+    BatchRows rows;
     run_workers(workers, [&](int index) {
         auto& lane = workers == 1 ? single : cache.lanes[index];
-        const std::size_t start = std::size_t(batch) * index / workers;
-        const std::size_t end = std::size_t(batch) * (index + 1) / workers;
-        for (std::size_t i = start; i < end; ++i) {
+        for (auto i = rows.claim(); i < std::size_t(batch); i = rows.claim()) {
             const Cx* row = p + i * np;
             values[i] = run_sensitivity(lane, row, cx, {first, second, detector, 0, sweep_rows},
                                         gradients + i * np) / sweep_rows;
