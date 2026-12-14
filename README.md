@@ -2,11 +2,22 @@
   <img src="https://raw.githubusercontent.com/SebastianBoehler/difo/main/docs/assets/banner.svg" alt="difo: differentiable interferometer simulation" width="100%">
 </p>
 
-**difo** is a fast, differentiable frequency-domain simulator for laser interferometers. It
-computes the carrier fields, signal transfer functions and quantum noise of detectors such as
-Advanced LIGO and LIGO Voyager, composes with `jax.jit`, `jax.grad` and `jax.vmap`, and solves
-on the CPU with a native C++ kernel or on a GPU. Its optical model is checked against
-[Finesse 3](https://finesse.ifosim.org).
+A differentiable frequency-domain simulator for laser interferometers. Compute carrier fields,
+signal transfer functions and quantum noise, then differentiate a design objective with respect
+to the optical parameters. Start with an Advanced LIGO or Voyager model, or build your own.
+
+[Quickstart](#quickstart) · [Benchmarks](#performance) · [Validation](docs/accuracy.md) · [How it works](#how-it-works) · [Citation](#citing)
+
+## One aLIGO sweep
+
+On an Apple M4 Max, a warm **100-frequency aLIGO strain sweep took 0.948 ms in difo
+and 10.2 ms in Finesse 3.0.2** in the [November three-tool benchmark](docs/benchmarks.md).
+That measures repeated evaluations after setup, not startup. In a separate
+[nine-frequency accuracy check](docs/accuracy.md#results) on the aLIGO strain model, the
+largest relative difference in quantum-noise-limited sensitivity was **3 × 10⁻¹¹**
+against Finesse's matrices solved in extended precision.
+
+[Benchmark method and reproduction](docs/benchmarks.md#reproduce)
 
 ## Install
 
@@ -59,9 +70,10 @@ values, gradients = jax.vmap(loss)(jnp.stack([x0, 1.001 * x0]))
 
 ### Native CPU speedups
 
-On an Apple M4 Max, the native kernel on `main` ran a 100-frequency aLIGO strain sweep in
-**341 µs**, down from 1.143 ms. Times are medians from the same run on 12 December 2026.
-Batch times cover 128 designs.
+On an Apple M4 Max, native build `2d13506` ran a 100-frequency aLIGO strain sweep in
+**341 µs**, down from 1.143 ms on `6267518`. These are median wall times from the same
+12 December 2026 run. Batch times cover 128 designs. This compares two difo builds,
+not difo against Finesse.
 
 | Workload | aLIGO | Speedup | Voyager | Speedup |
 |---|---:|---:|---:|---:|
@@ -90,6 +102,18 @@ uses the JAX engine.
 | Gradient error vs. extended precision | 7e-16 | 2e-10 | 7e-1 |
 
 aLIGO strain on an Apple M4 Max CPU. Timing uses 100 frequencies and batches of 128. Accuracy uses nine frequencies. Finesse gradients use forward differences. [Full benchmarks](https://github.com/SebastianBoehler/difo/blob/main/docs/benchmarks.md) · [Engine accuracy](https://github.com/SebastianBoehler/difo/blob/main/docs/accuracy.md#solver-accuracy-of-every-engine)
+
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
+  <img src="docs/assets/architecture.svg" alt="An optical setup is built into system arrays. A solver computes carrier fields, signal and noise; the adjoint computes gradients." width="100%">
+</picture>
+
+Build the optical graph once, then reuse the system layout as frequencies or design parameters
+change. The native C++ solver handles CPU runs; the JAX engine supports GPU runs and higher
+derivatives. The reverse pass reuses the factors from the forward solve.
+[Solver and engine details](docs/method.md)
 
 ## Features
 
