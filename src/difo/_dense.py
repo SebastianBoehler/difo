@@ -110,6 +110,10 @@ def update(
     tracing, which keeps the function jittable as long as the list is stable.
     """
     function_inputs = parameters[function_input_indices]
+    # lax.switch traces every component, including the four-input oscillator
+    # even when this table contains only three-input carrier updates.
+    if function_inputs.shape[-1] < 4:
+        function_inputs = jnp.pad(function_inputs, ((0, 0), (0, 4 - function_inputs.shape[-1])))
     output_matrix = vmap(lambda i, x: lax.switch(i, FUNCTIONS, x))(function_indices, function_inputs)
     outputs = output_matrix[output_indices[0], output_indices[1]]
     return matrix.at[matrix_indices[0], matrix_indices[1]].set(outputs)

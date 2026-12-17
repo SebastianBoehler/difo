@@ -264,7 +264,7 @@ def update_setup(
         # Convert to a Python float for storage in the setup object.
         value = float(bounding_function(parameters[index], bounds[:, index]))
 
-        if isinstance(optimization_pair[0], list):
+        if isinstance(optimization_pair[0], (list, tuple)):
             # A list of (component_name, property_name) pairs.
             for component_name, property_name in optimization_pair:  # type: ignore[misc]
                 set_value(component_name, property_name, value, setup)

@@ -142,7 +142,7 @@ def refine(solve, residual, b, iterations, *, tolerance=EPS, stall=0.5, predict=
         size = np.abs(hi)
         smallest = FLOOR * np.max(size, axis=-1, keepdims=True)
         moved = np.abs(d)
-        ratio = np.where(moved > smallest, moved / np.maximum(size, smallest), 0.0)
+        ratio = np.divide(moved, np.maximum(size, smallest), out=np.zeros_like(moved), where=moved > smallest)
         change = float(ratio.max()) if ratio.size else 0.0
         hi, lo = dd_add(hi, lo, d)
         if change <= tolerance or (predict and change * change <= tolerance * previous):

@@ -21,7 +21,6 @@ This module defines:
 
 - Utilities:
   - constrain_inter_grid_cell_spaces (parameter tying for UIFO grids)
-  - differometor_to_finesse (export to Finesse text format)
 
 Design notes
 ------------
@@ -54,7 +53,6 @@ from .components import DEFAULT_PROPERTIES
 NodeName = str
 EdgeKey = Tuple[NodeName, NodeName]          # internal representation
 EdgeName = str                               # external "source_target" representation
-PropertyName = str
 
 # (component_identifier, property_name)
 ParameterPair = Tuple[str, str]
@@ -345,6 +343,13 @@ class Setup:
                 f"but received {list(properties.keys())}."
             )
 
+        if component == "oscillator":
+            for key, value in properties.items():
+                if isinstance(value, tuple):
+                    continue
+                if not np.isfinite(value) or value < 0 or (key == "mass" and value == 0):
+                    raise ValueError("oscillator requires positive mass and nonnegative resonance and damping")
+
         # Add optimizable parameters for regular components
         if component not in ["signal", "frequency"]:
             if not_optimizable is not True:
@@ -366,7 +371,7 @@ class Setup:
                 suffix = target.split("_")[-1]
 
                 # Edge targets: accept "src_tgt" where suffix is not "amplitude" or "frequency"
-                if suffix not in ["amplitude", "frequency"]:
+                if suffix not in ["amplitude", "frequency"] and not (component == "signal" and suffix == "force" and tuple(target.split("_", 1)) not in self._edges):
                     try:
                         self.edges[target]  # validate edge exists
                     except KeyError as exc:

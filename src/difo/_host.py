@@ -203,10 +203,11 @@ class Front:
     """Parameter insertion and linking for one set of build arrays, with their transposes."""
 
     def __init__(self, a):
-        from .build import LINKING_FUNCTIONS
+        from .build import _IDENTITY_LINK, LINKING_FUNCTIONS
 
         with _entries.host_analysis():  # plans without a JAX trace
             self.context = _fused.Context(a)
+        self.complex_sweep = self.context.complex_sweep
         self.base = np.asarray(a["parameters"]).astype(np.complex128)[0]
         self.opi = np.asarray(a["optimized_parameter_indices"]).ravel()
         self.ovi = np.asarray(a["optimized_value_indices"]).ravel()
@@ -216,13 +217,16 @@ class Front:
         indices = np.asarray(a["linking_function_indices"]).ravel()
         # ``lax.switch`` clamps the function index.
         indices = np.clip(indices, 0, max(len(LINKING_FUNCTIONS) - 1, 0))
+        if indices.size == 1 and LINKING_FUNCTIONS[indices[0]] is _IDENTITY_LINK and np.array_equal(self.li, self.itl):
+            self.li = self.li[:0]
+            indices = indices[:0]
         self.links = tuple(_Link(LINKING_FUNCTIONS[g], np.flatnonzero(indices == g)) for g in np.unique(indices))
 
     def row(self, x):
         """The complete parameter row for optimized values ``x``, and the linking state."""
         x = np.asarray(x)
         check_parameters(x, self.size)
-        row = np.broadcast_to(self.base, x.shape[:-1] + self.base.shape).copy()
+        row = self.base.copy() if x.ndim == 1 else np.broadcast_to(self.base, x.shape[:-1] + self.base.shape).copy()
         row[..., self.opi] = x[..., self.ovi]
         states = []
         if self.li.size:
@@ -256,20 +260,21 @@ def _key(arrays):
     return tuple(id(arrays[name]) for name in sorted(arrays))
 
 
-def applicable(arrays, *, native_only=False) -> bool:
+def applicable(arrays, *, native_only=False, key=None) -> bool:
     """Whether the host engine solves these build arrays (see ``_fused.applicable``)."""
-    hit = _FRONTS.get(_key(arrays))
+    hit = _FRONTS.get(_key(arrays) if key is None else key)
     if hit is not None:
         return hit[0] is not None and (not native_only or hit[0].context._native is not None)
     return _fused.applicable(arrays, native_only=native_only)
 
 
-def front(arrays) -> Front:
+def front(arrays, *, key=None) -> Front:
     """The plans of these build arrays, cached by the identity of the array objects.
 
     Raises ``Unsupported`` when the plans cannot be made, for example for a component
     function that the host backends cannot evaluate; the failure is cached as well."""
-    key = _key(arrays)
+    if key is None:
+        key = _key(arrays)
     hit = _FRONTS.get(key)
     if hit is None:
         try:
@@ -321,14 +326,14 @@ def _solve_row(solve, row, real):
     return solve(row), row
 
 
-def simulate(x, arrays):
+def simulate(x, arrays, plan=None):
     """``(carrier.T, signal.T, noise)`` as NumPy arrays for optimized values ``x``.
 
     ``arrays`` is the dict of ``run_build_step`` without ``optimized_parameters``. The same
     dict (the same array objects) reuses its plans on later calls."""
-    f = front(arrays)
+    f = plan if plan is not None else front(arrays)
     row, _ = f.row(x)
-    return _outputs(_forward(f.context, row, True)[0])
+    return _outputs(_forward(f.context, row, not f.complex_sweep)[0])
 
 
 def simulate_with_pullback(x, arrays):
@@ -339,7 +344,7 @@ def simulate_with_pullback(x, arrays):
     row, states = f.row(x)
     ctx = f.context
     # A real ``x`` only reads the real part of the row's cotangent.
-    (carrier, signal, noise), row = _forward(ctx, row, not np.iscomplexobj(x), retain=True)
+    (carrier, signal, noise), row = _forward(ctx, row, (not np.iscomplexobj(x)) and (not f.complex_sweep), retain=True)
 
     def pullback(cotangents):
         carrier_bar, signal_bar, noise_bar = cotangents

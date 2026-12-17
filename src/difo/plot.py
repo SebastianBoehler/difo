@@ -37,12 +37,15 @@ from dataclasses import dataclass, field
 class _Plotly:
     # difo: Plotly is optional and imported when a figure is made
     def __getattr__(self, name):
-        try:
-            import plotly.graph_objects as module
-        except ImportError as exc:
-            raise ImportError(
-                "visualize_setup needs Plotly: pip install plotly (or difo[plot])"
-            ) from exc
+        module = self.__dict__.get("_module")
+        if module is None:
+            try:
+                import plotly.graph_objects as module
+            except ImportError as exc:
+                raise ImportError(
+                    "visualize_setup needs Plotly: pip install plotly (or difo[plot])"
+                ) from exc
+            self.__dict__["_module"] = module
         return getattr(module, name)
 
 

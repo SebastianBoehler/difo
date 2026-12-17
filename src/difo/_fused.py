@@ -158,6 +158,7 @@ class Context:
             self._native = _native.Context(a)
             self.nc, self.R, self.D = self._native.nc, self._native.R, self._native.D
             self.carrier_rows = self._native.carrier_rows
+            self.complex_sweep = self._native.complex_sweep
             return
 
         n_sig = self.ns
@@ -166,6 +167,7 @@ class Context:
         self.sci = np.asarray(a["signal_changing_parameter_indices"])
         self.scv = np.asarray(a["signal_changing_values"]).T  # (R, SCP)
         self.R = self.scv.shape[0]
+        self.complex_sweep = bool(np.any(np.imag(self.ccv) != 0) or np.any(np.imag(self.scv) != 0))
 
         cm = np.asarray(a["carrier_matrix"]).astype(np.complex128)
         self.cm = cm
@@ -236,6 +238,8 @@ class Context:
             return self._last[1]
         st = {}
         pc = p0[None].copy()
+        if self.complex_sweep and not np.iscomplexobj(pc):
+            pc = pc.astype(np.complex128)
         pc[0, self.cci] = self.ccv if np.iscomplexobj(pc) else self.ccv.real
         ac = self.cm.copy()
         ac[self.car.rows, self.car.cols] = self.car.eval(pc)[0]
@@ -243,7 +247,7 @@ class Context:
         c = self._carrier_solve(A, b)
 
         ps = np.repeat(pc, self.R, axis=0)
-        ps[:, self.sci] = self.scv
+        ps[:, self.sci] = self.scv if np.iscomplexobj(ps) else self.scv.real
         v = np.broadcast_to(self.s_base, (self.R, self.s_base.size)).copy()
         v[:, self.s_entry] = self.sig.eval(ps)
         vpre = v[:, self.p_slot].copy()
@@ -297,7 +301,7 @@ class Context:
         if self._native is not None:
             return self._native.forward(p0)
         st = self._run(p0)
-        return st["c"][:, None], st["sig"].T.copy(), st["noise"]
+        return st["c"][:, None].copy(), st["sig"].T.copy(), st["noise"].copy()
 
     # ------------------------------------------------------------------ reverse
     def backward(self, p0, ct_c, ct_sig, ct_noise):

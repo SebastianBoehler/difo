@@ -56,39 +56,22 @@ SOURCES = ("laser", "squeezer")
 READOUTS = ("detector", "qnoised")
 H_PLANCK = 6.626_070_15e-34
 
+
 # --------------------------------------------------------------------------------------
 # Extended-precision solves (Ogita-Rump-Oishi Dot2 residual, as scripts/truth.py)
 # --------------------------------------------------------------------------------------
-_SPLIT = 134217729.0  # 2^27 + 1
-
-
-def _two_sum(a, b):
-    s = a + b
-    z = s - a
-    return s, (a - (s - z)) + (b - z)
-
-
-def _two_prod(a, b):
-    p = a * b
-    ah = _SPLIT * a
-    ah = ah - (ah - a)
-    al = a - ah
-    bh = _SPLIT * b
-    bh = bh - (bh - b)
-    bl = b - bh
-    return p, al * bl - (((p - ah * bh) - al * bh) - ah * bl)
-
-
 def _dd_residual_real(A, b, x):
     """b - A @ x for real A (N, M), b (N,), x (M,), accumulated in double-double."""
+    from ._compensated import two_prod, two_sum
+
     s, c = b.copy(), np.zeros_like(b)
     for j in np.nonzero(x)[0]:
         column = A[:, j]
         rows = np.nonzero(column)[0]
         if not len(rows):
             continue
-        p, e = _two_prod(-column[rows], np.full(len(rows), x[j]))
-        t, f = _two_sum(s[rows], p)
+        p, e = two_prod(-column[rows], np.full(len(rows), x[j]))
+        t, f = two_sum(s[rows], p)
         s[rows] = t
         c[rows] += f + e
     return s + c
@@ -197,6 +180,13 @@ def to_finesse(setup) -> Translation:
 
     for name, data in nodes.items():
         kind = data["component"]
+        if kind == "oscillator" or (
+            kind == "signal"
+            and data["target"].endswith("_force")
+            and data["target"][:-6] in nodes
+            and nodes[data["target"][:-6]]["component"] in ("free_mass", "oscillator")
+        ):
+            raise ValueError(f"unsupported Finesse mechanical component {name!r}")
         if kind == "laser":
             elements[name] = C.Laser(_name(name), P=value(name, "power"), phase=value(name, "phase"))
         elif kind == "squeezer":

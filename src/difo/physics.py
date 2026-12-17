@@ -248,6 +248,10 @@ def _link_multiples(a, f_index, multiples, added):
 
 
 def _to_numpy(value):
+    from ._sparse_build import SparseBase
+
+    if isinstance(value, SparseBase):
+        return value
     if isinstance(value, tuple):
         return tuple(np.asarray(v) for v in value)
     return np.asarray(value)

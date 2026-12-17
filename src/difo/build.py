@@ -69,6 +69,8 @@ from .components import (
     laser_frequency_modulation,
     laser_frequency_modulation_lower,
     susceptibility,
+    oscillator_susceptibility,
+    force_drive,
     force_calculation_left,
     force_calculation_right,
     surface,
@@ -83,8 +85,10 @@ from .components import (
 # ---------------------------------------------------------------------
 
 from ._compat import Registry as _Registry
+from ._compat import _placeholder as _is_placeholder
 
 LINKING_FUNCTIONS = _Registry()  # difo: one list with an imported differometor package
+_IDENTITY_LINK = lambda x: x  # noqa: E731
 """
 Global registry of parameter-linking functions.
 
@@ -418,7 +422,7 @@ def parameter_linking(
             linked_names.append(new_parameter[0])
 
 
-def build(setup: Setup):
+def build(setup: Setup, *, sparse=False):
     """
     Build carrier, signal, and noise matrices plus update instructions from a setup graph.
 
@@ -476,6 +480,7 @@ def build(setup: Setup):
     used_ports = set([])
     quantum_detector_number = 0
     free_masses = []
+    force_targets = {}
     signal_frequency_position = 0
     surfaces_to_refractive_index_parameter_position = defaultdict(dict)
     port_to_index = {}
@@ -636,17 +641,34 @@ def build(setup: Setup):
         if data["component"] == "signal":
             signal_components.append(node)
             matrix_positions[node] = signal_size
+            target = data["target"]
             try:
-                target_component = setup.nodes[data["target"]]["component"]
-                if target_component == "laser":
-                    laser_to_signals[data["target"]].append(node)
+                target_component = setup.nodes[target]["component"]
             except KeyError:
-                # Target is a space (spaces are edges, not nodes).
-                space_to_signals[data["target"]].append(node)
+                try:
+                    setup.edges[target]
+                except (KeyError, ValueError):
+                    raise ValueError(f"signal {node!r} targets unknown node or space {target!r}.")
+                space_to_signals[target].append(node)
+            else:
+                if target_component in ("free_mass", "oscillator") and data.get("target_property") == "force":
+                    force_targets[node] = target
+                elif target_component != "laser":
+                    raise ValueError(
+                        f"signal {node!r} has unsupported target {target!r} ({target_component}); "
+                        "expected a laser modulation, suspension force or a space edge."
+                    )
+                elif data.get("target_property") not in ("amplitude", "frequency"):
+                    raise ValueError(
+                        f"signal {node!r} targeting laser {target!r} requires a valid target_property "
+                        "('amplitude' or 'frequency')."
+                    )
+                else:
+                    laser_to_signals[target].append(node)
             signal_size += 1
 
         # Free mass introduces two signal degrees of freedom (force and displacement).
-        if data["component"] == "free_mass":
+        if data["component"] in ("free_mass", "oscillator"):
             signal_components.append(node)
             matrix_positions[node] = signal_size
             signal_size += 2
@@ -662,19 +684,21 @@ def build(setup: Setup):
     detectors = {}
 
     # Carrier matrix: identity on the left block, with a separate right-hand-side column.
-    carrier_matrix = np.zeros((system_size, system_size + 1), dtype=complex)
-    carrier_matrix[:, :system_size] = np.eye(system_size, dtype=complex)
+    if sparse:
+        from ._sparse_build import Carrier
+        carrier_matrix = Carrier(system_size)
+    else:
+        carrier_matrix = np.eye(system_size, system_size + 1, dtype=complex)
 
     # Ensure signal_size is at least 1 to avoid conditional logic later.
     if signal_size == 0:
         signal_size = 1
 
     # Signal matrix includes two carrier-sized blocks plus appended signal block, plus a right-hand-side column.
-    signal_matrix = np.zeros((system_size * 2 + signal_size, system_size * 2 + signal_size + 1), dtype=complex)
-    signal_matrix[:, : system_size * 2 + signal_size] = np.eye(system_size * 2 + signal_size, dtype=complex)
-
-    # Noise matrix has the same shape as the signal matrix without the right-hand side.
-    noise_matrix = np.zeros(signal_matrix[:, :-1].shape)
+    if not sparse:
+        ns = system_size * 2 + signal_size
+        signal_matrix = np.eye(ns, ns + 1, dtype=complex)
+        noise_matrix = np.zeros((ns, ns))
     noise_detectors = {}
 
     # Selection vectors map fields to detector readouts for quantum noise calculations.
@@ -708,15 +732,20 @@ def build(setup: Setup):
             )
             parameter_names += [f"{node}_amplitude", f"{node}_phase"]
 
-            # Signal acts as a right-hand-side injection into the explicit signal block.
+            rows, cols, source = [system_size * 2 + signal_index], [-1], signal_function
+            if node in force_targets:
+                rows.append(system_size * 2 + matrix_positions[force_targets[node]])
+                cols.append(rows[0])
+                source = force_drive
             set_instructions(
                 signal_instructions,
                 node,
                 function_input_indices=np.array([[len(parameters) - 2, len(parameters) - 1]]),
-                output_column_indices=np.array([0]),
-                system_matrix_row_indices=np.array([system_size * 2 + signal_index]),
-                system_matrix_column_indices=np.array([-1]),
-                function_indices=[FUNCTIONS.index(signal_function)],
+                output_column_indices=np.arange(len(rows)),
+                output_row_indices=np.zeros(len(rows), dtype=int),
+                system_matrix_row_indices=np.array(rows),
+                system_matrix_column_indices=np.array(cols),
+                function_indices=[FUNCTIONS.index(source)],
             )
 
         # -----------------------------
@@ -1098,17 +1127,18 @@ def build(setup: Setup):
         except KeyError:
             raise ValueError("Free mass has to be connected to either a mirror or a beamsplitter.")
 
+        if target_component not in ("mirror", "beamsplitter"):
+            raise ValueError("suspension requires a mirror or beamsplitter target")
+        oscillator = data["component"] == "oscillator"
+        fields = ("mass", "resonance", "damping") if oscillator else ("mass",)
+        first = len(parameters)
+        parameter_linking([data["properties"][name] for name in fields], indices_to_link,
+                          linked_names, linking_function_indices, parameters)
+        parameter_names.extend(f"{node}_{name}" for name in fields)
+        mechanical = [signal_frequency_position, *range(first, len(parameters))] + [0] * (6 - len(fields))
+        response = oscillator_susceptibility if oscillator else susceptibility
+        free_mass_index = matrix_positions[node] + system_size
         if target_component == "mirror":
-            free_mass_index = matrix_positions[node] + system_size
-
-            parameter_linking(
-                [data["properties"]["mass"]],
-                indices_to_link,
-                linked_names,
-                linking_function_indices,
-                parameters,
-            )
-            parameter_names += [f"{node}_mass"]
 
             system_matrix_row_indices = np.array(
                 [
@@ -1141,7 +1171,7 @@ def build(setup: Setup):
                 node,
                 function_input_indices=np.array(
                     [
-                        [signal_frequency_position, len(parameters) - 1, 0, 0, 0, 0, 0],
+                        mechanical,
                         [2, 0, 0, 0, 0, 0, 0],
                         [2, refractive_index_left_position, refractive_index_right_position, 0, 0, 0, 0],
                         [signal_frequency_position, parameter_position + 2, parameter_position + 1, parameter_position, refractive_index_left_position, 2, 0],
@@ -1153,7 +1183,7 @@ def build(setup: Setup):
                 system_matrix_row_indices=system_matrix_row_indices,
                 system_matrix_column_indices=system_matrix_column_indices,
                 function_indices=[
-                    FUNCTIONS.index(susceptibility),
+                    FUNCTIONS.index(response),
                     FUNCTIONS.index(force_calculation_left),
                     FUNCTIONS.index(force_calculation_right),
                     FUNCTIONS.index(corrected_optomechanical_phase_left),
@@ -1175,16 +1205,6 @@ def build(setup: Setup):
             )
 
         elif target_component == "beamsplitter":
-            free_mass_index = matrix_positions[node] + system_size
-
-            parameter_linking(
-                [data["properties"]["mass"]],
-                indices_to_link,
-                linked_names,
-                linking_function_indices,
-                parameters,
-            )
-            parameter_names += [f"{node}_mass"]
 
             system_matrix_row_indices = np.array(
                 [
@@ -1229,7 +1249,7 @@ def build(setup: Setup):
                 node,
                 function_input_indices=np.array(
                     [
-                        [signal_frequency_position, len(parameters) - 1, 0, 0, 0, 0, 0],
+                        mechanical,
                         [parameter_position + 3, 0, 0, 0, 0, 0, 0],
                         [parameter_position + 3, refractive_index_left_position, refractive_index_right_position, 0, 0, 0, 0],
                         [signal_frequency_position, parameter_position + 2, parameter_position + 1, parameter_position, refractive_index_left_position, parameter_position + 3, 0],
@@ -1241,7 +1261,7 @@ def build(setup: Setup):
                 system_matrix_row_indices=system_matrix_row_indices,
                 system_matrix_column_indices=system_matrix_column_indices,
                 function_indices=[
-                    FUNCTIONS.index(susceptibility),
+                    FUNCTIONS.index(response),
                     FUNCTIONS.index(force_calculation_left),
                     FUNCTIONS.index(force_calculation_right),
                     FUNCTIONS.index(corrected_optomechanical_phase_left),
@@ -1392,13 +1412,19 @@ def build(setup: Setup):
             )
 
     # Insert carrier matrix into both sideband blocks of the signal matrix.
-    signal_matrix[:system_size, :system_size] = carrier_matrix[:, :system_size]
-    signal_matrix[system_size:-signal_size, system_size:-signal_size - 1] = carrier_matrix[:, :system_size]
+    if sparse:
+        carrier_matrix, signal_matrix, noise_matrix = carrier_matrix.finish(signal_size)
+    else:
+        signal_matrix[:system_size, :system_size] = carrier_matrix[:, :system_size]
+        signal_matrix[system_size:-signal_size, system_size:-signal_size - 1] = carrier_matrix[:, :system_size]
 
     # -----------------------------------------------------------------
     # Mark unused ports and inject vacuum noise at those ports.
     # -----------------------------------------------------------------
-    for node_port in all_ports - used_ports:
+    from . import _profile
+
+    unused = all_ports - used_ports
+    for node_port in unused if _profile.legacy_model() else sorted(unused):
         node, port = node_port.split(".")
         try:
             port_offset = PORT_DICTS[setup.nodes[node]["component"]][port]
@@ -1437,16 +1463,22 @@ def build(setup: Setup):
     if len(linked_indices) == 0:
         linked_indices = [0]
         indices_to_link = [0]
-        LINKING_FUNCTIONS.append(lambda x: x)
-        linking_function_indices = [0]
+        identity_index = next(
+            (i for i, fn in enumerate(LINKING_FUNCTIONS) if fn is _IDENTITY_LINK or _is_placeholder(fn)),
+            None,
+        )
+        if identity_index is None:
+            LINKING_FUNCTIONS.append(_IDENTITY_LINK)
+            identity_index = len(LINKING_FUNCTIONS) - 1
+        linking_function_indices = [identity_index]
 
     return (
         (carrier_instructions, signal_instructions, noise_instructions, signal_components, parameter_names),
         (
             jnp.array([parameters], dtype=complex),
-            jnp.array(carrier_matrix),
-            jnp.array(signal_matrix),
-            jnp.array(noise_matrix, dtype=complex),
+            carrier_matrix if sparse else jnp.array(carrier_matrix),
+            signal_matrix if sparse else jnp.array(signal_matrix),
+            noise_matrix if sparse else jnp.array(noise_matrix, dtype=complex),
             jnp.array(noise_selection_vectors, dtype=complex),
             jnp.array(qhd_parameter_indices, dtype=int),
             jnp.array(qhd_placing_indices, dtype=int),
@@ -1607,30 +1639,35 @@ def pairs_to_arrays(
         append_information(noise_instructions, noise_arrays, component, noise_components)
 
     # Compile optimized parameter indices and include any carrier-side components that need updating.
+    from . import _profile
+
+    legacy = _profile.legacy_model()
+    seen_targets = set()
     for ix, optimization_pair in enumerate(optimization_pairs):
-        if not isinstance(optimization_pair[0], list):
-            optimized_component, optimized_parameter = optimization_pair
+        group = optimization_pair if isinstance(optimization_pair[0], (list, tuple)) else (optimization_pair,)
+        last_component = None
+        for optimized_component, optimized_parameter in group:
+            target_key = (optimized_component, optimized_parameter)
+            if target_key in seen_targets:
+                raise ValueError(f"Duplicate optimization target: {target_key!r}")
+            seen_targets.add(target_key)
             try:
-                optimized_parameter_indices.append(parameter_names.index(f"{optimized_component}_{optimized_parameter}"))
+                optimized_parameter_indices.append(
+                    parameter_names.index(f"{optimized_component}_{optimized_parameter}")
+                )
                 optimization_value_indices.append(ix)
             except ValueError:
                 raise ValueError(
                     f"optimization pair ({optimized_component!r}, {optimized_parameter!r}): the setup has no "
                     f"parameter {optimized_component}_{optimized_parameter}"
                 ) from None
-        else:
-            for optimized_component, optimized_parameter in optimization_pair:
-                try:
-                    optimized_parameter_indices.append(parameter_names.index(f"{optimized_component}_{optimized_parameter}"))
-                    optimization_value_indices.append(ix)
-                except ValueError:
-                    raise ValueError(
-                        f"optimization pair ({optimized_component!r}, {optimized_parameter!r}): the setup has no "
-                        f"parameter {optimized_component}_{optimized_parameter}"
-                    ) from None
 
-        if optimized_component not in signal_components and optimized_component in parameter_instructions:
-            append_information(parameter_instructions, carrier_arrays, optimized_component, carrier_components)
+            last_component = optimized_component
+            if not legacy and optimized_component not in signal_components and optimized_component in parameter_instructions:
+                append_information(parameter_instructions, carrier_arrays, optimized_component, carrier_components)
+        if legacy and last_component is not None and last_component not in signal_components and last_component in parameter_instructions:
+            # _testing.legacy_model() mirrors differometor 0.0.5's builder layout for parity tests.
+            append_information(parameter_instructions, carrier_arrays, last_component, carrier_components)
 
     # Compile changing parameter indices for sweeps.
     for changing_component, changing_parameter in changing_pairs:

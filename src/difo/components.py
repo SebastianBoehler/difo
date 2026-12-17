@@ -139,6 +139,7 @@ DEFAULT_PROPERTIES = {
     "mirror": {"loss": 5e-6, "reflectivity": 0.5, "tuning": 0.0},
     "beamsplitter": {"loss": 5e-6, "reflectivity": 0.5, "tuning": 0.0, "alpha": 45.0},
     "free_mass": {"mass": 40.0},
+    "oscillator": {"mass": 40.0, "resonance": 1.0, "damping": 0.0},
     "signal": {"amplitude": 1.0, "phase": 0.0},
     "space": {"length": 0.0, "refractive_index": 1.0},
     "detector": {},
@@ -510,6 +511,20 @@ def susceptibility(parameters: jnp.ndarray) -> jnp.ndarray:
     """
     factor = -1 / (parameters[1] * (2 * jnp.pi * parameters[0]) ** 2)
     return -standardize_output([factor])
+
+
+def oscillator_susceptibility(parameters):
+    """Negative displacement per force. Resonance is in Hz and damping is in s^-1."""
+    frequency, mass, resonance, damping = parameters[:4]
+    omega = 2 * jnp.pi * frequency
+    stiffness = (2 * jnp.pi * resonance) ** 2 - omega**2 + 1j * damping * omega
+    return standardize_output([-1 / (mass * stiffness)])
+
+
+def force_drive(parameters):
+    """Force phasor in newtons and coupling into the scaled force equation."""
+    phasor = parameters[0] * jnp.exp(1j * jnp.radians(parameters[1]))
+    return standardize_output([phasor, -1 / X_SCALE])
 
 
 def force_calculation_left(parameters: jnp.ndarray) -> jnp.ndarray:
@@ -1394,6 +1409,8 @@ FUNCTIONS = [
     space_modulation_lower,
     squeezer,
     laser_frequency_modulation_lower,
+    oscillator_susceptibility,
+    force_drive,
 ]
 """Ordered list of component functions used by the simulation engine.
 

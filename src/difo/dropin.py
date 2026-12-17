@@ -34,6 +34,7 @@ import numpy as np
 
 from . import _compat, _lazy, _profile
 from ._lazy import jax
+from ._sparse_build import SparseBase
 
 KINDS = ("root", "dense")  # _engine.KINDS
 # _engine.CARRIER_REFINE and _engine.CORE_REFINE (the engine itself is imported on first use).
@@ -106,7 +107,7 @@ def numpy_components():
                 module.jnp = jnp
 
 
-def _builder_arrays(setup, changing_pairs, changing_values, optimization_pairs, numpy=True):
+def _builder_arrays(setup, changing_pairs, changing_values, optimization_pairs, numpy=True, *, sparse=False):
     """``(arrays, metadata, layout)`` of the builder for ``setup``: the ``simulate`` arrays by
     name, the index metadata, and ``(parameter names, port_to_index)``. With ``numpy`` the
     builder and the component functions compute with NumPy, else with eager JAX."""
@@ -114,7 +115,7 @@ def _builder_arrays(setup, changing_pairs, changing_values, optimization_pairs, 
     if not numpy:
         _lazy.ready()
     with numpy_components() if numpy else contextlib.nullcontext():
-        instructions, matrices, metadata = builder.build(setup)
+        instructions, matrices, metadata = builder.build(setup, sparse=sparse)
         to_prepare, carrier, signal, noise = builder.pairs_to_arrays(*instructions, optimization_pairs, changing_pairs)
         prepared = builder.prepare_arrays(*to_prepare, changing_values, parameters=matrices[0])
     names = simulate.__code__.co_varnames[: simulate.__code__.co_argcount]
@@ -123,7 +124,7 @@ def _builder_arrays(setup, changing_pairs, changing_values, optimization_pairs, 
         raise ValueError(f"simulate expects {len(names)} arguments, but build produced {len(built)} arrays.")
     # The arrays are JAX arrays; the transfers compile nothing. Without JAX in the process
     # they stay NumPy.
-    arrays, metadata = _lazy.as_arrays((dict(zip(names, built)), tuple(metadata)))
+    arrays, metadata = dict(zip(names, built)), tuple(metadata)
     return arrays, metadata, (instructions[4], metadata[4])
 
 
@@ -140,6 +141,16 @@ def _check_linked_sweep(arrays, names):
                     f"cannot sweep {names[i]}: other parameters are linked to it, and links are "
                     "evaluated before the sweep; build one setup per value instead"
                 )
+
+
+def _check_sweep(changing_pairs, changing_values):
+    if changing_pairs and changing_values is not None:
+        shape, pairs = np.shape(changing_values), len(changing_pairs)
+        if not (shape[:-1] == (pairs,) or (pairs == 1 and len(shape) == 1)) or 0 in shape:
+            raise ValueError(
+                f"changing_values has shape {shape}; {pairs} changing pair(s) take shape ({pairs}, points) "
+                "with at least one point"
+            )
 
 
 def run_build_step(setup, changing_pairs=None, changing_values=None, optimization_pairs=None, timeit=False):
@@ -161,13 +172,7 @@ def run_build_step(setup, changing_pairs=None, changing_values=None, optimizatio
     The arrays hold the model of ``difo.physics``: differometor's, with the lower
     signal sideband at -f and vacuum noise at every open port, as in Finesse 3."""
     start = time()
-    if changing_pairs and changing_values is not None:
-        shape, pairs = np.shape(changing_values), len(changing_pairs)
-        if not (shape[:-1] == (pairs,) or (pairs == 1 and len(shape) == 1)) or 0 in shape:
-            raise ValueError(
-                f"changing_values has shape {shape}; {pairs} changing pair(s) take shape ({pairs}, points) "
-                "with at least one point"
-            )
+    _check_sweep(changing_pairs, changing_values)
     result = None
     if _profile.numpy_build() and not _lazy.is_tracer(changing_values):
         values = None if changing_values is None else np.asarray(changing_values)
@@ -193,10 +198,33 @@ def run_build_step(setup, changing_pairs=None, changing_values=None, optimizatio
                 physics.ModelWarning,
                 stacklevel=2,
             )
+    arrays, metadata = _lazy.as_arrays((arrays, metadata))
     if timeit:
         if _lazy.loaded():
             jax.block_until_ready(arrays)
         return time() - start, (arrays, metadata)
+    return arrays, *metadata
+
+
+def run_sparse_build_step(setup, changing_pairs=None, changing_values=None, optimization_pairs=None):
+    """Build concrete CPU-native inputs with sparse carrier, signal and noise matrices.
+
+    The returned arrays support simulate, simulate_batch, vjp and value_and_grad
+    on the native engine. Use run_build_step for JAX tracing or dense matrix access.
+    """
+    from . import _native, physics
+
+    _check_sweep(changing_pairs, changing_values)
+
+    if not _native.available() or not _profile.eager_host() or _profile.gpu_device() is not None:
+        raise RuntimeError("sparse assembly requires the native CPU engine")
+    values = None if changing_values is None else np.asarray(changing_values)
+    arrays, metadata, layout = _builder_arrays(setup, changing_pairs, values, optimization_pairs, sparse=True)
+    _check_linked_sweep(arrays, layout[0])
+    if not _profile.legacy_model():
+        arrays = physics.corrected(setup, arrays, layout)
+    if not _native.supports(arrays):
+        raise ValueError("the native engine cannot solve this sweep")
     return arrays, *metadata
 
 
@@ -218,7 +246,7 @@ def _traced(arrays: dict) -> bool:
     return _lazy.any_tracer(arrays)
 
 
-def _host_route(x, arrays) -> bool:
+def _host_route(x, arrays, *, key=None) -> bool:
     """Concrete inputs, default options and a setup the host engine covers."""
     if _lazy.is_tracer(x) or _OPTIONS != _DEFAULT_OPTIONS or not _profile.eager_host():
         return False
@@ -228,7 +256,7 @@ def _host_route(x, arrays) -> bool:
     from . import _host
 
     native_only = _profile.eager_requires_native()
-    if _host.applicable(arrays, native_only=native_only):
+    if _host.applicable(arrays, native_only=native_only, key=key):
         return True
     # A core install can still solve supported setups when the kernel was not built.
     return native_only and find_spec("jax") is None and _host.applicable(arrays)
@@ -284,6 +312,9 @@ def simulate(
         from ._host import check_parameters, parameter_count
 
         check_parameters(x, parameter_count(np.asarray(arrays["optimized_value_indices"])))
+    sparse = isinstance(carrier_matrix, SparseBase)
+    if sparse and (_lazy.is_tracer(x) or _traced(arrays)):
+        raise ValueError("sparse builds require concrete CPU inputs")
     if _traced(arrays):
         warnings.warn(
             "difo.simulate got traced index arrays and used the dense solver; "
@@ -293,19 +324,21 @@ def simulate(
         from . import _dense
 
         return _dense.simulate(optimized_parameters=x, **arrays)
-    if _host_route(x, arrays):
-        from . import _autotune, _host, _native
+    from . import _autotune, _host
 
+    key = _host._key(arrays)
+    if _host_route(x, arrays, key=key):
         try:
-            result = _host.simulate(x, arrays)
-            engine = "native" if _native.available() and _native.supports(arrays) else "numpy"
+            plan = _host.front(arrays, key=key)
+            result = _host.simulate(x, arrays, plan)
+            engine = "native" if plan.context._native is not None else "numpy"
             _autotune.record(None, 1, 1, engine=engine)
             if _profile.automatic_device() and _lazy.loaded():
                 with jax.default_device(jax.local_devices(backend="cpu")[0]):
                     return _lazy.as_arrays(result)
             return _lazy.as_arrays(result)
         except Exception as exc:  # noqa: BLE001
-            if not _lazy.loaded() and find_spec("jax") is None:
+            if sparse or (not _lazy.loaded() and find_spec("jax") is None):
                 raise
             # The host route only accelerates: a setup it cannot plan, or a system it cannot
             # solve (an exactly singular matrix raises on the host), goes to the JAX engine.
@@ -313,6 +346,8 @@ def simulate(
                 f"difo: the host route failed ({type(exc).__name__}: {exc}); using the JAX engine",
                 stacklevel=2,
             )
+    if sparse:
+        raise RuntimeError("sparse builds require the native CPU engine with default solve options")
     if isinstance(x, np.ndarray):
         x = jax.numpy.asarray(x)
     if _lazy.is_tracer(x) and _OPTIONS == _DEFAULT_OPTIONS and _profile.fused_enabled():
