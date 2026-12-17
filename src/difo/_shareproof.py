@@ -28,15 +28,6 @@ from ._entries import make_entry_plan
 from ._lazy import jax, jnp
 from .utils import sigmoid_bounding
 
-# Arrays that may differ between the setups; everything else setup_state reads must match.
-_MAY_DIFFER = (
-    "parameters",
-    "linked_indices",
-    "linking_function_indices",
-    "indices_to_link",
-    "signal_function_indices",
-    "qhd_parameter_indices",
-)
 _READ = (
     "optimized_parameter_indices",
     "optimized_value_indices",

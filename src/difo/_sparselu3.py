@@ -99,7 +99,7 @@ def _scan_run(tab, coef, x):
 def _run_c(ops, coef, x, offs, base):
     """The "concat" level form (the default engine dropped it; the round-3 engines keep it).
     x: (n+1, k) with a zero last row; coef: all coefficients, op i at offs[base+i]."""
-    for i, (t, ts, tl, td, out) in enumerate(ops):
+    for i, (t, ts, tl, _td, out) in enumerate(ops):
         c = coef[offs[base + i] : offs[base + i + 1]].reshape(tl.shape)
         tv = x[t] - jnp.sum(c[..., None] * x[ts], axis=1)
         x = jnp.concatenate([x, tv], 0)[out]

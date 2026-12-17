@@ -106,9 +106,20 @@ class LUPlan:
     entry_map: np.ndarray  # (nnz+2,) slot -> input entry (pads: zero, one)
     ffactor: tuple  # fused levels: (l_num, l_den, t_slot, t_l, t_d, t_u, out_map)
     fsolve: dict  # trans -> (pre ops, post ops); op: (t, ts, tl, td, out_map)
-    efactor: tuple  # "elementwise" levels: (den, TL, TD, TU), each over all nnz+2 slots
-    esolve: dict  # trans -> (pre, post); op: (TS, CI) over all n+1 rows
     scoef: dict  # trans -> (TL, TD, offsets): every solve coefficient lu[TL] / lu[TD]
+
+    @cached_property
+    def efactor(self):
+        return tuple(_full_factor(self.nnz, op) for op in self.ffactor)
+
+    @cached_property
+    def esolve(self):
+        levels = {}
+        for k, (pre, post) in self.fsolve.items():
+            offsets = self.scoef[k][2]
+            full = tuple(_full_solve(self.n, op, offsets[i]) for i, op in enumerate([*pre, *post]))
+            levels[k] = full[: len(pre)], full[len(pre) :]
+        return levels
 
     @cached_property
     def host_solves(self):
@@ -201,8 +212,7 @@ def make_lu_plan(n, rows, cols, root_min=0):
         0: ([lo(*op) for op in fwd], [up(*op) for op in bwd]),
         1: ([up(*op) for op in fwd_t], [lo(*op) for op in bwd_t]),
     }
-    ef = tuple(_full_factor(nnz, op) for op in ff)
-    sco, es = {}, {}
+    sco = {}
     for k, (pre, post) in fs.items():
         ops = list(pre) + list(post)
         offs = np.cumsum([1] + [op[2].size for op in ops])  # coef[0] = 0 / 1 is the pad
@@ -211,9 +221,7 @@ def make_lu_plan(n, rows, cols, root_min=0):
             _cat([[nnz + 1]] + [op[3].ravel() for op in ops]),
             offs,
         )
-        full = [_full_solve(n, op, offs[i]) for i, op in enumerate(ops)]
-        es[k] = (tuple(full[: len(pre)]), tuple(full[len(pre) :]))
-    return LUPlan(n, order, nnz, diag, n0, slot[np.ix_(ridx, ridx)], n_levels, entry_map, ff, fs, ef, es, sco)
+    return LUPlan(n, order, nnz, diag, n0, slot[np.ix_(ridx, ridx)], n_levels, entry_map, ff, fs, sco)
 
 
 # ------------------------------------------------------------------ fused (gather-only) levels
@@ -720,7 +728,7 @@ def _run_e(ops, coef, x, offs, base):
 def _run_s(ops, coef, x, offs, base):
     """x: (n+1, k) with a zero last row; coef: all coefficients, op i at offs[base+i]; the T
     rows of each level are written in place."""
-    for i, (t, ts, tl, td, out) in enumerate(ops):
+    for i, (t, ts, tl, _td, _out) in enumerate(ops):
         c = coef[offs[base + i] : offs[base + i + 1]].reshape(tl.shape)
         x = _set(x, t, x[t] - jnp.sum(c[..., None] * x[ts], axis=1))
     return x

@@ -7,6 +7,7 @@ from operator import index
 import numpy as np
 
 from . import _autotune, _fused, _host, _profile
+from ._sparse_build import SparseBase
 from .losses import MeanLogSensitivity, mean_log_noise
 
 
@@ -29,6 +30,8 @@ class _Batch:
         native = _profile.profile() != "jax" and _fused._native_supported(arrays)
         self.device = _autotune.choose(self.work, self.count, native=native, gradient=gradient, sensitivity=sensitivity)
         self.native = native and self.device is None
+        if not self.native and isinstance(arrays["carrier_matrix"], SparseBase):
+            raise RuntimeError("sparse builds require the native CPU engine")
         self.backend = self.device
         self.size = _autotune.cpu_chunk(
             self.work, self.count, gradient=gradient, full_outputs=full_outputs or (sensitivity and not self.native)
@@ -87,7 +90,9 @@ class _Batch:
     def _native_forward(self, x, retain):
         front = _host.front(self.arrays)
         row, states = front.row(x)
-        outputs, row = _host._forward(front.context, row, not np.iscomplexobj(x), retain=retain)
+        outputs, row = _host._forward(
+            front.context, row, (not np.iscomplexobj(x)) and (not front.complex_sweep), retain=retain
+        )
 
         def pullback(cotangents):
             return front.transpose(x, states, front.context._native.backward(row, *cotangents, bounded=True))
@@ -135,29 +140,30 @@ class _Batch:
         return self._native_chunks(gradient)
 
     def sensitivity_and_grad(self, loss):
-        if not self.native or isinstance(loss.noise_detector, (bool, np.bool_)):
+        if isinstance(loss.noise_detector, (bool, np.bool_)):
             return None
-        front = _host.front(self.arrays)
-        native = front.context._native
+        nc = self.arrays["carrier_matrix"].shape[0]
+        nd = self.arrays["noise_selection_vectors"].shape[0]
         try:
             detector = index(loss.noise_detector)
             ports = tuple(map(index, loss.ports))
         except TypeError:
             return None
-        if not (
-            1 <= len(ports) <= 2
-            and all(-native.nc <= i < native.nc for i in ports)
-            and -native.D <= detector < native.D
-        ):
+        if not (1 <= len(ports) <= 2 and all(-nc <= i < nc for i in ports) and -nd <= detector < nd):
             return None
-        first = ports[0] % native.nc
-        second = ports[1] % native.nc if len(ports) == 2 else -1
+        ports = tuple(i % nc for i in ports)
+        if not self.native:
+            return self.jax((ports, detector % nd))
+        front = _host.front(self.arrays)
+        native = front.context._native
+        first = ports[0]
+        second = ports[1] if len(ports) == 2 else -1
         solve = partial(native.sensitivity, first=first, second=second, detector=detector % native.D)
 
         def gradient(s):
             x = self.x[s]
             row, states = front.row(x)
-            (value, gradient), _ = _host._solve_row(solve, row, not np.iscomplexobj(x))
+            (value, gradient), _ = _host._solve_row(solve, row, (not np.iscomplexobj(x)) and (not front.complex_sweep))
             return value, front.transpose(x, states, gradient)
 
         return self._native_chunks(gradient)
@@ -225,7 +231,9 @@ def value_and_grad(loss, x, arrays):
     if x.ndim > 1 and loss is mean_log_noise:
         return _Batch(x, arrays, gradient=True).log_noise_and_grad()
     optical = None
-    if type(loss) is MeanLogSensitivity and _fused._native_supported(arrays):
+    if type(loss) is MeanLogSensitivity and (
+        _fused._native_supported(arrays) or _profile.profile() == "jax" or _profile.gpu_device() is not None
+    ):
         batch = _Batch(x, arrays, gradient=True, sensitivity=True)
         result = batch.sensitivity_and_grad(loss)
         if result is not None:

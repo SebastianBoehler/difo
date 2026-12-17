@@ -97,8 +97,8 @@ def _refined(sol, steps):
 
 
 # --------------------------------------------------------------------------- stages
-def carrier_stage(a, optimized_parameters, refine=CARRIER_REFINE, *, refined=_refined):
-    return carrier_solve(a, *carrier_inputs(a, optimized_parameters), refine, refined=refined)
+def carrier_stage(a, optimized_parameters, refine=CARRIER_REFINE):
+    return carrier_solve(a, *carrier_inputs(a, optimized_parameters), refine)
 
 
 def carrier_inputs(a, optimized_parameters):
@@ -127,7 +127,7 @@ def carrier_inputs(a, optimized_parameters):
     return parameters, qhd, ep, cm
 
 
-def carrier_solve(a, parameters, qhd, ep, cm, refine=CARRIER_REFINE, w=None, *, refined=_refined):
+def carrier_solve(a, parameters, qhd, ep, cm, refine=CARRIER_REFINE, w=None):
     """The carrier solution; ``w``: precomputed entry values (else evaluated here)."""
     w = eval_entries(ep, parameters) if w is None else w
     m = _flat_set(jnp.broadcast_to(jnp.asarray(cm), (w.shape[0], *cm.shape)), ep.rows, ep.cols, w)
@@ -258,7 +258,7 @@ def setup_state(
     if kind not in KINDS:
         raise ValueError(f"kind must be one of {KINDS}, got {kind!r}")
     if carrier is None:
-        parameters, qhd, carrier = carrier_stage(a, x, carrier_refine, refined=refined)
+        parameters, qhd, carrier = carrier_stage(a, x, carrier_refine)
     else:
         parameters, qhd = carrier_inputs(a, x)[:2]
     parameters, plan, w = signal_stage(a, parameters, carrier)
@@ -417,10 +417,12 @@ def solve_signal_and_noise(st, fac):
 
 
 def solve_signals_shared(states, fac):
-    """Signal solutions of setups whose S is identical: one factorisation, one stacked solve."""
+    """Signal solutions of setups whose S is identical: one factorisation."""
     s0 = states[0]
 
     def row(f, us, s, bs):
+        if s0["core_refine"] >= 2:
+            return [full_solvers(st, f, u)[0](b) for st, u, b in zip(states, us, bs)]
         cols = [SC.rhs_core(st["plan"], u, b) for st, u, b in zip(states, us, bs)]
         x_k = core_solve(s0, f, s, jnp.stack(cols, axis=1))
         return [SC.expand(st["plan"], u, x_k[:, i], b) for i, (st, u, b) in enumerate(zip(states, us, bs))]

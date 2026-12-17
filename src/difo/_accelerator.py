@@ -83,7 +83,11 @@ class Program:
         def solve(x):
             return fast_simulate(optimized_parameters=x, **arrays)
 
-        if mode == "gradient":
+        if isinstance(mode, tuple):
+            from ._jax_sensitivity import sensitivity
+
+            function = sensitivity(solve, *mode)
+        elif mode == "gradient":
 
             def function(x):
                 return jax.value_and_grad(lambda p: jax.numpy.log(solve(p)[2]).mean())(x)

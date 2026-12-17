@@ -136,3 +136,19 @@ assert _profile.profile() == 'auto' and _profile._eager is None
 assert _hardware.threads() == _hardware.cpu().threads
 """
     )
+
+
+@pytest.mark.parametrize("changing", [("f", "frequency"), ("bs", "tuning")])
+def test_compiled_sensitivity_matches_separate_pullback(changing, restore_settings):
+    pytest.importorskip("jax")
+    setup, pairs = difo.setups.aligo()
+    arrays, ports, *_ = difo.run_build_step(setup, [changing], np.array([1.0, 2.0]), pairs)
+    x = np.asarray(difo.initial_parameters(arrays)).real
+    arrays.pop("optimized_parameters")
+    loss = difo.losses.MeanLogSensitivity(np.asarray(ports).ravel(), noise_detector=-1)
+    difo.configure(profile="jax", device="cpu")
+    value, gradient = difo.value_and_grad(loss, x, arrays)
+    out, pb = difo.vjp(x, arrays)
+    ref, ct = loss(*out)
+    np.testing.assert_allclose(value, ref, rtol=1e-11)
+    np.testing.assert_allclose(gradient, pb(ct), rtol=1e-8, atol=1e-9)
