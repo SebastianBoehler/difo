@@ -45,6 +45,9 @@ jobs:
 
   wheel:
     runs-on: ${{ matrix.runner }}
+    env:
+      DIFO_REQUIRE_NATIVE: "1"
+      CIBW_ENVIRONMENT: DIFO_REQUIRE_NATIVE=1
     strategy:
       fail-fast: false
       matrix:
@@ -73,9 +76,13 @@ jobs:
           path: wheelhouse/*.whl
           if-no-files-found: error
 
+  verify:
+    if: github.event_name == 'release'
+    uses: ./.github/workflows/tests.yml
+
   upload:
     if: github.event_name == 'release'
-    needs: [sdist, wheel]
+    needs: [sdist, wheel, verify]
     runs-on: ubuntu-latest
     environment: pypi
     permissions:

@@ -49,8 +49,8 @@ jax = ["jax==0.9.0.1"]
 dfbench = ["dfbench==0.3.3"]
 plot = ["plotly"]
 quantum = ["scipy>=1.12"]
-test = ["pytest>=8", "differometor>=0.0.5,<0.0.7"]
-dev = ["dfbench==0.3.3", "pytest>=8", "differometor>=0.0.5,<0.0.7", "ruff>=0.6", "build", "twine"]
+test = ["pytest>=8", "pytest-xdist>=3.5", "differometor>=0.0.5,<0.0.7"]
+dev = ["dfbench==0.3.3", "pytest>=8", "pytest-xdist>=3.5", "differometor>=0.0.5,<0.0.7", "ruff>=0.6", "build", "twine"]
 
 [project.urls]
 Homepage = "https://github.com/SebastianBoehler/difo"
@@ -100,5 +100,17 @@ target-version = "py311"
 extend-exclude = ["*.md"]  # README snippets are illustrative, not modules
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I"]
-ignore = ["E501", "E731", "E741"]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "RUF"]
+ignore = [
+  "E501", "E731", "E741",
+  "B023", "B028", "B904", "B905",
+  "C408", "C416",
+  "SIM102", "SIM105", "SIM108", "SIM115", "SIM905",
+  "UP007", "UP033", "UP035",
+  "RUF001", "RUF002", "RUF003", "RUF005", "RUF012", "RUF021", "RUF022", "RUF023", "RUF043", "RUF059", "RUF100",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"src/difo/fock_density.py" = ["B019"]
+"scripts/**" = ["B007"]
+"tests/**" = ["B007"]

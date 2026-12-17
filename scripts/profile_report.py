@@ -1,7 +1,7 @@
 """Figures and summary tables for docs/profile-*.md from ``profile_core.py`` / ``bench_startup.py`` rows.
 
     python scripts/profile_report.py --cpu docs/profile/cpu.json --gpu docs/profile/gpu.json \
-        --startup-gpu docs/profile/startup_gpu.json --out docs/profile
+        --startup docs/profile/startup_gpu.json --out docs/profile
 """
 
 from __future__ import annotations

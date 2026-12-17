@@ -81,6 +81,7 @@ def instrument():
     """Wrap the engine stages in named scopes (same arithmetic, only HLO metadata changes)."""
     import jax
 
+    from difo import _compensated_jax as CJ
     from difo import _engine as E
     from difo import _engine3 as E3
     from difo import _entries as EN
@@ -99,6 +100,22 @@ def instrument():
             return x
 
         return solve
+
+    def cj_refined(sol, residual, *args, **kwargs):
+        base = orig_cj_refined(
+            lambda rhs: _scoped_call("trisolve", sol, rhs),
+            lambda *ra, **rk: _scoped_call("refine", residual, *ra, **rk),
+            *args,
+            **kwargs,
+        )
+        return base
+
+    def _scoped_call(phase, fn, *a, **k):
+        with jax.named_scope("difo_" + phase):
+            return fn(*a, **k)
+
+    orig_cj_refined = CJ.refined
+    CJ.refined = cj_refined
 
     for mod in (E, E3):
         for name, phase in (

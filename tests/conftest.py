@@ -144,6 +144,6 @@ def points(seed, prob, n_rand=2, n_edge=1):
 
 
 def rel(a, b):
-    a, b = np.asarray(a, float), np.asarray(b, float)
+    a, b = np.asarray(a), np.asarray(b)
     nb = np.linalg.norm(b)
     return float(np.linalg.norm(a - b) / nb) if nb > 0 else float(np.linalg.norm(a - b))

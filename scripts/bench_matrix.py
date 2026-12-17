@@ -150,7 +150,7 @@ def single(variant, spec, workload, batch, reps):
 def _cell(row, workload):
     if not row or "error" in row:
         return "failed" if row else "–"
-    start = row["import_s"] + row["build_s"] + row["first_s"]
+    start = row.get("first_total_s", row["import_s"] + row.get("setup_s", 0.0) + row["build_s"] + row["first_s"])
     if workload == "eager":
         return f"{start:.2f} s / {row['warm_ms']:.3g} ms"
     if workload == "jit":

@@ -90,6 +90,14 @@ def test_engine_against_recorded_truth(key, engine):
         truth = _complex(entry["truth"][quantity], result)
         bound = max(10 * reached[quantity], 0 if SAME_PLATFORM else conditioning[quantity], 1e-15)
         assert _rel(result, truth) <= bound, (quantity, _rel(result, truth), bound)
+    assert np.isfinite(value)
+    loss_error = abs(value - entry["loss"]) / abs(entry["loss"])
+    loss_bound = max(
+        10 * reached["loss"],
+        0 if SAME_PLATFORM else conditioning["sensitivity"] / max(abs(entry["loss"]), 1.0),
+        1e-15,
+    )
+    assert loss_error <= loss_bound, ("loss", loss_error, loss_bound)
     truth_grad = np.asarray(entry["gradient"])
     error = float(np.linalg.norm(grad - truth_grad) / np.linalg.norm(truth_grad))
     bound = max(10 * reached["gradient"], 0 if SAME_PLATFORM else conditioning["gradient"], 1e-15)
@@ -114,19 +122,28 @@ def test_jax_compensated_residual_survives_compilation():
 
 
 @pytest.mark.skipif(find_spec("scipy") is None, reason="the live truth solves with SciPy")
+@pytest.mark.parametrize("engine", ["numpy", "native"])
 @pytest.mark.parametrize("key", LIVE)
-def test_numpy_engine_matches_live_truth(key):
-    """The NumPy engine against the same systems solved by SciPy's SuperLU refined to the
-    correctly rounded solution: no conditioning allowance (the same assembly, the same
-    platform), only the rounding of the outputs and of the noise sums."""
+def test_host_engine_matches_live_truth(key, engine):
+    """The NumPy and native engines against the same systems solved by SciPy's SuperLU
+    refined to the correctly rounded solution: for NumPy no conditioning allowance (the
+    same assembly, the same platform), for native within 10x its recorded C++/libm error."""
     import accuracy_matrix as M
 
+    if engine == "native" and not _engine_available("native"):
+        pytest.skip("native engine not available")
     warnings.filterwarnings("ignore")
     case, points = DATA[key]["case"], DATA[key]["points"]
     arrays, ports, x0 = M.build(case, points)
     truth = M.run_host(arrays, x0, ports, truth=True)
-    result = M.run_host(arrays, x0, ports, numpy=True)
+    result = M.run_host(arrays, x0, ports, numpy=engine == "numpy")
+    recorded = DATA[key]["errors"][engine]
     for quantity, got, want in zip(QUANTITIES, M.readout(*result[0], ports), M.readout(*truth[0], ports)):
-        assert _rel(got, want) <= 1e-14, (quantity, _rel(got, want))
+        bound = 1e-14 if engine == "numpy" else max(10 * recorded[quantity], 1e-14)
+        assert _rel(got, want) <= bound, (engine, quantity, _rel(got, want), bound)
+    assert np.isfinite(result[1])
+    loss_bound = 1e-14 if engine == "numpy" else max(10 * recorded["loss"], 1e-14)
+    assert abs(result[1] - truth[1]) / abs(truth[1]) <= loss_bound, (engine, result[1], truth[1])
     error = float(np.linalg.norm(result[2] - truth[2]) / np.linalg.norm(truth[2]))
-    assert error <= 1e-13, error
+    grad_bound = 1e-13 if engine == "numpy" else max(10 * recorded["gradient"], 1e-13)
+    assert error <= grad_bound, (engine, error, grad_bound)

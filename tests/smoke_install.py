@@ -38,6 +38,15 @@ def main():
         assert difo.info()["last_call"]["engine"] == args.engine
         assert "jax" not in sys.modules
 
+        arrays, *_ = difo.run_build_step(setup, pairs, frequencies, parameters)
+        x = difo.initial_parameters(arrays).real
+        arrays.pop("optimized_parameters")
+        loss, grad = difo.value_and_grad(difo.losses.mean_log_noise, x, arrays)
+        assert np.isfinite(loss) and np.all(np.isfinite(grad))
+        if args.engine == "native":
+            bout = difo.simulate_batch(np.stack([x, x * (1.0 - 1e-6)]), arrays)
+            np.testing.assert_allclose(bout[2][0], outputs[2], rtol=1e-12, atol=0)
+
     assert all(np.isfinite(output).all() for output in outputs)
     assert np.all(outputs[2] > 0)
     print(f"difo {difo.__version__} with NumPy {np.__version__}: {args.engine} smoke passed")

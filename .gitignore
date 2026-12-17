@@ -6,6 +6,8 @@ build/
 dist/
 results_*.json
 results_*.jsonl
+bench_*.json
+benchmarks/*.local.json
 .mpl/
 .collab/
 /src/difo/_native_kernel-*.so
