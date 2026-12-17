@@ -1,5 +1,6 @@
 """Include the optional ctypes library in platform wheels."""
 
+import os
 import platform
 import runpy
 import subprocess
@@ -9,6 +10,10 @@ import tempfile
 from pathlib import Path
 
 from hatchling.builders.hooks.plugin.interface import BuildHookInterface
+
+
+def _require_native() -> bool:
+    return os.environ.get("DIFO_REQUIRE_NATIVE", "").strip().lower() in {"1", "true", "yes", "on"}
 
 
 class NativeWheelHook(BuildHookInterface):
@@ -35,10 +40,16 @@ class NativeWheelHook(BuildHookInterface):
         try:
             binary = native["build"](package, Path(self._temp.name), deployment_target=deployment)
         except (OSError, subprocess.CalledProcessError) as exc:
-            self._warn_fallback(getattr(exc, "stderr", None) or str(exc))
+            reason = getattr(exc, "stderr", None) or str(exc)
+            if _require_native():
+                raise RuntimeError(f"DIFO_REQUIRE_NATIVE=1: native build failed: {reason}") from exc
+            self._warn_fallback(reason)
             return
         if binary is None:
-            self._warn_fallback(f"native builds do not support {sys.platform}/{machine}")
+            reason = f"native builds do not support {sys.platform}/{machine}"
+            if _require_native():
+                raise RuntimeError(f"DIFO_REQUIRE_NATIVE=1: {reason}")
+            self._warn_fallback(reason)
             return
         build_data["force_include"][str(binary)] = f"{package.name}/{binary.name}"
         build_data["pure_python"] = False

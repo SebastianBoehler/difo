@@ -24,17 +24,18 @@ public:
     // rhs - A (x + x_low) with A x carried in double-double; x_low may be null.
     void residual(const Vec& values, const Cx* x, const Cx* x_low, const Cx* rhs, Cx* result,
                   Trans trans) const;
+    double quadratic(const Vec& values, const Cx* x) const;
     void add_outer(Vec& dest, const Cx* x, const Cx* y, double scale, bool conj = false) const;
 };
-
-// sum Re(conj(a_i) b_i), accumulated in double-double and rounded once.
-double real_dot(const Cx* a, const Cx* b, Int n);
 
 // Dense partial pivoting, used for the carrier, the sparse LU root and unstable sparse pivots.
 struct DenseLU {
     Int size = 0;
     struct Entry { Int column; Cx value; };
-    std::vector<Int> order, offsets;
+    std::vector<Int> order, offsets, upper;
+    // Pivoted two-row root, kept inline without building compressed rows.
+    Cx inv0, inv1, u01, l10;
+    bool swapped = false;
     std::vector<Entry> off_diagonal;
     Vec diagonal;
     bool factor(Int n, Vec& matrix);
@@ -59,6 +60,7 @@ public:
         Vec original, values, inverse_diagonal;
         DenseLU dense;
         bool full_dense = false;
+        mutable std::uint32_t last_steps = 0;
     };
 
     explicit SparseLU(const Pattern& pattern);

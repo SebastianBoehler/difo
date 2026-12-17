@@ -2,6 +2,8 @@
 
 import numpy as np
 
+from ._sparse_build import SparseBase
+
 
 def winners(flat):
     """Indices of the entries that survive an indexed set, in their original order."""
@@ -22,9 +24,12 @@ def _entries(a, prefix, indices_key, values, extra):
     width = values.shape[1]
     flat = (row % values.shape[0]) * width + col % width
     keep = winners(flat)
-    positions = np.unique(np.concatenate((np.flatnonzero(values.ravel()), flat[keep], extra)))
+    if isinstance(values, SparseBase):
+        positions, base = values.gather(np.concatenate((flat[keep], extra)))
+    else:
+        positions = np.unique(np.concatenate((np.flatnonzero(values.ravel()), flat[keep], extra)))
+        base = values.ravel()[positions]
     slots = np.searchsorted(positions, flat[keep])
-    base = values.ravel()[positions]
     sources, outputs = np.asarray(a[f"{prefix}_output_indices"]).reshape(2, -1)
     return positions, base, (sources[keep], outputs[keep], slots)
 
@@ -33,9 +38,9 @@ class Plan:
     def __init__(self, a):
         from .components import F0, H_PLANCK, UNIT_VACUUM
 
-        cm = np.asarray(a["carrier_matrix"])
-        sm = np.asarray(a["signal_matrix"])
-        nm = np.asarray(a["noise_matrix"])
+        cm = a["carrier_matrix"] if isinstance(a["carrier_matrix"], SparseBase) else np.asarray(a["carrier_matrix"])
+        sm = a["signal_matrix"] if isinstance(a["signal_matrix"], SparseBase) else np.asarray(a["signal_matrix"])
+        nm = a["noise_matrix"] if isinstance(a["noise_matrix"], SparseBase) else np.asarray(a["noise_matrix"])
         selections = np.asarray(a["noise_selection_vectors"])
         ccv = np.asarray(a["carrier_changing_values"]).T
         scv = np.asarray(a["signal_changing_values"]).T
@@ -97,11 +102,12 @@ class Plan:
         programs = np.empty(entries.size, np.int32)
         swept = np.zeros(entries.size, bool)
         for index in np.unique(indices):
-            key = (int(index), width)
+            group = indices == index
+            swept_slots = np.flatnonzero(np.isin(inputs[group], changing).all(axis=0))
+            key = (int(index), width, tuple(swept_slots))
             code, output, used = compile_program(*key)
             if key not in self.programs:
                 self.programs[key] = len(self.programs), code, output
-            group = indices == index
             programs[group] = self.programs[key][0]
             if used and changing.size:
                 swept[group] = np.isin(inputs[np.ix_(group, used)], changing).any(axis=1)

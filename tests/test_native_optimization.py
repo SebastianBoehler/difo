@@ -92,6 +92,8 @@ def test_mean_log_sensitivity_reuses_the_current_sweep_factor(changing, dtype):
     sweep = np.geomspace(20, 5000, 73) if changing[0] == "f" else np.linspace(0.05, 0.6, 73)
     arrays, ports, *_ = difo.run_build_step(setup, [changing], sweep, pairs)
     x = np.asarray(difo.initial_parameters(arrays)).real.astype(dtype)
+    if dtype == np.complex128:
+        x = x + 1j * 1e-3 * (1 + np.arange(x.size))
     arrays.pop("optimized_parameters")
     designs = np.stack((x, x * (1 - 1e-6)))[None, ...]
     loss = difo.losses.MeanLogSensitivity(np.asarray(ports).ravel(), noise_detector=-1)

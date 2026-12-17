@@ -12,7 +12,7 @@ std::size_t bytes(const Vectors&... vectors) {
 
 std::size_t factor_bytes(const SparseLU::Factor& f) {
     const auto& dense = f.dense;
-    return bytes(f.original, f.values, f.inverse_diagonal, dense.order, dense.offsets,
+    return bytes(f.original, f.values, f.inverse_diagonal, dense.order, dense.offsets, dense.upper,
                  dense.off_diagonal, dense.diagonal);
 }
 }
@@ -23,9 +23,9 @@ bool Model::State::matches(const Cx* p, Int size, bool cx) const {
 
 std::size_t Model::State::bytes() const {
     std::size_t total = difo::bytes(carriers, signals, key, phased_selectors, phase_values, signal_const, noise_const);
-    for (const auto& c : carriers) total += difo::bytes(c.p, c.solution, c.selectors) + factor_bytes(c.factor);
-    for (const auto& s : signals)
-        total += difo::bytes(s.pre, s.solution, s.mvals, s.weights, s.noise) + factor_bytes(s.factor);
+    for (const auto& car : carriers) total += difo::bytes(car.p, car.solution, car.selectors) + factor_bytes(car.factor);
+    for (const auto& sig : signals)
+        total += difo::bytes(sig.pre, sig.solution, sig.mvals, sig.weights, sig.noise) + factor_bytes(sig.factor);
     return total;
 }
 

@@ -6,21 +6,6 @@
 
 namespace difo {
 namespace {
-// The rounding error of a * b, exactly: one FMA where the target has it, Dekker's
-// splitting otherwise (baseline x86-64; a library fma would be a slow software routine).
-// Both need IEEE double arithmetic without contraction (the build uses -ffp-contract=off).
-inline double product_error(double a, double b, double p) {
-#if (defined(__FMA__) || defined(__aarch64__) || defined(__ARM_FEATURE_FMA)) && !defined(DIFO_NO_FMA)
-    return std::fma(a, b, -p);
-#else
-    constexpr double split = 134217729.0;  // 2^27 + 1
-    const double ca = split * a, cb = split * b;
-    const double ah = ca - (ca - a), al = a - ah;
-    const double bh = cb - (cb - b), bl = b - bh;
-    return al * bl - (((p - ah * bh) - al * bh) - ah * bl);
-#endif
-}
-
 // b - A x in double-double (Ogita, Rump and Oishi's Dot2): every product's rounding error
 // is recovered exactly, every sum's by TwoSum, and the errors are added in double.
 struct Residual {
@@ -81,20 +66,21 @@ void residual_rows(const std::vector<Int>& offsets, const Terms& terms, const Ve
 }
 }
 
-double real_dot(const Cx* a, const Cx* b, Int n) {
-    // sum Re(conj(a) b) in double-double (Dot2), rounded once
-    double sum = 0, low = 0;
-    auto add = [&](double x, double y) {
-        const double p = x * y, e = product_error(x, y, p);
-        const double s = sum + p, right = s - sum;
-        low += ((sum - (s - right)) + (p - right)) + e;
-        sum = s;
-    };
-    for (Int i = 0; i < n; ++i) {
-        add(a[i].real(), b[i].real());
-        add(a[i].imag(), b[i].imag());
+double Pattern::quadratic(const Vec& values, const Cx* x) const {
+    // Fuse the compensated Mx and real(x^H Mx), in the original row order.
+    DdReal acc;
+    for (Int i = 0; i < size; ++i) {
+        if (rows.offsets[i] == rows.offsets[i + 1]) continue;
+        Residual sum(Cx{});
+        for (Int j = rows.offsets[i]; j < rows.offsets[i + 1]; ++j) {
+            const auto [slot, column] = rows.terms[j];
+            sum.subtract(values[slot], x[column]);
+        }
+        const Cx negative = sum.value();
+        acc.add_prod(x[i].real(), negative.real());
+        acc.add_prod(x[i].imag(), negative.imag());
     }
-    return sum + low;
+    return -acc.value();
 }
 
 Pattern::Rows::Rows(Int size, const std::vector<Position>& entries, bool transposed)

@@ -51,7 +51,7 @@ struct Entries {
         Vec values, held;
         void reset_adjoint() { held.assign(values.size(), {}); }
     };
-    std::vector<Int> tape_offset, variant;
+    std::vector<Int> tape_offset, variant, constant_slots;
     struct Group { Int program; Variant part; std::vector<Int> rows; };
     std::vector<Group> groups;
     void reverse_groups(const std::vector<Program>& programs, bool cx, Hoisted& hoisted, Cx* p_bar) const;

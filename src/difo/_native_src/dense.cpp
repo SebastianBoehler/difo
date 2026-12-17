@@ -37,9 +37,22 @@ void Pattern::add_outer(Vec& dest, const Cx* x, const Cx* y, double scale, bool 
 
 bool DenseLU::factor(Int n, Vec& a) {
     size = n;
+    if (n == 2) {
+        auto norm = [](Cx x) { return std::abs(x.real()) + std::abs(x.imag()); };
+        swapped = norm(a[2]) > norm(a[0]);
+        const Int i = swapped ? 2 : 0, j = 2 - i;
+        if (!(norm(a[i]) > 0)) return false;
+        inv0 = 1.0 / a[i];
+        u01 = a[i + 1];
+        l10 = a[j] == Cx{} ? Cx{} : a[j] / a[i];
+        Cx last = a[j + 1];
+        if (l10 != Cx{} && u01 != Cx{}) last -= product(l10, u01);
+        if (!(norm(last) > 0)) return false;
+        inv1 = 1.0 / last;
+        return true;
+    }
     order.resize(n);
     std::iota(order.begin(), order.end(), 0);
-    std::vector<Int> upper;
     upper.reserve(n);
     for (Int k = 0; k < n; ++k) {
         Int pivot = k;
@@ -85,6 +98,22 @@ bool DenseLU::factor(Int n, Vec& a) {
 void DenseLU::solve(const Cx* b, Cx* x, Cx* work, Trans trans) const {
     const Int n = size;
     const bool tr = trans != normal, cj = trans == hermitian;
+    if (n == 2) {
+        // Capture both entries before writing. SparseLU solves in place.
+        if (tr) {
+            Cx first = product(cj ? std::conj(b[0]) : b[0], inv0);
+            Cx last = product((cj ? std::conj(b[1]) : b[1]) - product(u01, first), inv1);
+            first -= product(l10, last);
+            x[swapped] = cj ? std::conj(first) : first;
+            x[!swapped] = cj ? std::conj(last) : last;
+        } else {
+            const Cx first = b[swapped];
+            const Cx last = product(b[!swapped] - product(l10, first), inv1);
+            x[0] = product(first - product(u01, last), inv0);
+            x[1] = last;
+        }
+        return;
+    }
     for (Int k = 0; k < n; ++k) {
         Cx v = tr ? (cj ? std::conj(b[k]) : b[k]) : b[order[k]];
         if (tr) work[k] = v;

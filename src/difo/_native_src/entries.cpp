@@ -73,7 +73,7 @@ DIFO_INLINE void step(const Instruction& ins, std::size_t i, const Int* inputs, 
     case sinh: v[i] = c ? std::sinh(x) : Cx(std::sinh(a)); break;
     case projection:
         v[i] = c ? std::sqrt((1.0 - x) * (1.0 + x)) : Cx(std::sqrt((1 - a) * (1 + a)));
-        if (c && a > 1 && x.imag() == 0) v[i] = std::conj(v[i]);
+        if (c && a > 1 && x.imag() == 0) v[i] = Cx(v[i].real(), -std::abs(v[i].imag()));
         break;
     }
 }
@@ -168,7 +168,20 @@ void Entries::reverse_groups(const std::vector<Program>& programs, bool cx, Hois
         const auto& fn = programs[group.program];
         const auto& part = group.part;
         for (Int i : part.reverse) {
-            dispatch(fn.code[i].op, [&](Int op) {
+            const auto& ins = fn.code[i];
+            if (ins.op == mul && part.differentiable[ins.left] != part.differentiable[ins.right]) {
+                const bool left = part.differentiable[ins.left];
+                const Int dest = left ? ins.left : ins.right;
+                const Int factor = left ? ins.right : ins.left;
+                for (Int row : group.rows) {
+                    const auto offset = tape_offset[row];
+                    auto* held = h.held.data() + offset;
+                    held[dest] += held[i] * h.values[offset + factor];
+                    held[i] = {};
+                }
+                continue;
+            }
+            dispatch(ins.op, [&](Int op) {
                 for (Int row : group.rows) {
                     const auto offset = tape_offset[row];
                     auto* held = h.held.data() + offset;
@@ -219,19 +232,19 @@ void Entries::evaluate(const std::vector<Program>& programs, const Cx* p, bool c
     if (parts) evaluate_groups(programs, p, cx, *hoisted);
     for (std::size_t i = 0; i < evaluations.size(); ++i) {
         const auto [program, first, count, swept] = evaluations[i];
-        if (only_constant && swept) continue;
+        if (only_constant ? swept : (constant && !swept)) continue;
         const auto& fn = programs[program];
         const Int* args = inputs.data() + i * width;
         const Cx* v = nullptr;
         if (swept && parts) {
             v = hoisted->values.data() + tape_offset[i];
-        } else if (swept || !constant) {
+        } else {
             fn.evaluate(args, p, cx, tape);
             v = tape.values.data();
         }
         for (Int k = first; k < first + count; ++k) {
             const auto [slot, output] = bindings[k];
-            values[slot] = !swept && constant ? (*constant)[slot] : v[fn.outputs[output]];
+            values[slot] = v[fn.outputs[output]];
         }
     }
 }

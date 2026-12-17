@@ -80,15 +80,26 @@ void Model::run_carrier(const State& state, Workspace& scratch, Carrier& st,
     apply_parameters(st.p, carrier_changing, carrier_values, sweep, cx);
     auto& ac = scratch.entries;
     ac = carrier_base;
-    carrier_entries.evaluate(programs, st.p.data(), cx, ac, scratch.tape);
+    {
+        DIFO_TIME(stat_entries_ns);
+        carrier_entries.evaluate(programs, st.p.data(), cx, ac, scratch.tape);
+    }
     st.factor.original.resize(a.entries.size());
     for (std::size_t i = 0; i < a.entries.size(); ++i) st.factor.original[i] = ac[carrier_matrix[i]];
-    carrier_lu.factor(a, st.factor, scratch.dense_matrix);
+    {
+        DIFO_TIME(stat_factor_ns);
+        carrier_lu.factor(a, st.factor, scratch.dense_matrix);
+    }
+    if (st.factor.full_dense) stat_dense.fetch_add(1, std::memory_order_relaxed);
     auto& rhs = scratch.rhs;
     rhs.assign(nc, {});
     for (std::size_t i = 0; i < carrier_rhs.size(); i += 2) rhs[carrier_rhs[i + 1]] = ac[carrier_rhs[i]];
     st.solution.resize(nc);
-    carrier_lu.solve(a, st.factor, rhs.data(), st.solution.data(), scratch.work);
+    {
+        DIFO_TIME(stat_solve_ns);
+        carrier_lu.solve(a, st.factor, rhs.data(), st.solution.data(), scratch.work);
+    }
+    stat_carrier_refine.fetch_add(st.factor.last_steps, std::memory_order_relaxed);
 
     st.selectors = state.phased_selectors;
     for (Int d = 0; d < nd; ++d) {
@@ -113,9 +124,12 @@ void Model::run_signal(const State& state, Workspace& scratch, Signal& st,
     signal_parameters(p, cst, row, cx);
     auto& tape = scratch.tape;
     auto& v = scratch.entries;
-    v = signal_base;
-    signal_entries.evaluate(programs, p.data(), cx, v, tape, share_entries ? &state.signal_const : nullptr,
-                            false, &scratch.signal_parts);
+    v = share_entries ? state.signal_const : signal_base;
+    {
+        DIFO_TIME(stat_entries_ns);
+        signal_entries.evaluate(programs, p.data(), cx, v, tape, share_entries ? &state.signal_const : nullptr,
+                                false, &scratch.signal_parts);
+    }
     st.pre.resize(placements.size() / 2);
     for (std::size_t i = 0; i < placements.size(); i += 2) {
         Int slot = placements[i], j = placements[i + 1];
@@ -125,28 +139,38 @@ void Model::run_signal(const State& state, Workspace& scratch, Signal& st,
     for (std::size_t i = 0; i < v.size(); ++i) if (signal_conj[i]) v[i] = std::conj(v[i]);
     st.factor.original.resize(signal_matrix.size());
     for (std::size_t i = 0; i < signal_matrix.size(); ++i) st.factor.original[i] = v[signal_matrix[i]];
-    signal_lu.factor(s, st.factor, scratch.dense_matrix);
+    {
+        DIFO_TIME(stat_factor_ns);
+        signal_lu.factor(s, st.factor, scratch.dense_matrix);
+    }
+    if (st.factor.full_dense) stat_dense.fetch_add(1, std::memory_order_relaxed);
     auto& b = scratch.rhs;
     b.assign(ns, {});
     for (std::size_t i = 0; i < signal_rhs.size(); i += 2) b[signal_rhs[i + 1]] = v[signal_rhs[i]];
     st.solution.resize(ns);
-    signal_lu.solve(s, st.factor, b.data(), st.solution.data(), scratch.work);
+    {
+        DIFO_TIME(stat_solve_ns);
+        signal_lu.solve(s, st.factor, b.data(), st.solution.data(), scratch.work);
+    }
+    stat_signal_refine.fetch_add(st.factor.last_steps, std::memory_order_relaxed);
 
-    st.mvals = noise_base;
-    noise_entries.evaluate(programs, p.data(), cx, st.mvals, tape, share_entries ? &state.noise_const : nullptr,
-                           false, &scratch.noise_parts);
-    st.weights.resize(std::size_t(nd) * ns);
-    st.noise.resize(nd);
-    for (Int d = 0; d < nd; ++d) {
-        const Cx* sel = cst.selectors.data() + d * ns;
-        Cx* w = st.weights.data() + d * ns;
-        signal_lu.solve(s, st.factor, sel, w, scratch.work, hermitian);
-        // sel^H S^-1 M w = w^H M w for w = S^-H sel.
-        // Contract at the sources so the power needs no second signal solve. M w and the
-        // contraction are both accumulated in double-double, so the power is rounded once.
-        std::fill(b.begin(), b.end(), Cx{});
-        m.residual(st.mvals, w, nullptr, b.data(), b.data(), normal);  // b = 0 - M w
-        st.noise[d] = std::sqrt(2 * noise_scale * -real_dot(w, b.data(), ns));
+    {
+        DIFO_TIME(stat_noise_ns);
+        st.mvals = share_entries ? state.noise_const : noise_base;
+        noise_entries.evaluate(programs, p.data(), cx, st.mvals, tape, share_entries ? &state.noise_const : nullptr,
+                               false, &scratch.noise_parts);
+        st.weights.resize(std::size_t(nd) * ns);
+        st.noise.resize(nd);
+        for (Int d = 0; d < nd; ++d) {
+            const Cx* sel = cst.selectors.data() + d * ns;
+            Cx* w = st.weights.data() + d * ns;
+            signal_lu.solve(s, st.factor, sel, w, scratch.work, hermitian);
+            stat_signal_refine.fetch_add(st.factor.last_steps, std::memory_order_relaxed);
+            // sel^H S^-1 M w = w^H M w for w = S^-H sel.
+            // Contract at the sources so the power needs no second signal solve. M w and the
+            // contraction are both accumulated in double-double, so the power is rounded once.
+            st.noise[d] = std::sqrt(2 * noise_scale * m.quadratic(st.mvals, w));
+        }
     }
 }
 
@@ -175,8 +199,8 @@ void Model::prepare_entries(State& state, Workspace& w, const Carrier& carrier, 
     if (!share_entries) return;
     signal_parameters(w.parameters, carrier, 0, cx);
     const auto* params = w.parameters.data();
-    state.signal_const.resize(signal_base.size());
-    state.noise_const.resize(noise_base.size());
+    state.signal_const = signal_base;
+    state.noise_const = noise_base;
     signal_entries.evaluate(programs, params, cx, state.signal_const, w.tape, nullptr, true);
     noise_entries.evaluate(programs, params, cx, state.noise_const, w.tape, nullptr, true);
     signal_entries.fill_tapes(programs, params, cx, w.signal_parts);
@@ -214,57 +238,21 @@ void Model::copy_signal(const Signal& signal, Int row, Cx* out, double* noise) c
     for (Int d = 0; d < nd; ++d) noise[d * sweep_rows + row] = signal.noise[d];
 }
 
-void Model::stream(Lane& lane, const Cx* p, bool cx, Cx* carrier, Cx* signal, double* noise,
-                   Int start, Int end) const {
-    auto& [state, w] = lane;
-    prepare(state, p);
-    state.carriers.resize(1);
-    state.signals.resize(1);
-    auto& c = state.carriers[0];
-    for (Int row = start; row < end; ++row) {
-        if (row == start || nc_rows > 1) {
-            const Int cidx = nc_rows == 1 ? 0 : row;
-            run_carrier(state, w, c, p, cidx, cx);
-            if (row == 0 || nc_rows > 1) copy_carrier(c, cidx, carrier);
-        }
-        if (row == start) prepare_entries(state, w, c, cx);
-        run_signal(state, w, state.signals[0], c, row, cx);
-        copy_signal(state.signals[0], row, signal, noise);
-    }
-}
-
-int Model::sweep_workers() const {
-    // Long sweeps amortize dispatch, but share bandwidth and repeat the
-    // carrier and invariant entry work on each worker.
-    return batch_workers(std::clamp(sweep_rows / 32, 1, 4));
-}
-
-void Model::stream_single(const Cx* p, bool cx, Cx* carrier, Cx* signal, double* noise, int workers) {
-    auto& lane = single;
-    if (!lane.state.complete && lane.state.matches(p, np, cx)) {
-        std::copy(streamed_carrier_output.begin(), streamed_carrier_output.end(), carrier);
-        std::copy(streamed_signal_output.begin(), streamed_signal_output.end(), signal);
-        std::copy(streamed_noise_output.begin(), streamed_noise_output.end(), noise);
-        return;
-    }
-    lane.state.valid = false;
-    lane.state.complete = false;
-    if (workers == 1) {
-        stream(lane, p, cx, carrier, signal, noise, 0, sweep_rows);
-    } else {
-        auto cache = take_cached_batch(1, workers);
-        run_workers(workers, [&](int index) {
-            const Int start = std::int64_t(sweep_rows) * index / workers;
-            const Int end = std::int64_t(sweep_rows) * (index + 1) / workers;
-            stream(cache.lanes[index], p, cx, carrier, signal, noise, start, end);
-        });
-        store_cached_batch(std::move(cache));
-    }
-    streamed_carrier_output.assign(carrier, carrier + std::size_t(nc) * nc_rows);
-    streamed_signal_output.assign(signal, signal + std::size_t(ns) * sweep_rows);
-    streamed_noise_output.assign(noise, noise + std::size_t(nd) * sweep_rows);
-    lane.state.key.assign(p, p + np);
-    lane.state.complex = cx;
-    lane.state.valid = true;
+DifoStats Model::stats() const {
+    return DifoStats{
+        stat_forward.load(std::memory_order_relaxed),
+        stat_backward.load(std::memory_order_relaxed),
+        stat_sensitivity.load(std::memory_order_relaxed),
+        stat_carrier_refine.load(std::memory_order_relaxed),
+        stat_signal_refine.load(std::memory_order_relaxed),
+        stat_dense.load(std::memory_order_relaxed),
+        stat_entries_ns.load(std::memory_order_relaxed),
+        stat_factor_ns.load(std::memory_order_relaxed),
+        stat_solve_ns.load(std::memory_order_relaxed),
+        stat_noise_ns.load(std::memory_order_relaxed),
+        stat_adjoint_ns.load(std::memory_order_relaxed),
+        stat_last_workers.load(std::memory_order_relaxed),
+        0,
+    };
 }
 }

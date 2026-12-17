@@ -96,7 +96,7 @@ _INSTRUCTIONS = np.dtype(
 
 
 @functools.cache
-def compile_program(index, width):
+def compile_program(index, width, swept=()):
     program = [(_INPUT, i, -1, False, 0) for i in range(width)]
     args = tuple(_Value(program, i) for i in range(width))
     backend = sys.modules[__name__]
@@ -112,4 +112,25 @@ def compile_program(index, width):
     for i in range(len(program) - 1, width - 1, -1):
         if i in used:
             used.update(v for v in program[i][1:3] if v >= 0)
-    return np.array(program, dtype=_INSTRUCTIONS), outputs, tuple(i for i in range(width) if i in used)
+    # Intern identical expressions without reordering operands or conflating signed zeros.
+    # Merging active paths changes the order of cotangent summation near
+    # cancellation. Only literal and sweep-only expressions have no adjoint.
+    code, slots, remap = [], {}, {}
+    fixed = set(swept)
+    for i, (op, left, right, cx, value) in enumerate(program):
+        if i not in used:
+            continue
+        if op != _INPUT:
+            if (left < 0 or left in fixed) and (right < 0 or right in fixed):
+                fixed.add(i)
+            left, right = remap.get(left, -1), remap.get(right, -1)
+        key = (op, left, right, cx, np.complex128(value).tobytes()) if i in fixed else i
+        if key not in slots:
+            slots[key] = len(code)
+            code.append((op, left, right, cx, value))
+        remap[i] = slots[key]
+    return (
+        np.array(code, dtype=_INSTRUCTIONS),
+        tuple(remap[i] for i in outputs),
+        tuple(i for i in range(width) if i in used),
+    )

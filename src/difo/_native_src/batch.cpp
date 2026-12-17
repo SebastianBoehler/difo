@@ -15,15 +15,17 @@ constexpr std::size_t sweep_work_per_worker = 256 * 1024;
 void Model::forward(int batch, bool cx, const Cx* p, Cx* carrier, Cx* signal, double* noise,
                     bool retain, bool bounded) {
     const std::lock_guard<std::mutex> lock(mutex);
+    stat_forward.fetch_add(1, std::memory_order_relaxed);
     const auto sweep_size = sweep_state_bytes();
     if (batch == 1) {
         // Small sweeps take less CPU time in one lane. Each extra lane pays
-        // for dispatch, carrier factorization and invariant entry setup.
+        // for dispatch and a private copy of the entry tapes.
         const auto work = sweep_size / sweep_work_per_worker;
         // Forward rows are independent. Gradient sweeps keep their reduction order.
         const int lanes = std::clamp(sweep_rows / 20, 1, 5);
         const int workers = bounded && !retain && work > 1
             ? batch_workers(static_cast<int>(std::min<std::size_t>(lanes, work))) : 1;
+        stat_last_workers.store(workers, std::memory_order_relaxed);
         if (bounded && (sweep_size > sweep_budget || workers > 1)) {
             stream_single(p, cx, carrier, signal, noise, workers);
         } else {
@@ -34,6 +36,7 @@ void Model::forward(int batch, bool cx, const Cx* p, Cx* carrier, Cx* signal, do
     }
     const int workers = batch_workers(batch);
     if (!workers) return;
+    stat_last_workers.store(workers, std::memory_order_relaxed);
     const bool streaming = bounded && sweep_size > sweep_budget / workers;
     auto cache = retain || workers > 1 ? take_cached_batch(batch, workers) : CachedBatch{};
     if (retain && !streaming) cache.slices.resize(workers);
@@ -75,8 +78,10 @@ void Model::forward(int batch, bool cx, const Cx* p, Cx* carrier, Cx* signal, do
 void Model::backward(int batch, bool cx, const Cx* p, const Cx* ct_c, const Cx* ct_sig,
                      const double* ct_noise, Cx* gradient, bool bounded) {
     const std::lock_guard<std::mutex> lock(mutex);
+    stat_backward.fetch_add(1, std::memory_order_relaxed);
     const auto sweep_size = sweep_state_bytes();
     if (batch == 1) {
+        stat_last_workers.store(1, std::memory_order_relaxed);
         if (bounded && sweep_size > sweep_budget) {
             reverse_stream(single, p, ct_c, ct_sig, ct_noise, gradient, cx);
         } else {
@@ -87,6 +92,7 @@ void Model::backward(int batch, bool cx, const Cx* p, const Cx* ct_c, const Cx* 
     }
     const int workers = batch_workers(batch);
     if (!workers) return;
+    stat_last_workers.store(workers, std::memory_order_relaxed);
     const bool streaming = bounded && sweep_size > sweep_budget / workers;
     auto cache = take_cached_batch(batch, workers);
     run_workers(workers, [&](int index) {

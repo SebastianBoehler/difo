@@ -105,7 +105,14 @@ def _quota():
     return min(limits, default=None)
 
 
+@cache
+def _all_cpus():
+    return frozenset(range(os.cpu_count() or 1))
+
+
 def affinity():
+    if not hasattr(os, "sched_getaffinity"):
+        return _all_cpus()
     try:
         return frozenset(os.sched_getaffinity(0))
     except (AttributeError, OSError):

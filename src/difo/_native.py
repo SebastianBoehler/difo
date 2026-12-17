@@ -6,6 +6,7 @@ import ctypes as C
 import functools
 import logging
 import math
+import os
 import platform
 import sys
 import weakref
@@ -20,6 +21,25 @@ logger = logging.getLogger(__name__)
 
 _Ptr = C.c_void_p
 _Int = C.c_int32
+_ABI_MAJOR = 2
+
+
+class _DifoStats(C.Structure):
+    _fields_ = [
+        ("forward_calls", C.c_uint64),
+        ("backward_calls", C.c_uint64),
+        ("sensitivity_calls", C.c_uint64),
+        ("carrier_refinements", C.c_uint64),
+        ("signal_refinements", C.c_uint64),
+        ("dense_fallbacks", C.c_uint64),
+        ("phase_entries_ns", C.c_uint64),
+        ("phase_factor_ns", C.c_uint64),
+        ("phase_solve_ns", C.c_uint64),
+        ("phase_noise_ns", C.c_uint64),
+        ("phase_adjoint_ns", C.c_uint64),
+        ("last_workers", _Int),
+        ("reserved", _Int),
+    ]
 
 
 class _Buffer(C.Structure):
@@ -61,32 +81,52 @@ class _Spec(C.Structure):
     ]
 
 
+def _require_native() -> bool:
+    return os.environ.get("DIFO_REQUIRE_NATIVE", "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 @functools.cache
-def _library():
+def _library_cached():
     system = sys.platform
     extension = {"darwin": "dylib", "linux": "so"}.get(system)
     if extension is None:
-        return None
+        return None, f"unsupported native platform {system}"
     name = f"_native_kernel-{system}-{platform.machine().lower()}.{extension}"
     path = Path(__file__).with_name(name)
     try:
         if not path.is_file():
-            logger.debug("Native kernel unavailable: %s is missing", path.name)
-            return None
-        return _bind(path)
-    except (OSError, AttributeError) as exc:
+            reason = f"native kernel {path.name} is missing"
+            logger.debug("Native kernel unavailable: %s", reason)
+            return None, reason
+        return _bind(path), ""
+    except (OSError, AttributeError, RuntimeError) as exc:
         logger.debug("Native kernel unavailable: %s", exc)
-        return None
+        return None, str(exc)
+
+
+def _library():
+    lib, reason = _library_cached()
+    if lib is None and _require_native():
+        raise RuntimeError(f"DIFO_REQUIRE_NATIVE=1 is set, but native kernel could not be loaded: {reason}")
+    return lib
 
 
 def _bind(path):
     lib = C.CDLL(str(path))
+    lib.difo_abi_version.argtypes = []
+    lib.difo_abi_version.restype = C.c_uint64
+    expected = (_ABI_MAJOR << 32) | C.sizeof(_Spec)
+    actual = lib.difo_abi_version()
+    if actual != expected:
+        raise RuntimeError(f"difo native ABI mismatch: kernel={actual:#x}, Python={expected:#x}")
     lib.difo_create.argtypes = [C.POINTER(_Spec)]
     lib.difo_create.restype = _Ptr
     lib.difo_destroy.argtypes = [_Ptr]
     lib.difo_destroy.restype = None
     lib.difo_error.argtypes = []
     lib.difo_error.restype = C.c_char_p
+    lib.difo_last_stats.argtypes = [_Ptr, C.POINTER(_DifoStats)]
+    lib.difo_last_stats.restype = C.c_int
     lib.difo_run_forward.argtypes = [_Ptr, _Int, C.c_bool, *([_Ptr] * 4), C.c_bool, C.c_bool]
     lib.difo_run_forward.restype = C.c_int
     lib.difo_run_backward.argtypes = [_Ptr, _Int, C.c_bool, *([_Ptr] * 5), C.c_bool]
@@ -160,6 +200,7 @@ class Context:
         self.carrier_rows = plan.nc_rows
         self.R = max(plan.nc_rows, plan.ns_rows)
         self.parameters = plan.parameters
+        self.complex_sweep = bool(np.any(plan.ccv.imag != 0) or np.any(plan.scv.imag != 0))
         self.shapes = ((self.nc, self.carrier_rows), (self.ns, self.R), (self.D, self.R))
         self.handle = _make_context(self.lib, plan)
         weakref.finalize(self, self.lib.difo_destroy, self.handle)
@@ -173,23 +214,22 @@ class Context:
             raise ValueError("Optical parameter batch exceeds the native kernel's index range")
         # A single design can also run across several frequency workers.
         self.lib.difo_set_worker_limit(_hardware.threads())
-        return p, np.ascontiguousarray(p, dtype=np.complex128), batch
+        cx = bool(np.iscomplexobj(p) or self.complex_sweep)
+        return p, np.ascontiguousarray(p, dtype=np.complex128), batch, cx
 
     def forward(self, p0, *, retain=False, bounded=False):
-        p, params, batch = self._parameters(p0)
+        p, params, batch, cx = self._parameters(p0)
         outputs = tuple(
             np.empty(p.shape[:-1] + shape, dtype=dtype)
             for shape, dtype in zip(self.shapes, (np.complex128, np.complex128, np.float64))
         )
         buffers = (a.ctypes.data for a in outputs)
-        if self.lib.difo_run_forward(
-            self.handle, batch, np.iscomplexobj(p), params.ctypes.data, *buffers, retain, bounded
-        ):
+        if self.lib.difo_run_forward(self.handle, batch, cx, params.ctypes.data, *buffers, retain, bounded):
             raise RuntimeError(self.lib.difo_error().decode())
         return outputs
 
     def backward(self, p0, ct_c, ct_sig, ct_noise, *, bounded=False):
-        p, params, batch = self._parameters(p0)
+        p, params, batch, cx = self._parameters(p0)
         cts = (
             np.ascontiguousarray(ct_c, dtype=np.complex128),
             np.ascontiguousarray(ct_sig, dtype=np.complex128),
@@ -202,7 +242,7 @@ class Context:
         if self.lib.difo_run_backward(
             self.handle,
             batch,
-            np.iscomplexobj(p),
+            cx,
             params.ctypes.data,
             *(a.ctypes.data for a in cts),
             grad.ctypes.data,
@@ -214,13 +254,13 @@ class Context:
         )
 
     def sensitivity(self, p0, first, second, detector):
-        p, params, batch = self._parameters(p0)
+        p, params, batch, cx = self._parameters(p0)
         values = np.empty(p.shape[:-1], dtype=np.float64)
         grad = np.empty(p.shape, dtype=np.complex128)
         if self.lib.difo_sensitivity(
             self.handle,
             batch,
-            np.iscomplexobj(p),
+            cx,
             params.ctypes.data,
             first,
             second,
@@ -230,3 +270,9 @@ class Context:
         ):
             raise RuntimeError(self.lib.difo_error().decode())
         return values, grad
+
+    def last_stats(self):
+        stats = _DifoStats()
+        if self.lib.difo_last_stats(self.handle, C.byref(stats)):
+            raise RuntimeError(self.lib.difo_error().decode())
+        return {name: int(getattr(stats, name)) for name, _ in _DifoStats._fields_ if name != "reserved"}

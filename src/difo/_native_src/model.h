@@ -2,9 +2,27 @@
 #include "entries.h"
 #include "linalg.h"
 
+#include <atomic>
+#include <chrono>
 #include <mutex>
 
 namespace difo {
+#ifdef DIFO_PROFILE_PHASES
+struct PhaseTimer {
+    std::atomic<std::uint64_t>& target;
+    std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+    ~PhaseTimer() {
+        target.fetch_add(
+            static_cast<std::uint64_t>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(
+                    std::chrono::steady_clock::now() - start).count()),
+            std::memory_order_relaxed);
+    }
+};
+#define DIFO_TIME(stat) PhaseTimer difo_timer_##stat{stat}
+#else
+#define DIFO_TIME(stat) ((void)0)
+#endif
 class Model {
     struct Carrier {
         Vec p, solution, selectors;
@@ -73,6 +91,11 @@ class Model {
     Vec streamed_carrier_output, streamed_signal_output;
     std::vector<double> streamed_noise_output;
     std::mutex mutex;
+    mutable std::atomic<std::uint64_t> stat_forward{0}, stat_backward{0}, stat_sensitivity{0};
+    mutable std::atomic<std::uint64_t> stat_carrier_refine{0}, stat_signal_refine{0}, stat_dense{0};
+    mutable std::atomic<std::uint64_t> stat_entries_ns{0}, stat_factor_ns{0}, stat_solve_ns{0};
+    mutable std::atomic<std::uint64_t> stat_noise_ns{0}, stat_adjoint_ns{0};
+    mutable std::atomic<Int> stat_last_workers{1};
 
     std::size_t sweep_state_bytes() const;
     void prepare(State& state, const Cx* p) const;
@@ -110,5 +133,6 @@ public:
                   const double* ct_noise, Cx* gradient, bool bounded);
     void sensitivity(int batch, bool cx, const Cx* p, Int first, Int second, Int detector,
                      double* values, Cx* gradients);
+    DifoStats stats() const;
 };
 }

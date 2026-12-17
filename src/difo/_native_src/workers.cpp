@@ -1,4 +1,5 @@
 #include "workers.h"
+#include "abi.h"
 
 #include <algorithm>
 #include <chrono>
@@ -89,7 +90,7 @@ public:
 };
 }
 
-extern "C" void difo_set_worker_limit(int count) {
+extern "C" DIFO_EXPORT void difo_set_worker_limit(int count) {
     configured_workers = count;
 }
 

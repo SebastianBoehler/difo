@@ -79,6 +79,7 @@ void Model::reverse_carrier(Workspace& w, const Carrier& st, const Cx* c_bar, Cx
 
 void Model::reverse(const State& state, Workspace& w, const Cx* ct_c, const Cx* ct_sig,
                     const double* ct_noise, Cx* p_bar, bool cx, const Cx* stream, Readout* readout) const {
+    DIFO_TIME(stat_adjoint_ns);
     const auto& carriers = state.carriers;
     const auto& signals = state.signals;
     std::fill_n(p_bar, np, Cx{});
@@ -123,19 +124,24 @@ void Model::reverse(const State& state, Workspace& w, const Cx* ct_c, const Cx* 
         }
 
         if (!stream) signal_parameters(w.parameters, carrier, r, cx);
-        w.grad_row.assign(np, {});
+        // During a hoisted sweep all active derivatives go to held operands.
+        // Only the unplanned case needs a separate per-row gradient.
+        const bool held = share_entries && signal_entries.width <= 32 && noise_entries.width <= 32;
+        if (!held) w.grad_row.assign(np, {});
         const EntrySubset subset = !share_entries ? all_entries : (stream ? streamed_entries : swept_entries);
         signal_entries.adjoint(programs, w.parameters.data(), cx, w.signal_ct, w.grad_row.data(), w.tape, subset,
                                &w.signal_parts);
         noise_entries.adjoint(programs, w.parameters.data(), cx, w.noise_ct, w.grad_row.data(), w.tape, subset,
                               &w.noise_parts);
         if (share_entries) {
-            for (std::size_t i = 0; i < w.signal_ct.size(); ++i) w.signal_const_ct[i] += w.signal_ct[i];
-            for (std::size_t i = 0; i < w.noise_ct.size(); ++i) w.noise_const_ct[i] += w.noise_ct[i];
+            for (Int i : signal_entries.constant_slots) w.signal_const_ct[i] += w.signal_ct[i];
+            for (Int i : noise_entries.constant_slots) w.noise_const_ct[i] += w.noise_ct[i];
         }
-        if (nc_rows == 1 || r == 0) for (Int i : signal_changing) w.grad_row[i] = {};
-        for (Int i : carrier_changing) w.grad_row[i] = {};
-        for (Int i = 0; i < np; ++i) p_bar[i] += w.grad_row[i];
+        if (!held) {
+            if (nc_rows == 1 || r == 0) for (Int i : signal_changing) w.grad_row[i] = {};
+            for (Int i : carrier_changing) w.grad_row[i] = {};
+            for (Int i = 0; i < np; ++i) p_bar[i] += w.grad_row[i];
+        }
 
         for (std::size_t i = 0; i < phases.size(); i += 2) {
             Int slot = phases[i];
@@ -169,7 +175,6 @@ void Model::prepare_stream(Lane& lane, const Cx* p, bool cx, Int start) const {
     auto& [state, w] = lane;
     prepare(state, p);
     state.carriers.resize(1);
-    state.signals.resize(1);
     run_carrier(state, w, state.carriers[0], p, nc_rows == 1 ? 0 : start, cx);
     prepare_entries(state, w, state.carriers[0], cx);
 }

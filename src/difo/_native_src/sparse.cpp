@@ -102,7 +102,7 @@ SparseLU::SparseLU(const Pattern& p) : n(p.size), root(n), order(minimum_degree(
 }
 
 std::size_t SparseLU::factor_bytes() const {
-    return (source_slots.size() + slots + root + n - root) * sizeof(Cx)
+    return (source_slots.size() + slots + n) * sizeof(Cx)
            + root_slots.size() * sizeof(DenseLU::Entry) + 2 * (n - root) * sizeof(Int);
 }
 
@@ -169,10 +169,10 @@ void SparseLU::triangular(const Factor& f, const Cx* b, Cx* x, Cx* work, Trans t
 void SparseLU::solve(const Pattern& p, const Factor& f, const Cx* b, Cx* x,
                      Vec& scratch, Trans trans) const {
     // Iterative refinement on a double-double residual, with the solution carried as the
-    // unevaluated sum x + low: it converges to the correctly rounded solution of the stored
-    // system whenever cond(A) * eps < 1, componentwise, so a dark port (a component far
-    // below the largest) is resolved as well as a bright one. It ends once a correction
-    // changes no component by more than a unit roundoff, or once the next one, predicted
+    // unevaluated sum x + low: when cond(A) * eps < 1 it targets componentwise residual
+    // accuracy to double precision (within ~1 ULP on final x + low rounding), so a dark
+    // port far below the largest component is resolved alongside a bright one. It ends once
+    // a correction changes no component by more than a unit roundoff, or once the next one, predicted
     // from the rate of convergence (change^2 / previous change, the first solve counting as
     // a change of one), would not; also when a small correction shrank by less than half
     // (no further progress), or at the step limit. Early changes near one are not stalls:
@@ -185,7 +185,8 @@ void SparseLU::solve(const Pattern& p, const Factor& f, const Cx* b, Cx* x,
     triangular(f, b, x, work, trans);
     std::fill_n(low, n, Cx{});
     double previous = 1;
-    for (int step = 0; step < max_steps; ++step) {
+    int step = 0;
+    for (; step < max_steps; ++step) {
         p.residual(f.original, x, step ? low : nullptr, b, residual, trans);
         triangular(f, residual, delta, work, trans);
         double scale = 0;
@@ -202,10 +203,17 @@ void SparseLU::solve(const Pattern& p, const Factor& f, const Cx* b, Cx* x,
             x[k] = sum + error;
             low[k] = error - (x[k] - sum);
         }
-        if (change <= settled || change * change <= settled * previous) break;
-        if (step > 0 && change <= stall_below && change > stalled * previous) break;
+        if (change <= settled || change * change <= settled * previous) {
+            ++step;
+            break;
+        }
+        if (step > 0 && change <= stall_below && change > stalled * previous) {
+            ++step;
+            break;
+        }
         previous = change;
     }
+    f.last_steps = static_cast<std::uint32_t>(step);
     for (Int k = 0; k < n; ++k) x[k] += low[k];
 }
 }

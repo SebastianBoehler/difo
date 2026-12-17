@@ -22,8 +22,20 @@ Variant Program::variant(std::uint32_t input_mask, unsigned outputs_used) const 
             moves[i] = depends(moves);
             part.differentiable[i] = depends(part.differentiable);
         }
-        if (moves[i]) part.forward.push_back(static_cast<Int>(i));
+
     }
+    // Evaluate only the moving ancestors of bound outputs.
+    std::vector<unsigned char> live(code.size());
+    for (unsigned k = 0; k < outputs.size(); ++k)
+        if (outputs_used & (1u << k)) live[outputs[k]] = 1;
+    for (std::size_t i = code.size(); i-- > 0;) {
+        if (!live[i] || !moves[i]) continue;
+        part.forward.push_back(static_cast<Int>(i));
+        if (code[i].op == input) continue;
+        live[code[i].left] = 1;
+        if (code[i].right >= 0) live[code[i].right] = 1;
+    }
+    std::reverse(part.forward.begin(), part.forward.end());
     // A bound output is active even when its numerical seed is zero.
     // Keep the original reverse order within both parts of the sweep.
     std::vector<unsigned char> active(code.size());
@@ -40,6 +52,10 @@ Variant Program::variant(std::uint32_t input_mask, unsigned outputs_used) const 
 }
 
 void Entries::hoist(const std::vector<Program>& programs, const std::vector<Int>& changing) {
+    for (auto row : evaluations)
+        if (!row.swept)
+            for (Int j = row.first; j < row.first + row.count; ++j)
+                constant_slots.push_back(bindings[j].slot);
     if (width > 32) return;
     std::map<std::tuple<Int, std::uint32_t, unsigned>, Int> known;
     tape_offset.assign(evaluations.size(), -1);
