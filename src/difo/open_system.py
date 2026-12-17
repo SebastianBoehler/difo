@@ -1,4 +1,4 @@
-"""Small finite-dimensional, time-independent Lindblad master equations."""
+"""Finite-dimensional, time-independent Lindblad master equations."""
 
 from dataclasses import dataclass
 
@@ -16,32 +16,46 @@ def _matrix(value, n=None):
 
 @dataclass(frozen=True)
 class Lindblad:
-    """A prepared constant Lindblad generator; numerical evaluation requires SciPy."""
+    """Prepared constant generator acting directly on density matrices."""
 
     dimension: int
-    generator: np.ndarray
+    _drift: np.ndarray
+    _jumps: tuple
+    _trace: float
 
     @classmethod
     def prepare(cls, hamiltonian, collapse=()):
-        """Build the generator; each collapse operator includes its square-root rate."""
+        """Build the generator. Each collapse operator includes its square-root rate."""
         h = _matrix(hamiltonian)
         n = len(h)
-        if n > 24:
-            raise ValueError("the dense Lindblad generator supports dimension at most 24")
         if not np.allclose(h, h.conj().T, atol=1e-12, rtol=0):
             raise ValueError("Hamiltonian must be Hermitian")
-        eye = np.eye(n)
-        # Column-major vec convention: vec(A @ rho @ B) = (B.T ⊗ A) @ vec(rho).
-        generator = -1j * (np.kron(eye, h) - np.kron(h.T, eye))
+        drift = -1j * h
+        jumps = []
+        trace = 0.0
         for value in collapse:
-            jump = _matrix(value, n)
-            rate = jump.conj().T @ jump
-            generator += np.kron(jump.conj(), jump) - 0.5 * (np.kron(eye, rate) + np.kron(rate.T, eye))
-        generator.setflags(write=False)
-        return cls(n, generator)
+            jump = _matrix(value, n).copy()
+            adj = jump.conj().T
+            drift -= 0.5 * (adj @ jump)
+            trace += abs(np.trace(jump)) ** 2 - n * np.vdot(jump, jump).real
+            jump.setflags(write=False)
+            adj.setflags(write=False)
+            jumps.append((jump, adj))
+        drift.setflags(write=False)
+        return cls(n, drift, tuple(jumps), trace)
+
+    @property
+    def generator(self):
+        """Materialize the dense column-major generator only on explicit request."""
+        eye = np.eye(self.dimension)
+        matrix = np.kron(eye, self._drift) + np.kron(self._drift.conj(), eye)
+        for jump, adj in self._jumps:
+            matrix += np.kron(adj.T, jump)
+        matrix.setflags(write=False)
+        return matrix
 
     def propagate(self, density, time):
-        """Apply the matrix exponential to a density operator without forming that exponential."""
+        """Apply the exponential with O(d²) storage per operator. Requires difo[quantum]."""
         rho = _matrix(density, self.dimension)
         time = float(time)
         if not np.isfinite(time) or time < 0:
@@ -49,15 +63,25 @@ class Lindblad:
         if time == 0:
             return rho.copy()
         try:
-            from scipy.sparse.linalg import expm_multiply
+            from scipy.sparse.linalg import LinearOperator, expm_multiply
         except ModuleNotFoundError as e:
             if e.name != "scipy":
                 raise
             raise ModuleNotFoundError("Lindblad evolution requires the optional difo[quantum] extra") from e
-        vector = expm_multiply(time * self.generator, rho.ravel(order="F"))
+        drift, adjoint = self._drift, self._drift.conj().T
+
+        def action(vector, reverse=False):
+            x = vector.reshape(rho.shape, order="F")
+            result = adjoint @ x + x @ drift if reverse else drift @ x + x @ adjoint
+            for jump, adj in self._jumps:
+                result += adj @ x @ jump if reverse else jump @ x @ adj
+            return (time * result).ravel(order="F")
+
+        op = LinearOperator((rho.size, rho.size), matvec=action, rmatvec=lambda v: action(v, True), dtype=complex)
+        vector = expm_multiply(op, rho.ravel(order="F"), traceA=time * self._trace)
         return vector.reshape(rho.shape, order="F")
 
 
 def evolve(density, hamiltonian, collapse, time):
-    """Solve a constant Lindblad equation once; reuse a Lindblad plan for repeated calls."""
+    """Solve a constant Lindblad equation once. Reuse a Lindblad plan for repeated calls."""
     return Lindblad.prepare(hamiltonian, collapse).propagate(density, time)

@@ -7,6 +7,7 @@ from operator import index
 import numpy as np
 
 from .fock import FockPlan, _fixed_array, _occupations, phase_diffusion
+from .spatial import _xp
 
 
 class FockSpace:
@@ -45,8 +46,9 @@ class FockSpace:
         return tuple(FockPlan.prepare(tuple(_occupations(self.modes, n))) for n in range(self.cutoff + 1))
 
     def _density(self, value):
-        rho = np.asarray(value, dtype=complex)
-        if rho.shape != (len(self.occupations),) * 2 or not np.isfinite(rho).all():
+        xp = _xp(value)
+        rho = xp.asarray(value, dtype=complex)
+        if rho.shape != (len(self.occupations),) * 2 or (xp is np and not np.isfinite(rho).all()):
             raise ValueError("density matrix must be finite and match this Fock basis")
         return rho
 
@@ -64,13 +66,18 @@ class FockSpace:
         eye = np.eye(self.modes)
         if u.shape != eye.shape or not np.allclose(u.conj().T @ u, eye, atol=1e-12, rtol=0):
             raise ValueError("passive evolution requires a unitary mode matrix")
-        v = np.zeros_like(rho)
+        left, result = np.empty_like(rho), np.empty_like(rho)
+        blocks = []
         start = 0
         for sector in self._sectors:
             stop = start + len(sector.occupations)
-            v[start:stop, start:stop] = sector.transition(u)
+            block = sector.transition(u)
+            left[start:stop] = block @ rho[start:stop]
+            blocks.append((slice(start, stop), block))
             start = stop
-        return (v @ rho) @ v.conj().T
+        for columns, block in blocks:
+            result[:, columns] = left[:, columns] @ block.conj().T
+        return result
 
     @lru_cache(maxsize=32)
     def prepare_squeezing(self, mode, other_mode=None):
@@ -82,7 +89,7 @@ class FockSpace:
     def squeeze(self, density, mode, strength, phase=0.0, *, other_mode=None):
         """Apply squeezing to a density; preserve the weight lost at the cutoff."""
         rho = self._density(density)
-        s = np.asarray(self.prepare_squeezing(mode, other_mode).matrix(strength, phase))
+        s = self.prepare_squeezing(mode, other_mode).matrix(strength, phase)
         return (s @ rho) @ s.conj().T
 
     def dephase(self, density, variance):
@@ -98,7 +105,7 @@ class FockSpace:
                 src.append(i)
                 dst.append(self._index[target])
                 n.append(p[mode])
-        return _fixed_array(src), _fixed_array(dst), _fixed_array(n)
+        return _fixed_array(src), _fixed_array(dst), _fixed_array(n), _fixed_array(np.sqrt([comb(q, lost) for q in n]))
 
     def loss(self, density, mode, efficiency):
         """Trace out an unobserved vacuum-loss output for one mode."""
@@ -108,8 +115,8 @@ class FockSpace:
             raise ValueError("loss mode or efficiency is out of range")
         result = np.zeros_like(rho)
         for k in range(self.cutoff + 1):
-            src, dst, n = self._downshift(mode, k)
-            weight = np.sqrt([comb(int(q), k) for q in n]) * eta ** ((n - k) / 2) * (1 - eta) ** (k / 2)
+            src, dst, n, factors = self._downshift(mode, k)
+            weight = factors * eta ** ((n - k) / 2) * (1 - eta) ** (k / 2)
             result[np.ix_(dst, dst)] += rho[np.ix_(src, src)] * np.outer(weight, weight)
         return result
 

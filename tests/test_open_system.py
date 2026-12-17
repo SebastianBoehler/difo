@@ -30,3 +30,18 @@ def test_lindblad_coherent_rabi_evolution_and_limits():
     np.testing.assert_allclose(result, np.outer(target, target.conj()), atol=1e-13)
     with pytest.raises(ValueError, match="Hermitian"):
         evolve(rho, np.array([[0, 1], [0, 0]]), [], time)
+
+
+def test_matrix_free_evolution_matches_complex_dense_generator():
+    scipy = pytest.importorskip("scipy.linalg")
+    from difo.open_system import Lindblad
+
+    rng = np.random.default_rng(3)
+    h, jump, state = rng.normal(size=(3, 3, 3)) + 1j * rng.normal(size=(3, 3, 3))
+    rho = state @ state.conj().T
+    rho /= np.trace(rho)
+    plan = Lindblad.prepare(h + h.conj().T, [jump])
+    expected = scipy.expm(0.6 * plan.generator) @ rho.ravel(order="F")
+    np.testing.assert_allclose(plan.propagate(rho, 0.6).ravel(order="F"), expected, atol=1e-13)
+    large = Lindblad.prepare(np.zeros((50, 50)))
+    np.testing.assert_allclose(large.propagate(np.eye(50), 1.0), np.eye(50))

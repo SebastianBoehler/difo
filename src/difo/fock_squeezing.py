@@ -20,6 +20,9 @@ class SqueezingPlan:
     _weights: np.ndarray
     _orders: np.ndarray
     _max_power: int
+    _dest: tuple
+    _active: tuple
+    _dimension: int
 
     @classmethod
     def prepare(cls, occupations, mode, other_mode=None):
@@ -44,6 +47,22 @@ class SqueezingPlan:
                 lower = tuple(x - (step if m in modes else 0) for m, x in enumerate(occ))
                 if lower not in lookup:
                     raise ValueError("occupations must be closed under lowering the squeezed modes")
+        # Spectator occupations are conserved. Compute each active transition once.
+        active = [tuple(p[m] for m in modes) for p in patterns]
+        templates = tuple(dict.fromkeys(active))
+        ids = {p: i for i, p in enumerate(templates)}
+        labels = {}
+        groups = []
+        for p in patterns:
+            spectators = tuple(x for i, x in enumerate(p) if i not in modes)
+            sector = p[mode] % 2 if other is None else p[mode] - p[other]
+            groups.append(labels.setdefault((spectators, sector), len(labels)))
+        groups = np.asarray(groups)
+        dest = np.nonzero(groups[:, None] == groups)
+        indices = np.array([ids[p] for p in active])
+        patterns = templates
+        modes = tuple(range(len(modes)))
+        lookup = ids
         rows, cols, powers, weights, orders = [], [], [], [], []
         for j, occupation in enumerate(patterns):
             orders.append(sum(occupation[m] for m in modes) + (0.5 if step == 2 else 1))
@@ -63,6 +82,9 @@ class SqueezingPlan:
             _fixed_array(weights),
             _fixed_array(orders),
             max(powers, default=0),
+            tuple(_fixed_array(a) for a in dest),
+            tuple(_fixed_array(indices[a]) for a in dest),
+            dimension,
         )
 
     def matrix(self, strength, phase=0.0):
@@ -96,4 +118,11 @@ class SqueezingPlan:
             lower_factor = identity.at[self._cols, self._rows].set(parity * values.conj())
         e = xp.exp(-xp.abs(r))
         inv_cosh = 2 * e / (1 + e**2)
-        return (raise_factor * inv_cosh**self._orders) @ lower_factor
+        template = (raise_factor * inv_cosh**self._orders) @ lower_factor
+        if self._dimension == len(self._orders):
+            return template
+        result = xp.zeros((self._dimension, self._dimension), dtype=template.dtype)
+        if xp is np:
+            result[self._dest] = template[self._active]
+            return result
+        return result.at[self._dest].set(template[self._active])

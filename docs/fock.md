@@ -68,13 +68,14 @@ This is not esQueranto API or feature parity. See the
 import numpy as np
 from difo.fock_density import FockSpace
 
-space = FockSpace(2, cutoff=2)
+space = FockSpace(2, cutoff=4)
 ket = np.zeros(len(space.occupations))
-ket[space.occupations.index((1, 1))] = 1
-rho = space.passive(space.density(ket), np.array([[1, -1], [1, 1]]) / np.sqrt(2))
+ket[space.occupations.index((1, 0))] = 1
+c, s = np.cos(0.37), np.sin(0.37)
+rho = space.passive(space.density(ket), np.array([[c, -s], [s, c]]))
 rho = space.dephase(rho, [0.2, 0.0])
 rho = space.loss(rho, 0, 0.7)
-conditioned, probability = space.project(rho, {0: 1})
+conditioned, probability = space.project(rho, {1: 1})
 ```
 
 This global-cutoff basis retains cross-sector coherences. `loss` traces out
@@ -86,11 +87,15 @@ These density operations are NumPy-only and subject to an explicit size cap.
 
 Single- and two-mode gates can act on arbitrary supported input occupations
 or mixed states, not just vacuum. For example, apply a two-mode squeezer
-before the beam splitter in the mixed-state example:
+before the beam splitter in the mixed-state example (using a larger cutoff):
 
 ```python
+space = FockSpace(2, cutoff=8)
+ket = np.zeros(len(space.occupations))
+ket[space.occupations.index((1, 0))] = 1
+c, s = np.cos(0.37), np.sin(0.37)
 rho = space.squeeze(space.density(ket), 0, 0.41, 0.62, other_mode=1)
-rho = space.passive(rho, np.array([[1, -1], [1, 1]]) / np.sqrt(2))
+rho = space.passive(rho, np.array([[c, -s], [s, c]]))
 conditioned, probability = space.project(rho, {1: 1})
 ```
 
@@ -128,8 +133,12 @@ plan = Lindblad.prepare(np.zeros((2, 2)), [np.sqrt(0.7) * lowering])
 out = plan.propagate(np.diag([0, 1]), time=0.4)
 ```
 
-The solver applies the exponential to a density operator without constructing
-that exponential. QuTiP 5.3.1 agreed on 51 density matrices in driven, lossy
+Use `Lindblad.prepare` to construct a plan. It stores the drift and jumps using
+quadratic storage per operator. Propagation applies a matrix-free exponential.
+Accessing `plan.generator` explicitly materializes the dense generator using
+quartic storage. The internal constructor arguments have changed.
+
+The earlier dense implementation and QuTiP 5.3.1 agreed on 51 density matrices in driven, lossy
 examples (dimensions 2, 3 and 5). Max element error: **1.09e-13**.
 See the [receipt](profile/qutip-lindblad-parity.json) and executable
 `scripts/check_qutip_lindblad.py`. This does not cover time-dependent
