@@ -21,8 +21,6 @@ def _eigenmode(length, radius_in, radius_end):
         z1 = zr = length / 2
     elif 0 < product < 1:
         den = g1 + g2 - 2 * product
-        if not den:
-            raise ValueError("cavity beam parameter is degenerate")
         z1 = length * g2 * (1 - g1) / den
         zr = length * np.sqrt(product * (1 - product)) / abs(den)
     else:

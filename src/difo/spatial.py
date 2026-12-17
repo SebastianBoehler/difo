@@ -64,14 +64,20 @@ def hg_1d(x, q, wavelength=1.064e-6, *, order=0):
     xp = _xp(x, q, wavelength)
     r, curvature, gouy = _beam(xp, q, wavelength)
     x = xp.asarray(x, dtype=xp.float64)
+    envelope = _envelopes(xp, x, r, order)
+    phase = gouy[..., None] * (xp.arange(order + 1) + 0.5) - (curvature * x**2)[..., None]
+    return envelope * xp.exp(1j * phase)
+
+
+def _envelopes(xp, x, r, order):
     t = xp.sqrt(2.0) * r * x
-    g = xp.sqrt(xp.sqrt(2 / xp.pi) * r) * xp.exp(-0.5 * t**2 + 1j * (0.5 * gouy - curvature * x**2))
+    g = xp.sqrt(xp.sqrt(2 / xp.pi) * r) * xp.exp(-0.5 * t**2)
     basis = [g]
     if order:
         basis.append(xp.sqrt(2.0) * t * g)
         for n in range(2, order + 1):
             basis.append(np.sqrt(2 / n) * t * basis[-1] - np.sqrt((n - 1) / n) * basis[-2])
-    return xp.stack(basis, axis=-1) * xp.exp(1j * gouy[..., None] * xp.arange(order + 1))
+    return xp.stack(basis, axis=-1)
 
 
 def hg_field(x, y, q, amplitudes, wavelength=1.064e-6, *, order=0, q_y=None):
@@ -90,6 +96,19 @@ def hg_field(x, y, q, amplitudes, wavelength=1.064e-6, *, order=0, q_y=None):
     amplitudes = xp.asarray(amplitudes)
     if not amplitudes.ndim or amplitudes.shape[-1] != len(nx):
         raise ValueError("last amplitude axis must contain exactly one entry per mode")
+    if (
+        amplitudes.ndim == 1
+        and uy.ndim == 3
+        and uy.shape[1] == 1
+        and (ux.ndim == 2 or (ux.ndim == 3 and ux.shape[0] == 1))
+    ):
+        # An outer grid factors into two 1-D bases. No (height, width, modes) temporary.
+        weights = xp.zeros((order + 1, order + 1), dtype=amplitudes.dtype)
+        if xp is np:
+            weights[ny, nx] = amplitudes
+        else:
+            weights = weights.at[ny, nx].set(amplitudes)
+        return (uy[:, 0] @ weights) @ ux.reshape(-1, order + 1).T
     return xp.sum(ux[..., nx] * uy[..., ny] * amplitudes, axis=-1)
 
 
@@ -211,7 +230,20 @@ def coupling_matrix(q_in, q_out, *, order=0, q_y_in=None, q_y_out=None):
         )
     )
     nx, ny = _axes(order)
+    if xp is np and order >= 6:
+        rows, cols, ix, iy = _parity_pairs(order)
+        out = np.zeros((*np.broadcast_shapes(x.shape[:-2], y.shape[:-2]), len(nx), len(nx)), complex)
+        out[..., rows, cols] = x[..., ix[0], ix[1]] * y[..., iy[0], iy[1]]
+        return out
     return x[..., nx[:, None], nx] * y[..., ny[:, None], ny]
+
+
+@lru_cache(maxsize=8)
+def _parity_pairs(order):
+    nx, ny = _axes(order)
+    parity = (nx % 2) + 2 * (ny % 2)
+    rows, cols = np.nonzero(parity[:, None] == parity)
+    return rows, cols, (nx[rows], nx[cols]), (ny[rows], ny[cols])
 
 
 def _shift_axis(xp, q_in, q_out, order, wavelength, offset, tilt):

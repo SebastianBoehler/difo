@@ -4,17 +4,21 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from . import _modal_solve
+from .spatial import _xp
+
 
 def _vector(value, *, matrix=False):
-    vec = np.atleast_1d(np.asarray(value, dtype=np.complex128))
+    xp = _xp(value)
+    vec = xp.atleast_1d(xp.asarray(value, dtype=xp.complex128))
     if (
         not vec.size
-        or not np.isfinite(vec).all()
+        or (xp is np and not np.isfinite(vec).all())
         or not (vec.ndim == 1 or (matrix and vec.ndim == 2 and vec.shape[0] == vec.shape[1]))
     ):
         label = " or square mode matrix" if matrix else ""
         raise ValueError(f"expected a finite scalar or mode vector{label}")
-    return vec
+    return vec.copy() if xp is np else vec
 
 
 @dataclass(frozen=True)
@@ -91,17 +95,13 @@ class PortNetwork:
         if len(widths) > 1:
             raise ValueError("inconsistent mode vector lengths")
         m = widths.pop() if widths else 1
-        self._edges = frozenset(edges)
+        self._edges = edges
+        self._xp = _xp(*edges.values(), *sources.values())
         self._coupled = any(g.ndim == 2 for g in edges.values())
         self._modes = m
-        if self._coupled:
-            self._matrix = np.eye(n * m, dtype=complex)
-            self._drive = np.zeros(n * m, dtype=complex)
-            for (src, dst), gain in edges.items():
-                block = gain if gain.ndim == 2 else np.diag(np.broadcast_to(gain, (m,)))
-                self._matrix[self._slice(dst), self._slice(src)] -= block
-            for port, amp in sources.items():
-                self._drive[self._slice(port)] = amp
+        if self._coupled or self._xp is not np:
+            xp = self._xp
+            self._drive = xp.stack([xp.broadcast_to(sources.get(p, 0j), (m,)) for p in self.ports])
             return
         self._matrix = np.broadcast_to(np.eye(n, dtype=complex), (m, n, n)).copy()
         self._drive = np.zeros((m, n), dtype=complex)
@@ -110,19 +110,35 @@ class PortNetwork:
         for port, amp in sources.items():
             self._drive[:, self._indices[port]] = amp
 
-    def _slice(self, port):
-        pos = self._indices[port] * self._modes
-        return slice(pos, pos + self._modes)
-
     def _select(self, ports):
         return slice(None) if ports is None else [self._indices[p] for p in ports]
 
     def solve(self, ports=None):
         """Return the complex amplitudes with the original edge gains."""
-        fields = np.linalg.solve(self._matrix, self._drive[..., None])[..., 0]
-        if self._coupled:
-            fields = fields.reshape(-1, self._modes).T
+        if self._coupled or self._xp is not np:
+            fields = _modal_solve.solve(self._xp, self.ports, self._edges, self._drive[..., None])[..., 0].T
+        else:
+            fields = np.linalg.solve(self._matrix, self._drive[..., None])[..., 0]
         return fields[:, self._select(ports)]
+
+    def noise_transfer(self, readout, sources):
+        """Map named unit drives to a scalar field readout with one adjoint solve.
+
+        readout maps ports to mode weights (weight^H field). Each named
+        source is a mapping of ports to their complex mode drive vectors.
+        """
+        if not readout or not sources:
+            raise ValueError("expected readout weights and at least one source")
+        xp = _xp(self._drive, *readout.values(), *(v for source in sources.values() for v in source.values()))
+
+        def vectors(mapping):
+            if not mapping or not mapping.keys() <= self._indices.keys():
+                raise ValueError("expected a nonempty mapping of known optical ports")
+            return xp.stack([xp.broadcast_to(mapping.get(p, 0j), (self._modes,)) for p in self.ports])
+
+        adjoint = {(dst, src): gain.conj().T for (src, dst), gain in self._edges.items()}
+        weights = _modal_solve.solve(xp, self.ports, adjoint, vectors(readout)[..., None])[..., 0]
+        return {name: xp.vdot(weights, vectors(drive)) for name, drive in sources.items()}
 
     def prepare_phase_scan(self, src, dst, ports=None):
         """Factor once, then scan an additional phase in radians on one edge.
@@ -133,18 +149,19 @@ class PortNetwork:
         if (src, dst) not in self._edges:
             raise ValueError(f"no edge from {src!r} to {dst!r}")
         keep = self._select(ports)
+        if self._xp is not np:
+            raise ValueError("prepared phase scans require NumPy inputs")
         if self._coupled:
             m = self._modes
-            i, j = self._slice(src), self._slice(dst)
-            rhs = np.zeros((len(self._drive), 1 + m), dtype=complex)
-            rhs[:, 0] = self._drive
-            rhs[j, 1:] = -self._matrix[j, i]
-            if src == dst:
-                rhs[j, 1:] += np.eye(m)
-            solved = np.linalg.solve(self._matrix, rhs)
-            fields = solved[:, 0].reshape(-1, m).T[:, keep]
-            response = solved[:, 1:].reshape(-1, m, m).transpose(2, 1, 0)[..., keep]
-            return _BlockPhaseScan(fields, solved[i, 0], response.reshape(m, -1), solved[i, 1:])
+            i, j = self._indices[src], self._indices[dst]
+            rhs = np.zeros((len(self.ports), m, 1 + m), dtype=complex)
+            rhs[:, :, 0] = self._drive
+            gain = self._edges[src, dst]
+            rhs[j, :, 1:] = gain if gain.ndim == 2 else np.eye(m) * gain
+            solved = _modal_solve.solve(np, self.ports, self._edges, rhs)
+            fields = solved[:, :, 0].T[:, keep]
+            response = solved[:, :, 1:].transpose(2, 1, 0)[..., keep]
+            return _BlockPhaseScan(fields, solved[i, :, 0], response.reshape(m, -1), solved[i, :, 1:])
 
         i, j = self._indices[src], self._indices[dst]
         rhs = np.zeros((*self._drive.shape, 2), dtype=complex)

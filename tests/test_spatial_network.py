@@ -118,3 +118,19 @@ def test_optional_finesse_curved_reflection_map_mixes_modes_in_network():
     assert result["modes"] == 15
     assert len(result["readout_modes"]) == 6
     assert result["max_complex_field_error"] < 3e-10
+
+
+def test_modal_feedback_is_differentiable_through_misalignment():
+    jax = pytest.importorskip("jax")
+    from difo.spatial import misaligned_coupling_matrix
+    from difo.spatial_network import PortNetwork
+
+    def power(tilt):
+        c = misaligned_coupling_matrix(2j, 2j, order=2, tilt_x=tilt)
+        network = PortNetwork([("a", "b", c), ("b", "c", 0.6), ("c", "a", 0.8)], {"a": np.eye(6)[0]})
+        field = network.solve(["b"])[0, 0]
+        return (field * field.conj()).real
+
+    tilt, h = 1e-5, 1e-10
+    fd = (power(tilt + h) - power(tilt - h)) / (2 * h)
+    np.testing.assert_allclose(jax.jit(jax.grad(power))(tilt), fd, rtol=1e-6)
