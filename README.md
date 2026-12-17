@@ -127,6 +127,8 @@ derivatives. The reverse pass reuses the factors from the forward solve.
 
 - [How it works](https://github.com/SebastianBoehler/difo/blob/main/docs/method.md), with the architecture diagram
 - [Benchmarks](https://github.com/SebastianBoehler/difo/blob/main/docs/benchmarks.md), with the three-tool comparison and earlier charts
+- [Performance gates and paired measurements](docs/verification.md)
+- [Sparse assembly, optical networks and Gaussian states](docs/optical-extensions.md)
 - [Simulator capabilities](docs/simulator-comparison.md), including the esQueranto paper comparison
 - Experimental: [structured optical modes](docs/spatial.md) and [few-photon Fock optics](docs/fock.md)
 - [Accuracy against Finesse 3](https://github.com/SebastianBoehler/difo/blob/main/docs/accuracy.md) and [solver accuracy](https://github.com/SebastianBoehler/difo/blob/main/docs/numerics.md)
