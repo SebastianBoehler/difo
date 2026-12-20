@@ -1,6 +1,6 @@
 # Metal screening on Apple Silicon
 
-For general optical simulations on `main`, see [the Metal backend](metal-backend.md).
+For general optical simulations with difo 0.4.0 or later, see [the Metal backend](metal-backend.md).
 
 Use `Screen` for inexpensive **initial starts** on the 3×3 dfbench UIFO broadband problem.
 For optimization, use [Precise with Metal gradients](metal-precision.md) or the native CPU solver.

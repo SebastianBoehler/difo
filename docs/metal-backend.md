@@ -1,19 +1,20 @@
 # Metal for optical simulations
 
-The development version on `main` adds `device="metal"` to the public optical
-API. PyPI 0.3.1 contains the specialized [Precise](metal-precision.md) and
-[Screen](metal.md) helpers. It predates the general device option.
+difo 0.4.0 adds `device="metal"` to the public optical API. The specialized
+[Precise](metal-precision.md) and [Screen](metal.md) helpers remain available.
 
-## Install from main
+## Install
 
-Use arm64 Python 3.11–3.13 on Apple Silicon, macOS 15 or newer, with Xcode
-Command Line Tools. The core install needs only NumPy at runtime.
+Use arm64 Python 3.11–3.13 on Apple Silicon with macOS 15 or newer.
+The Apple Silicon wheel includes the Metal bridge and shaders. The core
+install needs only NumPy at runtime.
 
 ```bash
-python -m pip install "difo @ git+https://github.com/SebastianBoehler/difo@main"
+python -m pip install "difo==0.4.0"
 ```
 
-For an editable checkout, rebuild both libraries after changing the native sources.
+For an editable checkout, install Xcode Command Line Tools and rebuild both
+libraries after changing the native sources.
 
 ```bash
 python scripts/build_native.py

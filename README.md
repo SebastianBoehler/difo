@@ -27,7 +27,7 @@ pip install difo
 
 Python 3.11–3.13. The core install needs only NumPy. Prebuilt wheels include the native C++ kernel; a
 source install compiles it when a C++17 compiler is available and otherwise uses the NumPy engine.
-Install `difo[jax]` for JAX transforms and GPU support (JAX has no wheels for Intel Macs).
+Install `difo[jax]` for JAX transforms and JAX GPU support (JAX has no wheels for Intel Macs).
 Automatic device and batch settings are described in [Options](https://github.com/SebastianBoehler/difo/blob/main/docs/options.md).
 The development version: `pip install "difo @ git+https://github.com/SebastianBoehler/difo"`.
 
@@ -70,13 +70,13 @@ values, gradients = jax.vmap(loss)(jnp.stack([x0, 1.001 * x0]))
 
 ### Apple Silicon Metal
 
-On `main`, select Metal for custom optical layouts, aLIGO, Voyager and UIFO with
+In difo 0.4.0 or later, select Metal for custom optical layouts, aLIGO, Voyager and UIFO with
 `difo.configure(device="metal")` or `DIFO_DEVICE=metal`. Keep your existing calls to
 `run`, `simulate`, `simulate_batch`, `vjp` and `value_and_grad`. The core API needs only
 NumPy. See [installation, examples and limits](https://github.com/SebastianBoehler/difo/blob/main/docs/metal-backend.md).
 Metal requires Apple Silicon and macOS 15 or newer. CPU defaults stay unchanged.
 
-**Released in 0.3.1** · Install with `python -m pip install "difo[metal]"` for the
+**dfbench helpers** · Install with `python -m pip install "difo[metal]"` for the
 specialized dfbench helpers. The arm64 wheel includes the Metal bridge and shaders.
 `Precise` runs forward and adjoint solves on the GPU for batches of 3×3 dfbench
 UIFO designs on the default broadband grid. JAX and high-precision residuals run

@@ -7,7 +7,7 @@ abstract: >-
   difo simulates laser interferometers in the frequency domain: carrier fields, signal transfer
   functions and quantum noise of setups such as Advanced LIGO, LIGO Voyager and randomly
   generated interferometer topologies. It is differentiable (JAX jit, grad and vmap), solves on
-  the CPU with a native C++ kernel or on a GPU with a sparse JAX engine, and its optical model
+  the CPU with a native C++ kernel or on a GPU with JAX or Apple Metal. Its optical model
   is checked entry by entry against Finesse 3.
 type: software
 authors:
@@ -16,7 +16,7 @@ authors:
 repository-code: "https://github.com/SebastianBoehler/difo"
 url: "https://github.com/SebastianBoehler/difo"
 license: MIT
-version: 0.3.1
+version: 0.4.0
 keywords:
   - interferometer
   - gravitational waves

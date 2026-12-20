@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-20)
 
 - Select `device="metal"` for the normal simulation and gradient APIs on Apple Silicon.
   Use the same setup, arrays and loss as on the CPU. Support carrier and frequency
