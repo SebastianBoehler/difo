@@ -166,21 +166,21 @@ class Precise:
             self.gpu_seconds += sum(s.stats[0] for s in sweeps)
             self.dispatches += int(sum(s.stats[1] for s in sweeps))
 
-    def _aligned(self, x, grad, rows, fields):
+    def _aligned(self, x, grad, rows, fields, starts):
         # Preserve the caller's full JAX batch shape. Only the last chunk still
         # owns its factors. Rebuild earlier ones on Metal, one modulation at a
         # time, so retained factor storage stays bounded at 32 designs.
         def reverse(index, ct):
-            parts = []
-            for start in reversed(range(0, len(x), _BATCH)):
+            parts = [None] * len(starts)
+            for start in reversed(starts):
                 stop = min(start + _BATCH, len(x))
                 selected = [([g[index]], a, b) for g, a, b in self._groups(stop - start)]
-                if stop < len(x):
+                if start != starts[-1]:
                     self._modulations(selected, (rows[index][start:stop],), False, retain=True)
                 sliced = tuple(v[start:stop] for v in ct)
-                parts.append(self._modulations(selected, (sliced,), True)[0])
+                parts[start // _BATCH] = self._modulations(selected, (sliced,), True)[0]
                 self._account(selected)
-            return parts[0] if len(parts) == 1 else np.concatenate(parts[::-1])
+            return parts[0] if len(parts) == 1 else np.concatenate(parts)
 
         forward = fields[0] if len(fields) == 1 else jax.tree.map(lambda *a: np.concatenate(a), *fields)
         return self.aligned(x, grad, rows, forward, reverse)
@@ -193,14 +193,21 @@ class Precise:
         self.gpu_seconds = 0.0
         self.dispatches = 0
         rows = jax.device_get(self.parameters(x))
-        fields, parts = [], []
+        starts = list(range(0, len(x), _BATCH))
+        # Process a single-group tail first. When cancellation forces replay,
+        # we can reuse a full chunk's factors instead of the tail's factors.
+        if grad and len(starts) > 1 and 0 < len(x) % _BATCH < 2 * _GROUP_SIZE:
+            starts.insert(0, starts.pop())
+        fields = [None] * len(starts)
+        parts = [None] * len(starts)
         aligned = False
-        for start in range(0, len(x), _BATCH):
+        for start in starts:
             stop = min(start + _BATCH, len(x))
             groups = self._groups(stop - start)
             params = tuple(r[start:stop] for r in rows)
-            forward = self._modulations(groups, params, False, retain=grad)
-            fields.append(forward)
+            retain = grad and (not aligned or start == starts[-1])
+            forward = self._modulations(groups, params, False, retain=retain)
+            fields[start // _BATCH] = forward
             aligned = aligned or cancellation(forward, self.groups[0], self.floor, self.frequencies)
             if not aligned:
                 if grad:
@@ -209,11 +216,11 @@ class Precise:
                     part = value_aux, self.pull(x[start:stop], bars)
                 else:
                     part = self.score(forward)
-                parts.append(jax.device_get(part))
-            if not (aligned and grad and stop == len(x)):
+                parts[start // _BATCH] = jax.device_get(part)
+            if not (aligned and grad and start == starts[-1]):
                 self._account(groups)
         if aligned:
-            result = self._aligned(x, grad, rows, fields)
+            result = self._aligned(x, grad, rows, fields, starts)
         else:
             result = parts[0] if len(parts) == 1 else jax.tree.map(lambda *a: np.concatenate(a), *parts)
         if not all(np.isfinite(v).all() for v in jax.tree.leaves(result)):

@@ -180,6 +180,12 @@ def test_cancelling_detector_gradients(seed, block, row):
         # Keep the native readout shape across chunks, even when only the
         # final one-row chunk is ill-conditioned. Also exercise factor replay.
         batches.extend([x[row - 32 : row + 1], x[start : start + 64]])
+        # One short chunk and two full chunks. Check both early and late
+        # cancellation, including output order when the tail runs first.
+        z = np.random.default_rng(65).normal(0, 2, (64, p.n_params))
+        ordinary = np.asarray(sigmoid_bounding(z, p.bounds))
+        hard = x[row : row + 1]
+        batches.extend([np.vstack((ordinary, hard)), np.vstack((hard, ordinary))])
     for batch in batches:
         result = solver.value_and_grad_aux(batch)
         assert solver.dispatches > 0

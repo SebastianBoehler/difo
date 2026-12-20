@@ -238,8 +238,32 @@ compensated double-precision residuals and JAX readout. Unified memory still
 requires packing and synchronization. Overlapping GPU intervals cannot measure
 occupancy. We did not measure physical bandwidth, occupancy or power.
 Sampling still identified host residual calculation and correction as major
-costs. A next experiment is to measure the cost of recomputing earlier chunks
-on sensitive batches above 32 and overlap that work with later adjoints.
+costs.
+
+## Short final chunks in 0.3.1
+
+If the last chunk contains 1–11 rows, the gradient solver processes it first.
+This leaves a full chunk available for reverse mode if severe detector
+cancellation requires the native readout shape. Results stay in input order.
+Processing every partial chunk first slowed the 63-row case with a difficult
+first row by 19% in a pilot, so larger chunks keep their original order.
+
+[Paired M4 Max samples](profile/metal-chunks-m4-max-2026-12-20.json) cover
+33, 37, 43 and 65 rows on layout 2140138500. Each size used two warmups
+and 12 changing inputs per condition. We rotated the order of three builds
+and compared values, diagnostics and gradients byte for byte against 0.3.0.
+All 6,408 timed design comparisons matched. The first input in each condition
+also passed the native accuracy gates. Other CPU workloads were active.
+
+| Difficult row | Command buffers in 0.3.0 | Command buffers in 0.3.1 | Median paired time saved |
+|---|---:|---:|---:|
+| Last | 10,370 | 7,114 | 28.2% |
+| First | 8,854 | 7,187 | 10.1% |
+| None | 5,241 | 5,241 | 2.0% |
+
+Counts sum 48 gradient calls per condition. Ordinary batches showed mixed
+timings by size. Keeping additional CPU allocations produced inconsistent
+gains, so the solver still releases unused row storage.
 
 ## Historical A100 context
 
