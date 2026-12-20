@@ -43,6 +43,7 @@ struct DenseLU {
 };
 
 class SparseLU {
+    friend struct MetalSweep;
     struct Edge { Int index, slot; };
     struct Update { Int slot, lower, upper; };
     struct Step {

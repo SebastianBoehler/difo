@@ -118,8 +118,8 @@ void Model::signal_parameters(Vec& p, const Carrier& cst, Int row, bool cx) cons
     if (nc_rows == 1 || row == 0) apply_parameters(p, signal_changing, signal_values, row, cx);
 }
 
-void Model::run_signal(const State& state, Workspace& scratch, Signal& st,
-                       const Carrier& cst, Int row, bool cx) const {
+void Model::assemble_signal(const State& state, Workspace& scratch, Signal& st,
+                            const Carrier& cst, Int row, bool cx) const {
     auto& p = scratch.parameters;
     signal_parameters(p, cst, row, cx);
     auto& tape = scratch.tape;
@@ -139,14 +139,22 @@ void Model::run_signal(const State& state, Workspace& scratch, Signal& st,
     for (std::size_t i = 0; i < v.size(); ++i) if (signal_conj[i]) v[i] = std::conj(v[i]);
     st.factor.original.resize(signal_matrix.size());
     for (std::size_t i = 0; i < signal_matrix.size(); ++i) st.factor.original[i] = v[signal_matrix[i]];
+    auto& b = scratch.rhs;
+    b.assign(ns, {});
+    for (std::size_t i = 0; i < signal_rhs.size(); i += 2) b[signal_rhs[i + 1]] = v[signal_rhs[i]];
+}
+
+void Model::run_signal(const State& state, Workspace& scratch, Signal& st,
+                       const Carrier& cst, Int row, bool cx) const {
+    assemble_signal(state, scratch, st, cst, row, cx);
+    auto& p = scratch.parameters;
+    auto& tape = scratch.tape;
+    auto& b = scratch.rhs;
     {
         DIFO_TIME(stat_factor_ns);
         signal_lu.factor(s, st.factor, scratch.dense_matrix);
     }
     if (st.factor.full_dense) stat_dense.fetch_add(1, std::memory_order_relaxed);
-    auto& b = scratch.rhs;
-    b.assign(ns, {});
-    for (std::size_t i = 0; i < signal_rhs.size(); i += 2) b[signal_rhs[i + 1]] = v[signal_rhs[i]];
     st.solution.resize(ns);
     {
         DIFO_TIME(stat_solve_ns);

@@ -30,7 +30,7 @@ struct Program {
     // Write all instruction values for one evaluation.
     void evaluate(const Int* inputs, const Cx* p, bool cx, Cx* v) const;
     void adjoint_held(const Variant& part, const Int* inputs, Cx* p_bar, bool cx, const Cx* v,
-                      Cx* held) const;
+                      Cx* held, Int stride) const;
 };
 
 enum EntrySubset { all_entries, constant_entries, swept_entries, streamed_entries };
@@ -52,7 +52,18 @@ struct Entries {
         void reset_adjoint() { held.assign(values.size(), {}); }
     };
     std::vector<Int> tape_offset, variant, constant_slots;
-    struct Group { Int program; Variant part; std::vector<Int> rows; };
+    struct Group {
+        Int program;
+        Variant part;
+        std::vector<Int> rows;
+        Int stride = 1;  // Distance between instructions of one component in the tape.
+    };
+    struct Seed { Int destination, end; };
+    struct Output { Int slot, source; };
+    std::vector<Output> column_outputs;
+    std::vector<Seed> column_seeds;
+    std::vector<Int> seed_slots;
+    void arrange_columns(const std::vector<Program>& programs);
     std::vector<Group> groups;
     void reverse_groups(const std::vector<Program>& programs, bool cx, Hoisted& hoisted, Cx* p_bar) const;
     void evaluate_groups(const std::vector<Program>& programs, const Cx* p, bool cx, Hoisted& hoisted) const;

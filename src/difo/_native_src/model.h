@@ -5,6 +5,7 @@
 #include <atomic>
 #include <chrono>
 #include <mutex>
+#include <utility>
 
 namespace difo {
 #ifdef DIFO_PROFILE_PHASES
@@ -24,6 +25,16 @@ struct PhaseTimer {
 #define DIFO_TIME(stat) ((void)0)
 #endif
 class Model {
+    friend struct MetalScreen;
+    friend struct MetalSweep;
+    struct Coefficient { Int row, col, slot; bool conjugate; };
+    std::vector<Coefficient> active_coefficients;
+    struct AdjointSolutions {
+        const Cx* signal;
+        const Cx* noise;
+        const Vec* tape;
+        const std::vector<std::pair<Int, Int>>* spans;
+    };
     struct Carrier {
         Vec p, solution, selectors;
         SparseLU::Factor factor;
@@ -107,17 +118,23 @@ class Model {
     int sweep_workers() const;
     void run_carrier(const State& state, Workspace& scratch, Carrier& st,
                      const Cx* p, Int row, bool cx) const;
+    void assemble_signal(const State& state, Workspace& scratch, Signal& st,
+                         const Carrier& carrier, Int row, bool cx) const;
+    void noise_rhs(const Signal& st, const Cx* weights, double scale, Cx* rhs, Cx* work) const;
     void run_signal(const State& state, Workspace& scratch, Signal& st,
                     const Carrier& carrier, Int row, bool cx) const;
     void reverse(const State& st, Workspace& w, const Cx* ct_c, const Cx* ct_sig,
                  const double* ct_noise, Cx* p_bar, bool cx, const Cx* stream = nullptr,
-                 Readout* readout = nullptr) const;
+                 Readout* readout = nullptr, const AdjointSolutions* solved = nullptr) const;
     void prepare_stream(Lane& lane, const Cx* p, bool cx, Int start) const;
     void reverse_stream(Lane& lane, const Cx* p, const Cx* ct_c, const Cx* ct_sig,
                         const double* ct_noise, Cx* p_bar, bool cx) const;
     void reverse_carrier(Workspace& w, const Carrier& st, const Cx* c_bar, Cx* p_bar, bool cx) const;
+    void solve_entries(Workspace& w, const Signal& st, const Cx* ct_sig, const double* ct_noise, Int stride) const;
+    void solved_entries(Workspace& w, const Signal& st, const AdjointSolutions& solved, double t) const;
     void reverse_signal(const State& state, Workspace& w, const Signal& st, const Carrier& cst,
-                        const Cx* ct_sig, const double* ct_noise, Cx* c_bar, Int stride) const;
+                        const Cx* ct_sig, const double* ct_noise, Cx* c_bar, Int stride,
+                        const AdjointSolutions* solved = nullptr) const;
     void signal_parameters(Vec& p, const Carrier& cst, Int row, bool cx) const;
     void copy_outputs(const State& state, Cx* carrier, Cx* signal, double* noise) const;
     void copy_carrier(const Carrier& carrier, Int row, Cx* out) const;

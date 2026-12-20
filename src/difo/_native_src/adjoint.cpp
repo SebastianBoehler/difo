@@ -1,17 +1,23 @@
 #include "model.h"
+#include "arithmetic.h"
 
 #include <algorithm>
+#include <stdexcept>
 
 namespace difo {
-void Model::reverse_signal(const State& state, Workspace& w, const Signal& st, const Carrier& cst,
-                           const Cx* ct_sig, const double* ct_noise, Cx* c_bar, Int stride) const {
+void Model::noise_rhs(const Signal& st, const Cx* weights, double scale, Cx* rhs, Cx* work) const {
+    // Re(w^H M w) depends on the Hermitian part of M, even for complex designs.
+    m.multiply(st.mvals, weights, rhs);
+    m.multiply(st.mvals, weights, work, hermitian);
+    for (Int i = 0; i < ns; ++i) rhs[i] = scale * (rhs[i] + work[i]);
+}
+
+void Model::solve_entries(Workspace& w, const Signal& st, const Cx* ct_sig, const double* ct_noise, Int stride) const {
     // Transposes follow JAX's bilinear cotangent convention.
     w.rhs.resize(ns);
     w.x.resize(ns);
     w.y.resize(ns);
     w.matrix_ct.assign(s.entries.size(), {});
-    w.noise_ct.assign(m.entries.size(), {});
-    w.selector_ct.assign(std::size_t(nd) * ns, {});
     auto& s_bar = w.selector_ct;
     auto& lam = w.x;
     auto& mu = w.y;
@@ -20,15 +26,9 @@ void Model::reverse_signal(const State& state, Workspace& w, const Signal& st, c
         if (t == 0) continue;
         const Cx* weights = st.weights.data() + d * ns;
         Cx* sel_grad = s_bar.data() + d * ns;
-        // Re(w^H M w) depends on the Hermitian part of M, even for complex
-        // designs that produce a non-Hermitian source matrix.
-        m.multiply(st.mvals, weights, w.rhs.data());
-        m.multiply(st.mvals, weights, mu.data(), hermitian);
-        for (Int i = 0; i < ns; ++i) {
-            w.rhs[i] = t * (w.rhs[i] + mu[i]);
-            lam[i] = std::conj(weights[i]);
-        }
+        for (Int i = 0; i < ns; ++i) lam[i] = std::conj(weights[i]);
         m.add_outer(w.noise_ct, lam.data(), weights, t);
+        noise_rhs(st, weights, t, w.rhs.data(), mu.data());
         signal_lu.solve(s, st.factor, w.rhs.data(), mu.data(), w.work);
         for (Int i = 0; i < ns; ++i) sel_grad[i] = std::conj(mu[i]);
         s.add_outer(w.matrix_ct, lam.data(), mu.data(), -1);
@@ -47,13 +47,54 @@ void Model::reverse_signal(const State& state, Workspace& w, const Signal& st, c
     for (std::size_t i = 0; i < signal_rhs.size(); i += 2) entry_ct[signal_rhs[i]] = lam[signal_rhs[i + 1]];
     for (std::size_t i = 0; i < entry_ct.size(); ++i)
         if (signal_conj[i]) entry_ct[i] = std::conj(entry_ct[i]);
+}
+
+// The single-readout Metal sweep already solved both adjoints. Write the
+// outer products into their final slots, adding the noise term first.
+void Model::solved_entries(Workspace& w, const Signal& st, const AdjointSolutions& solved, double t) const {
+    auto& entries = w.signal_ct;
+    entries.resize(signal_base.size());
+    const Cx* lam = solved.signal;
+    if (t != 0) {
+        if (!solved.noise) throw std::invalid_argument("Missing noise adjoint");
+        for (Int i = 0; i < ns; ++i) w.selector_ct[i] = std::conj(st.weights[i]);
+        m.add_outer(w.noise_ct, w.selector_ct.data(), st.weights.data(), t);
+    }
+    for (auto [r, c, slot, conjugate] : active_coefficients) {
+        Cx value{};
+        if (t != 0) value -= product(w.selector_ct[r], solved.noise[c]);
+        value -= product(lam[r], st.solution[c]);
+        entries[slot] = conjugate ? std::conj(value) : value;
+    }
+    for (std::size_t i = 0; i < signal_rhs.size(); i += 2) {
+        const Int slot = signal_rhs[i];
+        const Cx value = lam[signal_rhs[i + 1]];
+        entries[slot] = signal_conj[slot] ? std::conj(value) : value;
+    }
+    if (t != 0)
+        for (Int i = 0; i < ns; ++i) w.selector_ct[i] = std::conj(solved.noise[i]);
+}
+
+void Model::reverse_signal(const State& state, Workspace& w, const Signal& st, const Carrier& cst,
+                           const Cx* ct_sig, const double* ct_noise, Cx* c_bar, Int stride,
+                           const AdjointSolutions* solved) const {
+    w.noise_ct.assign(m.entries.size(), {});
+    w.selector_ct.assign(std::size_t(nd) * ns, {});
+    if (solved) {
+        const double t = st.noise[0] > 0 ? ct_noise[0] * noise_scale / st.noise[0] : 0;
+        solved_entries(w, st, *solved, t);
+    } else {
+        solve_entries(w, st, ct_sig, ct_noise, stride);
+    }
+    auto& entry_ct = w.signal_ct;
     for (std::size_t i = 0; i < placements.size(); i += 2) {
         Int slot = placements[i], j = placements[i + 1];
         c_bar[j] -= entry_ct[slot] * st.pre[i / 2];
         entry_ct[slot] *= -cst.solution[j];
     }
+    if (solved && !solved->noise) return;
     for (Int d = 0; d < nd; ++d) {
-        Cx* g = s_bar.data() + d * ns;
+        Cx* g = w.selector_ct.data() + d * ns;
         const Cx* sel = state.phased_selectors.data() + d * ns;
         for (Int i = 0; i < nc; ++i) {
             Cx lower = std::conj(g[nc + i]);
@@ -78,7 +119,8 @@ void Model::reverse_carrier(Workspace& w, const Carrier& st, const Cx* c_bar, Cx
 }
 
 void Model::reverse(const State& state, Workspace& w, const Cx* ct_c, const Cx* ct_sig,
-                    const double* ct_noise, Cx* p_bar, bool cx, const Cx* stream, Readout* readout) const {
+                    const double* ct_noise, Cx* p_bar, bool cx, const Cx* stream, Readout* readout,
+                    const AdjointSolutions* solved) const {
     DIFO_TIME(stat_adjoint_ns);
     const auto& carriers = state.carriers;
     const auto& signals = state.signals;
@@ -120,7 +162,8 @@ void Model::reverse(const State& state, Workspace& w, const Cx* ct_c, const Cx* 
             readout->cotangents(w, st, carrier, c_bar, nc, ns, nd, sweep_rows);
             reverse_signal(state, w, st, carrier, w.loss_signal.data(), w.loss_noise.data(), c_bar, 1);
         } else {
-            reverse_signal(state, w, st, carrier, ct_sig + r, ct_noise + (nd ? r : 0), c_bar, sweep_rows);
+            reverse_signal(state, w, st, carrier, solved ? nullptr : ct_sig + r, ct_noise + (nd ? r : 0),
+                           c_bar, sweep_rows, solved ? solved + r : nullptr);
         }
 
         if (!stream) signal_parameters(w.parameters, carrier, r, cx);
@@ -129,8 +172,17 @@ void Model::reverse(const State& state, Workspace& w, const Cx* ct_c, const Cx* 
         const bool held = share_entries && signal_entries.width <= 32 && noise_entries.width <= 32;
         if (!held) w.grad_row.assign(np, {});
         const EntrySubset subset = !share_entries ? all_entries : (stream ? streamed_entries : swept_entries);
-        signal_entries.adjoint(programs, w.parameters.data(), cx, w.signal_ct, w.grad_row.data(), w.tape, subset,
-                               &w.signal_parts);
+        // Metal saves the operands needed for this frequency. Fixed operands
+        // were populated by fill_tapes once for the design.
+        if (solved) {
+            auto* next = solved[r].tape->data();
+            for (auto [offset, length] : *solved[r].spans) {
+                std::copy_n(next, length, w.signal_parts.values.data() + offset);
+                next += length;
+            }
+        }
+        signal_entries.adjoint(programs, w.parameters.data(), cx, w.signal_ct, w.grad_row.data(), w.tape,
+                               solved ? streamed_entries : subset, &w.signal_parts);
         noise_entries.adjoint(programs, w.parameters.data(), cx, w.noise_ct, w.grad_row.data(), w.tape, subset,
                               &w.noise_parts);
         if (share_entries) {

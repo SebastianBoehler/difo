@@ -77,4 +77,39 @@ void Entries::hoist(const std::vector<Program>& programs, const std::vector<Int>
         tape_size += programs[program].code.size();
     }
 }
+
+// Place the same instruction of each component next to its peers. Only the
+// Metal sweep requests this layout, before recording any tape addresses.
+void Entries::arrange_columns(const std::vector<Program>& programs) {
+    Int base = 0;
+    for (auto& group : groups) {
+        group.stride = static_cast<Int>(group.rows.size());
+        for (Int j = 0; j < group.stride; ++j) tape_offset[group.rows[j]] = base + j;
+        base += group.stride * static_cast<Int>(programs[group.program].code.size());
+    }
+
+    // Resolve each swept output address once for all frequencies. Coalesce
+    // bindings of each output before adding to its held derivative.
+    // Preserve both the original order of additions and shared output indices.
+    for (std::size_t row = 0; row < variant.size(); ++row) {
+        if (variant[row] < 0) continue;
+        const auto& group = groups[variant[row]];
+        const auto& eval = evaluations[row];
+        for (Int j = eval.first; j < eval.first + eval.count; ++j) {
+            const auto [slot, k] = bindings[j];
+            const Int index = programs[eval.program].outputs[k];
+            column_outputs.push_back({slot, tape_offset[row] + index * group.stride});
+        }
+        for (Int output = 0; output < 4; ++output) {
+            const Int index = programs[eval.program].outputs[output];
+            if (index < 0 || static_cast<std::size_t>(index) >= group.part.differentiable.size() ||
+                !group.part.differentiable[index]) continue;
+            const auto start = seed_slots.size();
+            for (Int j = eval.first; j < eval.first + eval.count; ++j)
+                if (bindings[j].output == output) seed_slots.push_back(bindings[j].slot);
+            if (seed_slots.size() != start)
+                column_seeds.push_back({tape_offset[row] + index * group.stride, static_cast<Int>(seed_slots.size())});
+        }
+    }
+}
 }

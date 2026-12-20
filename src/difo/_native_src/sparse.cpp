@@ -1,5 +1,6 @@
 #include "linalg.h"
 #include "arithmetic.h"
+#include "refinement.h"
 
 #include <algorithm>
 #include <cmath>
@@ -174,28 +175,37 @@ void SparseLU::solve(const Pattern& p, const Factor& f, const Cx* b, Cx* x,
     // port far below the largest component is resolved alongside a bright one. It ends once
     // a correction changes no component by more than a unit roundoff, or once the next one, predicted
     // from the rate of convergence (change^2 / previous change, the first solve counting as
-    // a change of one), would not; also when a small correction shrank by less than half
-    // (no further progress), or at the step limit. Early changes near one are not stalls:
-    // each step can resolve components too small for the previous residual.
-    // _compensated.refine is the same algorithm.
-    constexpr int max_steps = 10;
-    constexpr double settled = 0x1p-53, stalled = 0.5, stall_below = 0x1p-10, floor = 0x1p-100;
+    // a change of one), would not. Slow solves continue in pairs past ten
+    // corrections. A stalled correction alone does not certify the solution.
+    constexpr int standard_steps = 10;
+    constexpr double settled = 0x1p-53, floor = 0x1p-100;
     scratch.resize(std::size_t(5) * n);
     Cx *residual = scratch.data(), *delta = residual + n, *low = delta + n, *work = low + n;
     triangular(f, b, x, work, trans);
     std::fill_n(low, n, Cx{});
     double previous = 1;
-    int step = 0;
-    for (; step < max_steps; ++step) {
-        p.residual(f.original, x, step ? low : nullptr, b, residual, trans);
+    Vec last;
+    for (int step = 1; step <= correction_limit; ++step) {
+        p.residual(f.original, x, step == 1 ? nullptr : low, b, residual, trans);
         triangular(f, residual, delta, work, trans);
+        if (step > standard_steps) {
+            if (step % 2) {
+                last.assign(delta, delta + n);
+            } else {
+                const auto weight = correction_weight(last.data(), n, [&](Int k) { return delta[k]; });
+                for (Int k = 0; k < n; ++k) delta[k] *= weight;
+            }
+        }
         double scale = 0;
         for (Int k = 0; k < n; ++k) scale = std::max(scale, std::abs(x[k].real()) + std::abs(x[k].imag()));
         const double smallest = floor * scale;
-        double change = 0;
+        double change = 0, largest = 0;
         for (Int k = 0; k < n; ++k) {
             const double size = std::abs(x[k].real()) + std::abs(x[k].imag());
             const double moved = std::abs(delta[k].real()) + std::abs(delta[k].imag());
+            if (!std::isfinite(size) || !std::isfinite(moved))
+                throw std::runtime_error("Nonfinite sparse correction");
+            largest = std::max(largest, moved);
             if (moved > smallest) change = std::max(change, moved / std::max(size, smallest));
             // x + low + delta as a new unevaluated sum (TwoSum per part)
             const Cx sum = x[k] + delta[k], right = sum - x[k];
@@ -203,17 +213,25 @@ void SparseLU::solve(const Pattern& p, const Factor& f, const Cx* b, Cx* x,
             x[k] = sum + error;
             low[k] = error - (x[k] - sum);
         }
-        if (change <= settled || change * change <= settled * previous) {
-            ++step;
-            break;
-        }
-        if (step > 0 && change <= stall_below && change > stalled * previous) {
-            ++step;
-            break;
+        const bool done = step > standard_steps
+            ? (step % 2 && change <= settled)
+            : (change <= settled || change * change <= settled * std::min(previous, 1.0));
+        // Dark components can reach the limit of a double-double residual
+        // before componentwise convergence. Require the old stall test AND
+        // a normwise correction below unit roundoff before stopping there.
+        const bool stalled = step > 1 && change <= 0x1p-10 && change > 0.5 * previous &&
+                             largest <= settled * scale && (step <= standard_steps || step % 2);
+        if (done || stalled) {
+            f.last_steps = static_cast<std::uint32_t>(step);
+            for (Int k = 0; k < n; ++k) {
+                x[k] += low[k];
+                if (!std::isfinite(x[k].real()) || !std::isfinite(x[k].imag()))
+                    throw std::runtime_error("Nonfinite sparse solution");
+            }
+            return;
         }
         previous = change;
     }
-    f.last_steps = static_cast<std::uint32_t>(step);
-    for (Int k = 0; k < n; ++k) x[k] += low[k];
+    throw std::runtime_error("Sparse refinement did not converge");
 }
 }

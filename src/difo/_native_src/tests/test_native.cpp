@@ -109,6 +109,19 @@ void test_dense_and_sparse_lu() {
     lu2.solve(p2, f2, b2, x2, scratch3, normal);
     check(std::abs(x2[0] - Cx(1.0, 0.0)) < 1e-13 && std::abs(x2[1] - Cx(1.0, 0.0)) < 1e-13,
           "SparseLU 2^-27 cancellation");
+
+    // Determinant -t^2. The rounded second pivot gives a slowly converging
+    // correction for t=2^-27 and a misleading initial rate for t=13*2^-30.
+    for (double t : {eps, 13 * 0x1p-30}) {
+        f2.original = {1 + t, 1, 1, 1 - t};
+        lu2.factor(p2, f2, mat);
+        const Cx rhs2[2] = {2 + t, 2 - t};
+        for (auto trans : {normal, transpose, hermitian}) {
+            lu2.solve(p2, f2, rhs2, x2, scratch3, trans);
+            check(std::abs(x2[0] - Cx(1)) < 1e-13 && std::abs(x2[1] - Cx(1)) < 1e-13,
+                  "SparseLU slow refinement");
+        }
+    }
 }
 
 void test_all_program_ops() {
@@ -277,10 +290,13 @@ void test_workers() {
 }
 }  // namespace
 
+void test_entry_columns();
+
 int main() {
     test_arithmetic();
     test_dense_and_sparse_lu();
     test_all_program_ops();
+    test_entry_columns();
     test_model_sensitivity_dark_cancellation();
     test_workers();
     if (failures) {
