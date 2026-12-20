@@ -25,6 +25,8 @@ inline double product_error(double a, double b, double p) {
 #endif
 }
 
+Cx compensated_determinant(Cx a, Cx b, Cx c, Cx d);
+
 struct DdReal {
     double sum = 0.0;
     double low = 0.0;

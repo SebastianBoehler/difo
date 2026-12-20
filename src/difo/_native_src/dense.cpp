@@ -47,6 +47,10 @@ bool DenseLU::factor(Int n, Vec& a) {
         l10 = a[j] == Cx{} ? Cx{} : a[j] / a[i];
         Cx last = a[j + 1];
         if (l10 != Cx{} && u01 != Cx{}) last -= product(l10, u01);
+        // A rounded multiplier can cancel the entire second pivot. Recover
+        // ad - bc from the original entries before declaring singularity.
+        if (last == Cx{} && a[j] != Cx{} && u01 != Cx{})
+            last = compensated_determinant(a[i], u01, a[j], a[j + 1]) / a[i];
         if (!(norm(last) > 0)) return false;
         inv1 = 1.0 / last;
         return true;

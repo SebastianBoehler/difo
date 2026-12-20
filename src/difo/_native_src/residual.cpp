@@ -66,6 +66,13 @@ void residual_rows(const std::vector<Int>& offsets, const Terms& terms, const Ve
 }
 }
 
+Cx compensated_determinant(Cx a, Cx b, Cx c, Cx d) {
+    Residual det(Cx{});
+    det.subtract(-a, d);
+    det.subtract(b, c);
+    return det.value();
+}
+
 double Pattern::quadratic(const Vec& values, const Cx* x) const {
     // Fuse the compensated Mx and real(x^H Mx), in the original row order.
     DdReal acc;

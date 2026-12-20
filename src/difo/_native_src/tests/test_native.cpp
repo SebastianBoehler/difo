@@ -110,6 +110,17 @@ void test_dense_and_sparse_lu() {
     check(std::abs(x2[0] - Cx(1.0, 0.0)) < 1e-13 && std::abs(x2[1] - Cx(1.0, 0.0)) < 1e-13,
           "SparseLU 2^-27 cancellation");
 
+    // With unit first pivot, (1+eps)*(1-eps) rounds to one on every
+    // platform. A genuinely singular matrix must still be rejected.
+    Vec rank_one{1, 2, 2, 4};
+    check(!dense.factor(2, rank_one), "DenseLU nonzero singular");
+    f2.original = {1, 1 + eps, 1 - eps, 1};
+    lu2.factor(p2, f2, mat);
+    const Cx cancel_rhs[2] = {2 + eps, 2 - eps};
+    lu2.solve(p2, f2, cancel_rhs, x2, scratch3, normal);
+    check(std::abs(x2[0] - Cx(1)) < 1e-13 && std::abs(x2[1] - Cx(1)) < 1e-13,
+          "SparseLU rounded zero pivot");
+
     // Determinant -t^2. The rounded second pivot gives a slowly converging
     // correction for t=2^-27 and a misleading initial rate for t=13*2^-30.
     for (double t : {eps, 13 * 0x1p-30}) {
