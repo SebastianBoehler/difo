@@ -115,9 +115,10 @@ def configure(
     build: ``"numpy"`` (default) runs the builder with NumPy; ``"jax"`` runs it with eager
         JAX (slower: one small compilation per operation and shape).
 
-    device: ``"auto"`` (default), ``"cpu"`` or ``"gpu"``. ``"gpu"`` keeps every ``simulate``
+    device: ``"auto"`` (default), ``"cpu"``, ``"metal"`` or ``"gpu"``. ``"gpu"`` keeps every ``simulate``
         call in JAX (no host route, no host callbacks) and places the inputs on the first GPU;
-        without a GPU backend it warns once and behaves like ``"auto"``. See docs/gpu.md.
+        without a GPU backend it warns once and behaves like ``"auto"``. ``"metal"`` uses the
+        Apple GPU for sparse signal and noise solves with CPU refinement. See docs/gpu.md.
 
     threads and chunk_size: positive integer overrides for native workers and concrete
         batch size. ``"auto"`` restores hardware-based sizing. ``None`` keeps the setting.
@@ -126,10 +127,16 @@ def configure(
     for name, value, choices in (
         ("eager", eager, ("auto", "host", "jax")),
         ("build", build, ("numpy", "jax")),
-        ("device", device, ("auto", "cpu", "gpu")),
+        ("device", device, ("auto", "cpu", "gpu", "metal")),
     ):
         if value is not None and value not in choices:
             raise ValueError(f"{name} must be one of {choices}, got {value!r}")
+    if (device or _device) == "metal":
+        if (profile or _requested) == "jax" or (eager or _eager) == "jax":
+            raise ValueError("Metal cannot be combined with a JAX-only profile or eager setting")
+        from .metal.bridge import device_name
+
+        device_name()
     workers = threads is not None or chunk_size is not None
     if workers:
         from . import _hardware
@@ -204,7 +211,7 @@ def _configure_device(device: str) -> None:
     if device == "auto":
         if loaded() and _device != "auto":
             jax.config.update("jax_default_device", None)
-    elif device == "cpu":
+    elif device in ("cpu", "metal"):
         if loaded():
             jax.config.update("jax_default_device", jax.devices("cpu")[0])
     else:
@@ -230,7 +237,7 @@ def _configure_device(device: str) -> None:
 def _cpu_backend() -> bool:
     if _gpu is not None:
         return False
-    if _device == "cpu":
+    if _device in ("cpu", "metal"):
         return True
     if not loaded():
         platforms = os.environ.get("JAX_PLATFORMS") or os.environ.get("JAX_PLATFORM_NAME")
@@ -257,7 +264,7 @@ def eager_requires_native() -> bool:
 
 
 def device() -> str:
-    """The device option in effect: ``auto``, ``cpu`` or ``gpu``."""
+    """The device option in effect, including explicit Metal selection."""
     return _device
 
 
@@ -276,6 +283,8 @@ def host_entries_enabled() -> bool:
 
 def fused_enabled() -> bool:
     """Whether transformed CPU calls can use the fused engine."""
+    if _device == "metal":
+        return True
     if not default_profile():
         return _fused and _cold_level_mode == "host" and _cpu_backend()
     if not _cpu_backend():

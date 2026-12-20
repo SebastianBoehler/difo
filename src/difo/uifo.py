@@ -144,6 +144,8 @@ def make_eval_core(
     (``set_level_mode``).  See docs/profile-2026-10-24.md.  The q, ampl and freq setups share
     one carrier solve whenever ``can_share_carrier`` proves their carrier systems equal."""
     if engine not in (None, "v1"):
+        if _profile.device() == "metal":
+            raise ValueError("Metal requires the default root solver settings")
         from ._engine3 import make_eval_core3
 
         return make_eval_core3(problem, engine, share_core, allow_unverified, joint_entries)
@@ -169,7 +171,10 @@ def make_eval_core(
             return _core(x)
 
     def _core(x):
-        if native_defaults and _profile.fused_enabled() and SL.level_mode() == "host":
+        metal = _profile.device() == "metal"
+        if metal and not native_defaults:
+            raise ValueError("Metal requires the default root solver settings")
+        if native_defaults and _profile.fused_enabled() and (metal or SL.level_mode() == "host"):
             from . import _fused
 
             if all(_fused._native_supported(a) for a in (qa, aa, fa)):

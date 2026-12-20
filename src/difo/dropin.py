@@ -207,7 +207,7 @@ def run_build_step(setup, changing_pairs=None, changing_values=None, optimizatio
 
 
 def run_sparse_build_step(setup, changing_pairs=None, changing_values=None, optimization_pairs=None):
-    """Build concrete CPU-native inputs with sparse carrier, signal and noise matrices.
+    """Build concrete native CPU or Metal inputs with sparse carrier, signal and noise matrices.
 
     The returned arrays support simulate, simulate_batch, vjp and value_and_grad
     on the native engine. Use run_build_step for JAX tracing or dense matrix access.
@@ -216,7 +216,9 @@ def run_sparse_build_step(setup, changing_pairs=None, changing_values=None, opti
 
     _check_sweep(changing_pairs, changing_values)
 
-    if not _native.available() or not _profile.eager_host() or _profile.gpu_device() is not None:
+    if _profile.device() != "metal" and (
+        not _native.available() or not _profile.eager_host() or _profile.gpu_device() is not None
+    ):
         raise RuntimeError("sparse assembly requires the native CPU engine")
     values = None if changing_values is None else np.asarray(changing_values)
     arrays, metadata, layout = _builder_arrays(setup, changing_pairs, values, optimization_pairs, sparse=True)
@@ -314,7 +316,9 @@ def simulate(
         check_parameters(x, parameter_count(np.asarray(arrays["optimized_value_indices"])))
     sparse = isinstance(carrier_matrix, SparseBase)
     if sparse and (_lazy.is_tracer(x) or _traced(arrays)):
-        raise ValueError("sparse builds require concrete CPU inputs")
+        raise ValueError("sparse builds require concrete CPU inputs or concrete Metal inputs")
+    if _profile.device() == "metal" and (_traced(arrays) or _OPTIONS != _DEFAULT_OPTIONS):
+        raise ValueError("Metal requires static build arrays and default solve options")
     if _traced(arrays):
         warnings.warn(
             "difo.simulate got traced index arrays and used the dense solver; "
@@ -338,7 +342,7 @@ def simulate(
                     return _lazy.as_arrays(result)
             return _lazy.as_arrays(result)
         except Exception as exc:  # noqa: BLE001
-            if sparse or (not _lazy.loaded() and find_spec("jax") is None):
+            if _profile.device() == "metal" or sparse or (not _lazy.loaded() and find_spec("jax") is None):
                 raise
             # The host route only accelerates: a setup it cannot plan, or a system it cannot
             # solve (an exactly singular matrix raises on the host), goes to the JAX engine.
@@ -356,6 +360,8 @@ def simulate(
         default = _profile.default_profile()
         if _fused.applicable(arrays, native_only=default):
             return _fused.fused_simulate(x, arrays, differentiable=default)
+    if _profile.device() == "metal":
+        raise RuntimeError("The supplied inputs cannot be dispatched to Metal")
     from .simulate import fast_simulate
 
     result = fast_simulate(optimized_parameters=x, **arrays, **_OPTIONS)

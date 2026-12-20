@@ -43,7 +43,16 @@ def fast_simulate(
     one carrier row and 50 signal rows; every sweep shape is now covered by the parity tests
     (``tests/test_dropin.py``).
     """
+    from . import _profile
+
     del allow_unverified
+    if _profile.device() == "metal":
+        from .dropin import simulate
+
+        options = dict(kind=kind, carrier_refine=carrier_refine, core_refine=core_refine)
+        if engine not in (None, "v1") or options != _DEFAULT_OPTIONS:
+            raise ValueError("Metal requires the default root solver settings")
+        return simulate(**simulate_kwargs)
     a = dict(simulate_kwargs)
     x = a.pop("optimized_parameters")
     if engine not in (None, "v1"):

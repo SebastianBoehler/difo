@@ -21,6 +21,7 @@ import numpy as np
 
 from . import _compensated as K
 from . import _host_entries as H
+from . import _profile
 from . import _sparselu as SL
 from ._entries import make_entry_plan
 from ._lru import LRU, frozen
@@ -34,6 +35,10 @@ _MAX_REFINE = 10  # refinement steps at most (each solve stops once settled)
 def _native_supported(a):
     from . import _native
 
+    if _profile.device() == "metal":
+        if not _native.supports(a):
+            raise ValueError("Metal needs one carrier row or one signal row and static detector dimensions")
+        return True
     return _native.available() and _native.supports(a)
 
 
@@ -153,9 +158,12 @@ class Context:
         self.ns = a["signal_matrix"].shape[0]
         self.carrier_rows = 1
         if _native_supported(a):
-            from . import _native
+            if _profile.device() == "metal":
+                from .metal.context import Context as Solver
+            else:
+                from ._native import Context as Solver
 
-            self._native = _native.Context(a)
+            self._native = Solver(a)
             self.nc, self.R, self.D = self._native.nc, self._native.R, self._native.D
             self.carrier_rows = self._native.carrier_rows
             self.complex_sweep = self._native.complex_sweep
@@ -384,7 +392,7 @@ def applicable(a, *, native_only=False) -> bool:
 
 
 def _context(a):
-    key = tuple((name, id(value)) for name, value in sorted(a.items()))
+    key = _profile.device() == "metal", tuple((name, id(value)) for name, value in sorted(a.items()))
     hit = _CONTEXTS.get(key)
     if hit is None:
         hit = _CONTEXTS[key] = (Context(a), frozen(a.values()))  # keep ids alive

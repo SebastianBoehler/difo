@@ -19,7 +19,7 @@ from functools import partial
 
 import numpy as np
 
-from . import _entries, _fused
+from . import _entries, _fused, _profile
 from ._lru import LRU, frozen
 
 _FRONTS = LRU(16)
@@ -257,7 +257,7 @@ class Front:
 
 def _key(arrays):
     # By name: ``run_build_step`` returns the arrays in sorted or in signature order.
-    return tuple(id(arrays[name]) for name in sorted(arrays))
+    return _profile.device() == "metal", tuple(id(arrays[name]) for name in sorted(arrays))
 
 
 def applicable(arrays, *, native_only=False, key=None) -> bool:
@@ -280,6 +280,8 @@ def front(arrays, *, key=None) -> Front:
         try:
             made = Front(arrays)
         except Exception as exc:  # noqa: BLE001
+            if _profile.device() == "metal":
+                raise
             made = None
             failure = Unsupported(f"{type(exc).__name__}: {exc}")
             failure.__cause__ = exc
@@ -310,6 +312,8 @@ def _forward(context, row, real, *, retain=False):
     solve = context.forward
     if context._native is not None:
         solve = partial(context._native.forward, retain=retain, bounded=True)
+    if _profile.device() == "metal":
+        return solve(row), row
     return _solve_row(solve, row, real)
 
 

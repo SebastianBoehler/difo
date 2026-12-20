@@ -131,7 +131,7 @@ def simulate(x, a, ctx, *, differentiable):
 
 
 def _differentiable(x, a, ctx, specs, native_forward, pullback):
-    from .simulate import fast_simulate
+    from ._engine import simulate_arrays
 
     def forward(x, retain):
         callback = native_forward if retain else ctx.forward
@@ -142,7 +142,7 @@ def _differentiable(x, a, ctx, specs, native_forward, pullback):
         return transpose(pullback(row, cts)[0])[0]
 
     def reference(x):
-        carrier, signal, noise = fast_simulate(optimized_parameters=x, **a)
+        carrier, signal, noise = simulate_arrays(a, x)
         return carrier, signal, noise.reshape(specs[2].shape)
 
     return Derivatives(forward, backward, reference, specs).solve(x, False)

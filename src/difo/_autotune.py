@@ -109,7 +109,7 @@ def choose(work, batch, *, native, gradient, sensitivity):
     """Return the GPU device for a concrete solve, or None for the CPU."""
     if _profile.gpu_device() is not None:
         return _profile.gpu_device()
-    if _profile.device() == "cpu" or not batch:
+    if _profile.device() in ("cpu", "metal") or not batch:
         return None
     if not _profile.automatic_device():
         if native:
@@ -158,15 +158,17 @@ def cpu_chunk(work, batch, *, full_outputs=False, gradient=False):
 
 
 def record(device, batch, chunk, work=None, *, engine="jax"):
+    if engine == "native" and _profile.device() == "metal":
+        engine = "metal"
     _last.set(
         {
-            "device": "gpu" if device is not None else "cpu",
+            "device": "gpu" if device is not None else "metal" if engine == "metal" else "cpu",
             "engine": engine,
             "gpu_id": None if device is None else device.id,
             "batch": batch,
             "chunk_size": chunk,
             "sweep_points": None if work is None else work.rows,
-            "threads": min(_hardware.threads(), _hardware.cpu().logical) if engine == "native" else None,
+            "threads": min(_hardware.threads(), _hardware.cpu().logical) if engine in ("native", "metal") else None,
         }
     )
 
@@ -184,6 +186,18 @@ def info():
     for device in gpu_devices() if _lazy.loaded() else ():
         total, available = memory(device)
         gpus.append({"id": device.id, "name": device.device_kind, "total_bytes": total, "available_bytes": available})
+    if _profile.device() == "metal":
+        from .metal.bridge import device_name
+
+        # The default Apple GPU uses system RAM and has no JAX device id.
+        gpus = [
+            {
+                "id": None,
+                "name": device_name(),
+                "total_bytes": _hardware.total_ram(),
+                "available_bytes": _hardware.available_ram(),
+            }
+        ]
     report = {
         "profile": _profile.profile(),
         "device": _profile.device(),
@@ -195,7 +209,7 @@ def info():
         "cpu_quota": cpu.quota,
         "ram_bytes": _hardware.total_ram(),
         "available_ram_bytes": _hardware.available_ram(),
-        "gpu_count": len(gpus) if _lazy.loaded() or not _accelerator_possible() else None,
+        "gpu_count": len(gpus) if gpus or _lazy.loaded() or not _accelerator_possible() else None,
         "gpus": gpus,
         "last_call": _last.get(),
     }

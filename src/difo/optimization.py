@@ -36,6 +36,12 @@ class _Batch:
         self.size = _autotune.cpu_chunk(
             self.work, self.count, gradient=gradient, full_outputs=full_outputs or (sensitivity and not self.native)
         )
+        if _profile.device() == "metal":
+            # Keep each built-in loss and its adjoint in the same factor budget.
+            limit = _host.front(arrays).context._native.limit
+            if self.size > limit:
+                chunks = (self.size + limit - 1) // limit
+                self.size = (self.size + chunks - 1) // chunks
         if not self.native and self.backend is None:
             if _profile.profile() != "jax":
                 raise RuntimeError("Batched simulation requires the difo native kernel or a JAX GPU backend")
@@ -128,13 +134,13 @@ class _Batch:
 
         return outputs, pullback
 
-    def log_noise_and_grad(self):
+    def loss_and_grad(self, loss):
         if not self.native:
             return self.jax("gradient")
 
         def gradient(s):
             outputs, pullback = self._native_forward(self.x[s], True)
-            value, cotangents = mean_log_noise(*outputs)
+            value, cotangents = loss(*outputs)
             return value, pullback(cotangents)
 
         return self._native_chunks(gradient)
@@ -228,8 +234,9 @@ def value_and_grad(loss, x, arrays):
     x = np.asarray(x)
     if x.ndim == 0 or x.dtype.kind not in "fc":
         raise ValueError("vjp expects floating-point or complex parameters")
-    if x.ndim > 1 and loss is mean_log_noise:
-        return _Batch(x, arrays, gradient=True).log_noise_and_grad()
+    metal = _profile.device() == "metal"
+    if (x.ndim > 1 and loss is mean_log_noise) or (metal and type(loss) is MeanLogSensitivity):
+        return _Batch(x, arrays, gradient=True).loss_and_grad(loss)
     optical = None
     if type(loss) is MeanLogSensitivity and (
         _fused._native_supported(arrays) or _profile.profile() == "jax" or _profile.gpu_device() is not None

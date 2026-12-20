@@ -35,7 +35,7 @@ def ready() -> None:
     _READY = True
     from . import _profile
 
-    if _profile.device() == "cpu":
+    if _profile.device() in ("cpu", "metal"):
         jax.config.update("jax_default_device", jax.local_devices(backend="cpu")[0])
 
 
