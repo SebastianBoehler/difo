@@ -58,10 +58,15 @@ It returns host arrays. Use `solver(x)` for just values and diagnostics or
 `solver.value_and_grad(x)` for values and derivatives with respect to x. Apply the chain
 rule if optimizing logits, as in [trajectory.py](../scripts/metal/trajectory.py).
 Reuse one solver per fixed problem and penalty. It processes up to 32 rows at a time.
-Each chunk uses one group per six rows, rounded down, with a minimum of one.
+The group count is the chunk size divided by five, rounded to the nearest
+integer and clamped to the range 1–5. For example, 16 rows split into 5, 5 and 6.
 The solver balances the rows across up to five groups and creates each group's three
 Metal queues on first use. Groups [share immutable plans and pipelines](profile/metal-share-m4-max-2026-12-20.json)
 but own separate solve buffers. CPU assembly and adjoints can overlap other groups' solves.
+For consecutive full chunks, each sweep can start the next forward pass after
+its own adjoint finishes. The sweep records the current counters before reusing
+its buffers. The caller still waits for the entire batch. Detector cancellation
+preserves the original full-batch readout and factor replay order.
 The outer Python call is synchronous and cannot be traced through JAX.
 
 ## What ran on the M4 Max

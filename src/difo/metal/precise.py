@@ -14,7 +14,8 @@ from .bridge import _Sweep
 from .detector import AlignedReadout, cancellation
 
 _BATCH = 32
-_GROUP_SIZE = 6
+_MAX_GROUPS = 5
+_SHORT_TAIL = 12
 
 
 class Precise:
@@ -27,7 +28,7 @@ class Precise:
             raise RuntimeError("Metal readout needs the JAX CPU backend")
         self.n_params = p.n_params
         self.lock = Lock()
-        self.pool = ThreadPoolExecutor(max_workers=3 * (_BATCH // _GROUP_SIZE))
+        self.pool = ThreadPoolExecutor(max_workers=3 * _MAX_GROUPS)
         arrays = (p._q_arrays, p._ampl_arrays, p._freq_arrays)
         metadata = (p._q_metadata, p._ampl_metadata, p._freq_metadata)
 
@@ -77,16 +78,40 @@ class Precise:
                     jobs.append(self.pool.submit(sweep.run, end - start, p=row[start:end], retain=retain))
         wait(jobs)
         results = tuple(j.result() for j in jobs)
-        if len(groups) == 1:
+        return self._join(results, len(rows))
+
+    @staticmethod
+    def _join(results, width):
+        if len(results) == width:
             return results
-        width = len(rows)
         chunks = (results[i : i + width] for i in range(0, len(results), width))
         return jax.tree.map(lambda *arrays: np.concatenate(arrays), *chunks)
+
+    def _advance_chunk(self, groups, cts, following):
+        # Each sweep can reuse its own buffers immediately after its adjoint.
+        # Save its counters before the next forward resets them.
+        def advance(sweep, lo, hi, ct, row):
+            bar = sweep.run(hi - lo, cts=tuple(v[lo:hi] for v in ct))
+            stats = sweep.stats.copy()
+            forward = sweep.run(hi - lo, p=row[lo:hi], retain=True)
+            return bar, stats, forward
+
+        cts = jax.device_get(cts)
+        jobs = [
+            self.pool.submit(advance, sweep, lo, hi, ct, row)
+            for sweeps, lo, hi in groups
+            for sweep, ct, row in zip(sweeps, cts, following, strict=True)
+        ]
+        wait(jobs)
+        bars, stats, fields = zip(*(j.result() for j in jobs), strict=True)
+        self.gpu_seconds += sum(t for t, _ in stats)
+        self.dispatches += int(sum(n for _, n in stats))
+        return self._join(bars, len(cts)), self._join(fields, len(cts))
 
     def _groups(self, n):
         # Overlap CPU assembly and adjoints with other groups' GPU solves.
         # Each group owns its factors through reverse. Avoid tiny dispatches.
-        count = max(1, n // _GROUP_SIZE)
+        count = min(_MAX_GROUPS, max(1, (n + 2) // 5))
         while len(self.groups) < count:
             self.groups.append([s.replica() for s in self.groups[0]])
         return [(self.groups[i], n * i // count, n * (i + 1) // count) for i in range(count)]
@@ -125,30 +150,39 @@ class Precise:
         self.dispatches = 0
         rows = jax.device_get(self.parameters(x))
         starts = list(range(0, len(x), _BATCH))
-        # Process a single-group tail first. When cancellation forces replay,
+        # Process a short tail first. When cancellation forces replay,
         # we can reuse a full chunk's factors instead of the tail's factors.
-        if grad and len(starts) > 1 and 0 < len(x) % _BATCH < 2 * _GROUP_SIZE:
+        if grad and len(starts) > 1 and 0 < len(x) % _BATCH < _SHORT_TAIL:
             starts.insert(0, starts.pop())
         fields = [None] * len(starts)
         parts = [None] * len(starts)
         aligned = False
+        pending = None
         for start in starts:
             stop = min(start + _BATCH, len(x))
             groups = self._groups(stop - start)
-            params = tuple(r[start:stop] for r in rows)
-            retain = grad and (not aligned or start == starts[-1])
-            forward = self._modulations(groups, params, False, retain=retain)
+            if pending is None:
+                params = tuple(r[start:stop] for r in rows)
+                retain = grad and (not aligned or start == starts[-1])
+                forward = self._modulations(groups, params, False, retain=retain)
+            else:
+                forward, pending = pending, None
             fields[start // _BATCH] = forward
             aligned = aligned or cancellation(forward, self.groups[0], self.floor, self.frequencies)
             if not aligned:
                 if grad:
                     value_aux, cts = self.differentiate(forward)
-                    bars = self._modulations(groups, cts, True)
+                    # Only chain consecutive full chunks. A short tail can run first.
+                    if stop - start == _BATCH and stop + _BATCH <= len(x):
+                        following = tuple(r[stop : stop + _BATCH] for r in rows)
+                        bars, pending = self._advance_chunk(groups, cts, following)
+                    else:
+                        bars = self._modulations(groups, cts, True)
                     part = value_aux, self.pull(x[start:stop], bars)
                 else:
                     part = self.score(forward)
                 parts[start // _BATCH] = jax.device_get(part)
-            if not (aligned and grad and start == starts[-1]):
+            if pending is None and not (aligned and grad and start == starts[-1]):
                 self._account(groups)
         if aligned:
             result = self._aligned(x, grad, rows, fields, starts)

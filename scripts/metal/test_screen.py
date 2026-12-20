@@ -64,7 +64,7 @@ def test_refined_gpu_adjoint_and_reuse(seed):
     z[1, ::2] = 20.0
     x = np.asarray(jax.vmap(lambda row: sigmoid_bounding(row, p.bounds))(z))
     # Change inputs at a fixed shape and mix retained and forward-only calls.
-    for designs in (x[:2], x[:33], x[:12], x[:25], x[:31], x[:17], x[1:2], x[-1:], x[-2:]):
+    for designs in (x[:2], x[:33], x[:8], x[:12], x[:16], x[:23], x[:25], x[:31], x[:17], x[1:2], x[-1:], x[-2:]):
         (values, aux), grad = solver.value_and_grad_aux(designs)
         dispatches = solver.dispatches
         (target, truth), reference = jax.device_get(cpu(designs))
@@ -185,7 +185,7 @@ def test_cancelling_detector_gradients(seed, block, row):
         z = np.random.default_rng(65).normal(0, 2, (64, p.n_params))
         ordinary = np.asarray(sigmoid_bounding(z, p.bounds))
         hard = x[row : row + 1]
-        batches.extend([np.vstack((ordinary, hard)), np.vstack((hard, ordinary))])
+        batches.extend([np.vstack((ordinary, hard)), np.vstack((hard, ordinary)), np.vstack((ordinary[:-1], hard))])
     for batch in batches:
         result = solver.value_and_grad_aux(batch)
         assert solver.dispatches > 0
