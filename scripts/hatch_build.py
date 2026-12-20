@@ -52,6 +52,10 @@ class NativeWheelHook(BuildHookInterface):
             self._warn_fallback(reason)
             return
         build_data["force_include"][str(binary)] = f"{package.name}/{binary.name}"
+        if sys.platform == "darwin" and machine == "arm64" and int(platform.mac_ver()[0].split(".")[0]) >= 15:
+            metal = runpy.run_path(str(root / "scripts" / "build_metal.py"))
+            bridge = metal["build"](package, Path(self._temp.name), deployment)
+            build_data["force_include"][str(bridge)] = f"{package.name}/metal/{bridge.name}"
         build_data["pure_python"] = False
         build_data["tag"] = f"py3-none-{wheel_platform}"
 

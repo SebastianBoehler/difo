@@ -12,3 +12,4 @@ benchmarks/*.local.json
 .collab/
 /src/difo/_native_kernel-*.so
 /src/difo/_native_kernel-*.dylib
+/src/difo/metal/_metal.dylib

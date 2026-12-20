@@ -1,8 +1,10 @@
 """Verify an installed artifact in an isolated Python environment."""
 
 import argparse
+import platform
 import sys
 from importlib.util import find_spec
+from pathlib import Path
 
 import numpy as np
 
@@ -44,6 +46,16 @@ def main():
         loss, grad = difo.value_and_grad(difo.losses.mean_log_noise, x, arrays)
         assert np.isfinite(loss) and np.all(np.isfinite(grad))
         if args.engine == "native":
+            if (
+                sys.platform == "darwin"
+                and platform.machine() == "arm64"
+                and int(platform.mac_ver()[0].split(".")[0]) >= 15
+            ):
+                # Hosted runners can check the ABI and shader without a GPU or JAX.
+                metal = Path(difo.__file__).parent / "metal"
+                assert (metal / "solve.metal").is_file()
+                lib = _native._bind(metal / "_metal.dylib")
+                assert lib.precise_create and lib.screen_create
             bout = difo.simulate_batch(np.stack([x, x * (1.0 - 1e-6)]), arrays)
             np.testing.assert_allclose(bout[2][0], outputs[2], rtol=1e-12, atol=0)
 
