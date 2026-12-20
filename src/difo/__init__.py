@@ -121,6 +121,7 @@ _SUBMODULES = {
             "spatial_maps",
             "spatial_network",
             "spatial_trace",
+            "uifo",
             "utils",
         )
     },
