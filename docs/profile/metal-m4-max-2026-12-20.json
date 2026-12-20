@@ -1,0 +1,195 @@
+{
+  "macOS": "27.2.1",
+  "jax": "0.9.0.1",
+  "cases": [
+    {
+      "seed": 1491006541,
+      "setup_s": 0.1205142920371145,
+      "32": {
+        "batch": 32,
+        "rescored": 8,
+        "samples_ms": [
+          {"metal": 13.812082819640636, "metal_process": 12.512999999999996, "prep": 1.368874916806817, "gpu_sum": 28.3222917933017, "cpu": 45.277707977220416, "cpu_process": 371.1660000000001, "screen_and_rescore": 25.525124976411462},
+          {"cpu": 43.698875000700355, "cpu_process": 340.91, "metal": 10.845708893612027, "metal_process": 12.102000000000057, "prep": 1.3748332858085632, "gpu_sum": 17.282166751101613, "screen_and_rescore": 25.318250060081482},
+          {"metal": 5.9202921111136675, "metal_process": 12.729999999999908, "prep": 1.4180417638272047, "gpu_sum": 10.160875041037798, "cpu": 43.81087492220104, "cpu_process": 344.67099999999994, "screen_and_rescore": 25.42300010100007},
+          {"cpu": 44.05295802280307, "cpu_process": 342.7739999999999, "metal": 12.828582897782326, "metal_process": 12.071000000000165, "prep": 1.3814582489430904, "gpu_sum": 27.665500063449144, "screen_and_rescore": 25.103208143264055},
+          {"metal": 4.941834136843681, "metal_process": 11.883000000000088, "prep": 1.3684167061001062, "gpu_sum": 8.141124853864312, "cpu": 44.21591595746577, "cpu_process": 343.2139999999997, "screen_and_rescore": 34.063917119055986},
+          {"cpu": 43.47904189489782, "cpu_process": 340.2710000000004, "metal": 13.64866690710187, "metal_process": 12.019000000000446, "prep": 1.380333211272955, "gpu_sum": 28.839458478614688, "screen_and_rescore": 24.156457977369428},
+          {"metal": 5.057874834164977, "metal_process": 11.775000000000091, "prep": 1.357333268970251, "gpu_sum": 6.082708714529872, "cpu": 43.526750057935715, "cpu_process": 339.9150000000004, "screen_and_rescore": 26.16954199038446},
+          {"cpu": 43.58162498101592, "cpu_process": 340.79900000000055, "metal": 15.281250001862645, "metal_process": 12.039999999999829, "prep": 1.3544585090130568, "gpu_sum": 30.26866656728089, "screen_and_rescore": 23.460375145077705},
+          {"metal": 4.978625103831291, "metal_process": 11.824999999999974, "prep": 1.3593332841992378, "gpu_sum": 6.155208218842745, "cpu": 44.40183308906853, "cpu_process": 342.3999999999996, "screen_and_rescore": 26.153249898925424}
+        ],
+        "max_error": 1.9856270057516667e-05,
+        "median_error": 6.474993083926961e-07,
+        "top_k": 10,
+        "top_k_hits": 10,
+        "shortlist_hits": 10,
+        "violation_mismatches": 0,
+        "best_regret": 0.0
+      },
+      "192": {
+        "batch": 192,
+        "rescored": 40,
+        "samples_ms": [
+          {"metal": 21.044041961431503, "metal_process": 63.40400000000024, "prep": 6.234999978914857, "gpu_sum": 30.660458374768496, "cpu": 214.81654094532132, "cpu_process": 2025.0969999999988, "screen_and_rescore": 73.9882499910891},
+          {"cpu": 212.71754195913672, "cpu_process": 2004.5669999999998, "metal": 21.881332853809, "metal_process": 63.12899999999999, "prep": 6.233041873201728, "gpu_sum": 31.981958309188485, "screen_and_rescore": 68.99741594679654},
+          {"metal": 22.221750114113092, "metal_process": 62.85400000000152, "prep": 6.237708497792482, "gpu_sum": 33.04258338175714, "cpu": 212.83854078501463, "cpu_process": 2006.2110000000023, "screen_and_rescore": 76.20866713114083},
+          {"cpu": 213.65437493659556, "cpu_process": 2005.9700000000014, "metal": 22.823124891147017, "metal_process": 63.050000000000495, "prep": 6.24175020493567, "gpu_sum": 34.03141675516963, "screen_and_rescore": 69.18041687458754},
+          {"metal": 23.047582944855094, "metal_process": 62.68999999999991, "prep": 6.23999978415668, "gpu_sum": 34.39404163509607, "cpu": 213.25408294796944, "cpu_process": 2005.5520000000015, "screen_and_rescore": 76.17354206740856},
+          {"cpu": 214.02758290059865, "cpu_process": 2018.8360000000002, "metal": 23.580415872856975, "metal_process": 62.67599999999973, "prep": 6.232916843146086, "gpu_sum": 35.552874905988574, "screen_and_rescore": 69.55616595223546},
+          {"metal": 23.194541921839118, "metal_process": 62.59600000000276, "prep": 6.227916572242975, "gpu_sum": 34.798166481778026, "cpu": 212.32937509194016, "cpu_process": 2002.8249999999978, "screen_and_rescore": 81.81262505240738},
+          {"cpu": 213.10312510468066, "cpu_process": 2005.7079999999985, "metal": 25.8840408641845, "metal_process": 62.74499999999961, "prep": 6.24016672372818, "gpu_sum": 40.28816660866141, "screen_and_rescore": 69.95691708289087},
+          {"metal": 23.505625082179904, "metal_process": 62.61999999999901, "prep": 6.225166842341423, "gpu_sum": 35.48487485386431, "cpu": 213.12941587530077, "cpu_process": 2006.5750000000016, "screen_and_rescore": 80.91949997469783}
+        ],
+        "max_error": 1.9856270057516667e-05,
+        "median_error": 4.7008722248165213e-07,
+        "top_k": 10,
+        "top_k_hits": 10,
+        "shortlist_hits": 10,
+        "violation_mismatches": 0,
+        "best_regret": 0.0
+      },
+      "populations": [
+        {"max_error": 1.2794023473539085e-05, "median_error": 3.525555345440523e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 1.0087064282515712e-05, "median_error": 3.4368131496265164e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 1.3920575833381577e-05, "median_error": 3.717456475982317e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 3.313527393089544e-05, "median_error": 4.3721253106809854e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 2.6778135828742222e-05, "median_error": 3.4455595310234344e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 9.915390978498806e-06, "median_error": 4.340141019909538e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 2.7456331374686727e-05, "median_error": 3.8953484393644544e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 1.4757846432900124e-05, "median_error": 4.154992931937329e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 1.5700803928986318e-05, "median_error": 3.8871555618769094e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0}
+      ],
+      "edge": {"max_error": 0.20455678184130832, "median_error": 5.831406815204332e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0}
+    },
+    {
+      "seed": 42,
+      "setup_s": 0.0848797089420259,
+      "32": {
+        "batch": 32,
+        "rescored": 8,
+        "samples_ms": [
+          {"metal": 16.605457989498973, "metal_process": 12.104999999998256, "prep": 1.3857914600521326, "gpu_sum": 25.100458413362503, "cpu": 49.76249998435378, "cpu_process": 382.08200000000403, "screen_and_rescore": 33.72991713695228},
+          {"cpu": 49.5270409155637, "cpu_process": 382.31400000000093, "metal": 15.386292012408376, "metal_process": 12.251999999996599, "prep": 1.371749909594655, "gpu_sum": 31.312291510403156, "screen_and_rescore": 25.1306660939008},
+          {"metal": 5.443291971459985, "metal_process": 11.862000000000705, "prep": 1.3674166984856129, "gpu_sum": 6.66012498550117, "cpu": 49.615500029176474, "cpu_process": 382.2759999999974, "screen_and_rescore": 33.93220808357},
+          {"cpu": 48.90741710551083, "cpu_process": 379.84200000000357, "metal": 13.980041956529021, "metal_process": 12.216000000002225, "prep": 1.3699999544769526, "gpu_sum": 22.722541820257902, "screen_and_rescore": 26.31437499076128},
+          {"metal": 5.480041960254312, "metal_process": 11.959000000004494, "prep": 1.3759583234786987, "gpu_sum": 6.587374955415726, "cpu": 49.31033309549093, "cpu_process": 380.52499999999867, "screen_and_rescore": 32.334249932318926},
+          {"cpu": 48.91654220409691, "cpu_process": 380.0669999999968, "metal": 13.048207852989435, "metal_process": 12.025000000001285, "prep": 1.356000080704689, "gpu_sum": 28.799374820664525, "screen_and_rescore": 26.599083095788956},
+          {"metal": 5.48154185526073, "metal_process": 11.86299999999818, "prep": 1.4070002362132072, "gpu_sum": 6.670416798442602, "cpu": 49.28541579283774, "cpu_process": 381.4490000000035, "screen_and_rescore": 36.93949989974499},
+          {"cpu": 49.62429194711149, "cpu_process": 382.21200000000266, "metal": 14.616291038691998, "metal_process": 12.10100000000125, "prep": 1.3599998783320189, "gpu_sum": 30.715416884049773, "screen_and_rescore": 26.501875137910247},
+          {"metal": 5.530582973733544, "metal_process": 11.843999999996413, "prep": 1.370375044643879, "gpu_sum": 6.764833349734545, "cpu": 49.086958169937134, "cpu_process": 381.95899999999483, "screen_and_rescore": 31.8056249525398}
+        ],
+        "max_error": 2.1119358933674448e-05,
+        "median_error": 4.3076859057578076e-07,
+        "top_k": 10,
+        "top_k_hits": 10,
+        "shortlist_hits": 10,
+        "violation_mismatches": 0,
+        "best_regret": 0.0
+      },
+      "192": {
+        "batch": 192,
+        "rescored": 40,
+        "samples_ms": [
+          {"metal": 23.27204216271639, "metal_process": 67.38100000000458, "prep": 6.688000168651342, "gpu_sum": 35.22791666910052, "cpu": 243.45637508668005, "cpu_process": 2306.7949999999937, "screen_and_rescore": 83.48962501622736},
+          {"cpu": 239.72416715696454, "cpu_process": 2253.5220000000036, "metal": 21.428541047498584, "metal_process": 64.72200000000328, "prep": 6.405416410416365, "gpu_sum": 31.621416565030813, "screen_and_rescore": 72.26945785805583},
+          {"metal": 24.91987496614456, "metal_process": 64.00100000000464, "prep": 6.33383309468627, "gpu_sum": 38.85175008326769, "cpu": 239.81245909817517, "cpu_process": 2253.267000000008, "screen_and_rescore": 79.64816689491272},
+          {"cpu": 240.8028340432793, "cpu_process": 2281.796, "metal": 25.675625074654818, "metal_process": 64.07500000000255, "prep": 6.356958299875259, "gpu_sum": 40.24145798757672, "screen_and_rescore": 75.19337511621416},
+          {"metal": 25.95050004310906, "metal_process": 64.01000000001034, "prep": 6.348874885588884, "gpu_sum": 40.97212525084615, "cpu": 239.72525005228817, "cpu_process": 2253.7300000000046, "screen_and_rescore": 85.18783282488585},
+          {"cpu": 239.63374993763864, "cpu_process": 2253.8729999999987, "metal": 27.105707908049226, "metal_process": 64.74099999999794, "prep": 6.600249791517854, "gpu_sum": 42.20545827411115, "screen_and_rescore": 75.01512486487627},
+          {"metal": 26.37329208664596, "metal_process": 64.80200000000025, "prep": 6.457916460931301, "gpu_sum": 40.74412491172552, "cpu": 239.71783299930394, "cpu_process": 2254.015999999993, "screen_and_rescore": 85.17954195849597},
+          {"cpu": 240.35758315585554, "cpu_process": 2265.2870000000007, "metal": 26.44795784726739, "metal_process": 64.44700000000125, "prep": 6.363416789099574, "gpu_sum": 41.44841688685119, "screen_and_rescore": 77.10000011138618},
+          {"metal": 29.586999909952283, "metal_process": 64.39500000000464, "prep": 6.381999934092164, "gpu_sum": 47.783083049580455, "cpu": 240.18254200927913, "cpu_process": 2267.832999999996, "screen_and_rescore": 84.62891704402864}
+        ],
+        "max_error": 2.1119358933674448e-05,
+        "median_error": 3.745459387083372e-07,
+        "top_k": 10,
+        "top_k_hits": 10,
+        "shortlist_hits": 10,
+        "violation_mismatches": 0,
+        "best_regret": 0.0
+      },
+      "populations": [
+        {"max_error": 3.081788455983059e-05, "median_error": 3.7563226618075873e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 3.0813587628131245e-05, "median_error": 4.111949283291949e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 1.2411291860914275e-05, "median_error": 4.743863524225844e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 4.926431714924462e-05, "median_error": 3.4946709437377876e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 1.4546954578698035e-05, "median_error": 4.3244573877387893e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 1.2781696905328488e-05, "median_error": 4.370153376953567e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 3.4549240593761965e-05, "median_error": 3.813806896957317e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 1.0523517651961356e-05, "median_error": 4.016963437436516e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 1.769148060315473e-05, "median_error": 3.145791103165152e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0}
+      ],
+      "edge": {"failed": "Invalid Metal readout in designs [133]"}
+    },
+    {
+      "seed": 2140138500,
+      "setup_s": 0.09414762491360307,
+      "32": {
+        "batch": 32,
+        "rescored": 8,
+        "samples_ms": [
+          {"metal": 16.940000001341105, "metal_process": 13.11699999999405, "prep": 1.4384165406227112, "gpu_sum": 27.480458607897162, "cpu": 50.1894170884043, "cpu_process": 411.92499999999654, "screen_and_rescore": 37.35020919702947},
+          {"cpu": 49.788666889071465, "cpu_process": 419.97700000000293, "metal": 14.369083102792501, "metal_process": 13.352999999995063, "prep": 1.5031665097922087, "gpu_sum": 22.86087512038648, "screen_and_rescore": 29.21312488615513},
+          {"metal": 7.921749958768487, "metal_process": 12.672999999992385, "prep": 1.4186669141054153, "gpu_sum": 14.3091247882694, "cpu": 49.310792004689574, "cpu_process": 402.9859999999985, "screen_and_rescore": 33.86266599409282},
+          {"cpu": 49.24425017088652, "cpu_process": 402.0270000000039, "metal": 13.523208908736706, "metal_process": 12.599000000008687, "prep": 1.4076249208301306, "gpu_sum": 29.5844585634768, "screen_and_rescore": 28.362750075757504},
+          {"metal": 6.829457823187113, "metal_process": 12.777999999997292, "prep": 1.4114584773778915, "gpu_sum": 8.635333506390452, "cpu": 49.41583308391273, "cpu_process": 403.46600000000876, "screen_and_rescore": 35.3660830296576},
+          {"cpu": 49.377291928976774, "cpu_process": 402.9429999999934, "metal": 13.692375039681792, "metal_process": 12.877000000003136, "prep": 1.421833410859108, "gpu_sum": 21.796250017359853, "screen_and_rescore": 28.07420794852078},
+          {"metal": 6.903416942805052, "metal_process": 12.776999999999816, "prep": 1.4182084705680609, "gpu_sum": 8.822249947115779, "cpu": 49.71991595812142, "cpu_process": 403.5219999999953, "screen_and_rescore": 35.26570810936391},
+          {"cpu": 49.654207890853286, "cpu_process": 403.9549999999963, "metal": 13.316333061084151, "metal_process": 12.752000000006092, "prep": 1.3990416191518307, "gpu_sum": 28.984666569158435, "screen_and_rescore": 27.533415937796235},
+          {"metal": 6.995500065386295, "metal_process": 12.660000000010996, "prep": 1.3985000550746918, "gpu_sum": 8.771333377808332, "cpu": 49.52441598288715, "cpu_process": 404.40300000000207, "screen_and_rescore": 38.22541702538729}
+        ],
+        "max_error": 6.747679344165647e-06,
+        "median_error": 4.84946942158615e-07,
+        "top_k": 10,
+        "top_k_hits": 10,
+        "shortlist_hits": 10,
+        "violation_mismatches": 0,
+        "best_regret": 0.0
+      },
+      "192": {
+        "batch": 192,
+        "rescored": 40,
+        "samples_ms": [
+          {"metal": 27.213457971811295, "metal_process": 71.33699999999976, "prep": 7.076791953295469, "gpu_sum": 43.07483322918415, "cpu": 249.63574996218085, "cpu_process": 2375.49700000001, "screen_and_rescore": 94.97979213483632},
+          {"cpu": 252.03904183581471, "cpu_process": 2393.685000000005, "metal": 28.752875048667192, "metal_process": 69.17800000000796, "prep": 6.884416798129678, "gpu_sum": 46.20654182508588, "screen_and_rescore": 89.6229159552604},
+          {"metal": 30.55604104883969, "metal_process": 68.9519999999959, "prep": 6.871041608974338, "gpu_sum": 49.74208329804242, "cpu": 250.7489169947803, "cpu_process": 2384.9199999999937, "screen_and_rescore": 99.47262494824827},
+          {"cpu": 252.134625101462, "cpu_process": 2397.1149999999852, "metal": 32.36054093576968, "metal_process": 69.40000000000168, "prep": 6.9098330568522215, "gpu_sum": 52.96020838432014, "screen_and_rescore": 92.41479192860425},
+          {"metal": 33.47175009548664, "metal_process": 69.02400000001307, "prep": 6.891916738823056, "gpu_sum": 55.56712509132922, "cpu": 251.95349985733628, "cpu_process": 2392.751000000004, "screen_and_rescore": 100.29874998144805},
+          {"cpu": 252.89520807564259, "cpu_process": 2407.4970000000067, "metal": 36.108040949329734, "metal_process": 69.19499999997925, "prep": 6.857958389446139, "gpu_sum": 60.9287500847131, "screen_and_rescore": 94.23066698946059},
+          {"metal": 33.81404187530279, "metal_process": 69.88799999999173, "prep": 6.914666621014476, "gpu_sum": 55.66533328965306, "cpu": 255.02349995076656, "cpu_process": 2417.7270000000135, "screen_and_rescore": 102.76595898903906},
+          {"cpu": 253.85199999436736, "cpu_process": 2416.421000000014, "metal": 36.91700007766485, "metal_process": 69.03800000000615, "prep": 6.856375141069293, "gpu_sum": 62.105000019073486, "screen_and_rescore": 95.19150014966726},
+          {"metal": 37.68308297730982, "metal_process": 68.72099999998227, "prep": 6.846291944384575, "gpu_sum": 63.3436250500381, "cpu": 253.57137504033744, "cpu_process": 2402.5509999999886, "screen_and_rescore": 105.45462486334145}
+        ],
+        "max_error": 2.7477459552116557e-05,
+        "median_error": 3.7721836276816134e-07,
+        "top_k": 10,
+        "top_k_hits": 10,
+        "shortlist_hits": 10,
+        "violation_mismatches": 0,
+        "best_regret": 0.0
+      },
+      "populations": [
+        {"max_error": 1.839971393380324e-05, "median_error": 2.8452983436011436e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 1.3985242246050689e-05, "median_error": 4.6485757554393103e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 1.4784275792933954e-05, "median_error": 3.225022147113066e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 1.2148749710227946e-05, "median_error": 3.613235488586497e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 2.8734097090143962e-05, "median_error": 4.191517377627463e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 3.158403740055604e-05, "median_error": 4.0395280009875023e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 1.3201496835257842e-05, "median_error": 3.7825362975141275e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 6.252208251567026e-05, "median_error": 4.311765162690051e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 6.14280517012844e-05, "median_error": 3.9581429733814844e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0}
+      ],
+      "edge": {"max_error": 4.163327531557433, "median_error": 7.832127177920256e-07, "top_k": 10, "top_k_hits": 10, "shortlist_hits": 10, "violation_mismatches": 0, "best_regret": 0.0},
+      "optimized": {"failed": "Invalid Metal readout in designs [1, 2, 3]"},
+      "individual_optimized": [
+        {"max_error": 0.23740410906484116, "median_error": 0.23740410906484116, "top_k": 1, "top_k_hits": 1, "shortlist_hits": 1, "violation_mismatches": 0, "best_regret": 0.0},
+        {"failed": "Invalid Metal readout in designs [0]"},
+        {"failed": "Invalid Metal readout in designs [0]"},
+        {"failed": "Invalid Metal readout in designs [0]"},
+        {"max_error": 0.274871686542374, "median_error": 0.274871686542374, "top_k": 1, "top_k_hits": 1, "shortlist_hits": 1, "violation_mismatches": 0, "best_regret": 0.0},
+        {"max_error": 0.39089627965353474, "median_error": 0.39089627965353474, "top_k": 1, "top_k_hits": 1, "shortlist_hits": 1, "violation_mismatches": 0, "best_regret": 0.0}
+      ]
+    }
+  ]
+}

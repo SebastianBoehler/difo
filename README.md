@@ -68,6 +68,31 @@ values, gradients = jax.vmap(loss)(jnp.stack([x0, 1.001 * x0]))
 
 ## Performance
 
+### Apple Silicon Metal
+
+Install with `python -m pip install "difo[metal]"` on Apple Silicon with macOS 15 or newer.
+The arm64 wheel includes the Metal bridge and shaders. CPU defaults stay unchanged.
+
+`difo.metal.Precise` runs forward and adjoint solves on the GPU for batches of
+3×3 dfbench UIFO designs on the default broadband grid. JAX and high-precision
+residuals run on the CPU. Use `Screen` only for approximate initial ranking.
+
+```python
+import difo
+import numpy as np
+
+difo.configure(profile="cold-fused", device="cpu")
+from difo.metal import Precise
+
+problem = difo.make_fast_problem(1491006541)
+solver = Precise(problem)
+x = np.mean(np.asarray(problem.bounds), axis=0, keepdims=True)
+values, gradients = solver.value_and_grad(x)
+```
+
+Reuse the solver for the same problem and penalty. See the [API and input limits](https://github.com/SebastianBoehler/difo/blob/main/docs/metal-precision.md)
+and [M4 Max measurements](https://github.com/SebastianBoehler/difo/blob/main/docs/metal-results.md).
+
 ### Native CPU speedups
 
 On an Apple M4 Max, native build `2d13506` ran a 100-frequency aLIGO strain sweep in
