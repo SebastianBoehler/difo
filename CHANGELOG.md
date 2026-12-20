@@ -1,8 +1,23 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.3.0 (2026-12-20)
 
-First release planned for PyPI.
+- Add opt-in Apple Silicon Metal support for 3×3 dfbench UIFO batches on
+  the default broadband grid. Install `difo[metal]` on macOS 15 or newer.
+  The arm64 wheel includes the bridge and shaders. CPU defaults stay unchanged.
+- Use `difo.metal.Precise` for forward solves and gradients. The GPU runs
+  sparse solves in both directions. The CPU handles high-precision residuals
+  and JAX readout. Failed refinement raises an error. Use `Screen` for
+  approximate ranking of initial designs only.
+- Improve native CPU sweep scheduling, reuse component and adjoint work,
+  and correct premature termination of refinement on difficult designs.
+- Refine shared JAX signal solves and fuse sensitivity gradients.
+- Add sparse CPU assembly, force drives, KatScript support, coupled modes,
+  RF sidebands, correlated noise, Gaussian states and matrix-free Lindblad evolution.
+
+## 0.2.0 (2026-12-11)
+
+First PyPI release.
 
 ### The package is `difo`
 
