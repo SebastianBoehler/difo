@@ -24,35 +24,39 @@ void accelerate(Split* delta, double scale, Vec& low, int n, int iter) {
 
 void MetalSweep::prepare(int batch, const Cx* p, bool retain) {
     const auto& a = m.signal_lu;
-    const int count = batch * m.ns_rows;
+    const size_t width = std::max<size_t>(a.slots, size_t(m.ns) * (1 + size_t(detectors)));
+    if (batch <= 0 || size_t(batch) * m.sweep_rows > INT_MAX / width)
+        throw std::invalid_argument("Metal sweep exceeds index range");
+    const int count = batch * m.sweep_rows;
     shape.count = count;
     if (batch > capacity) {
         capacity = 0;
         lu = [device newBufferWithLength:sizeof(Split) * a.slots * count
                                  options:MTLResourceStorageModeShared];
-        vectors = [device newBufferWithLength:sizeof(Split) * m.ns * count * (quantum ? 2 : 1)
+        vectors = [device newBufferWithLength:sizeof(Split) * m.ns * count * (1 + detectors)
                                       options:MTLResourceStorageModeShared];
         converged =
-            [device newBufferWithLength:count * (quantum ? 2 : 1) options:MTLResourceStorageModeShared];
+            [device newBufferWithLength:count * (1 + detectors) options:MTLResourceStorageModeShared];
         if (!lu || !vectors || !converged) throw std::runtime_error("Metal LU allocation failed");
         capacity = batch;
     }
     states.resize(batch);
-    systems.resize(count * (quantum ? 2 : 1));
+    systems.resize(count * (1 + detectors));
 
     parallel(batch, [&](int i) {
         auto& state = states[i];
         thread_local Model::Workspace w;
-        state.carriers.resize(1);
-        state.signals.resize(m.ns_rows);
-        auto& c = state.carriers[0];
+        state.carriers.resize(m.nc_rows);
+        state.signals.resize(m.sweep_rows);
         m.prepare(state, p + i * m.np);
-        m.run_carrier(state, w, c, p + i * m.np, 0, true);
+        for (int r = 0; r < m.nc_rows; ++r)
+            m.run_carrier(state, w, state.carriers[r], p + i * m.np, r, true);
+        auto& c = state.carriers[0];
         m.prepare_entries(state, w, c, true);
         // A single design runs inline, so the pool is free to split its
         // frequencies. Larger batches already use the pool across designs.
-        const int lanes = batch == 1 ? batch_workers(3) : 1;
-        if (lanes == 1) return assemble(i, w, 0, m.ns_rows, retain);
+        const int lanes = batch == 1 && m.share_entries ? batch_workers(3) : 1;
+        if (lanes == 1) return assemble(i, w, 0, m.sweep_rows, retain);
         run_workers(lanes, [&](int lane) {
             // Each lane needs its own fixed component operands and parameter row.
             thread_local Model::Workspace scratch;
@@ -60,25 +64,27 @@ void MetalSweep::prepare(int batch, const Cx* p, bool retain) {
                 m.signal_parameters(scratch.parameters, c, 0, true);
                 m.signal_entries.fill_tapes(m.programs, scratch.parameters.data(), true,
                                             scratch.signal_parts);
+                if (swept_noise)
+                    m.noise_entries.fill_tapes(m.programs, scratch.parameters.data(), true, scratch.noise_parts);
             }
-            assemble(i, lane ? scratch : w, m.ns_rows * lane / lanes, m.ns_rows * (lane + 1) / lanes, retain);
+            assemble(i, lane ? scratch : w, m.sweep_rows * lane / lanes, m.sweep_rows * (lane + 1) / lanes, retain);
         });
     });
 }
 
 void MetalSweep::assemble(int i, Model::Workspace& w, int start, int end, bool retain) {
     auto& state = states[i];
-    const auto& c = state.carriers[0];
     const auto& a = m.signal_lu;
     auto data = static_cast<Split*>(lu.contents);
     for (int j = start; j < end; ++j) {
-        int id = i * m.ns_rows + j;
+        int id = i * m.sweep_rows + j;
         auto& st = state.signals[j];
+        const auto& c = state.carriers[m.nc_rows == 1 ? 0 : j];
         m.assemble_signal(state, w, st, c, j, true);
         std::fill_n(data + a.slots * id, a.slots, Split{});
         for (size_t t = 0; t < a.source_slots.size(); ++t)
             data[a.slots * id + a.source_slots[t]] = Split::pack(st.factor.original[t]);
-        if (retain) {
+        if (retain && m.share_entries) {
             auto& save = systems[id].tape;
             save.resize(saved);
             auto* next = save.data();
@@ -86,9 +92,15 @@ void MetalSweep::assemble(int i, Model::Workspace& w, int start, int end, bool r
                 next = std::copy_n(w.signal_parts.values.data() + offset, length, next);
         }
         systems[id].rhs = w.rhs;
-        if (quantum) {
-            st.mvals = state.noise_const;
-            systems[shape.count + id].rhs = c.selectors;
+        if (detectors) {
+            st.mvals = m.share_entries ? state.noise_const : m.noise_base;
+            if (!m.share_entries || swept_noise)
+                m.noise_entries.evaluate(m.programs, w.parameters.data(), true, st.mvals, w.tape,
+                                         m.share_entries ? &state.noise_const : nullptr, false, &w.noise_parts);
+            for (int d = 0; d < detectors; ++d) {
+                auto first = c.selectors.begin() + d * m.ns;
+                systems[(d + 1) * shape.count + id].rhs.assign(first, first + m.ns);
+            }
         }
     }
 }
@@ -98,6 +110,7 @@ void MetalSweep::assemble(int i, Model::Workspace& w, int start, int end, bool r
 void MetalSweep::refine(bool reverse) {
     const auto& order = m.signal_lu.order;
     const int n = m.ns, count = shape.count, total = systems.size();
+    const int direct = reverse ? count * detectors : count;
     auto buf = static_cast<Split*>(vectors.contents);
     std::vector<double> scales(total, 1), previous(total, 1);
     auto done = static_cast<unsigned char*>(converged.contents);
@@ -107,7 +120,7 @@ void MetalSweep::refine(bool reverse) {
     auto pack = [&](int id, const Cx* rhs, bool first) {
         auto* out = buf + id * n;
         const bool conjugate = !reverse && id >= count;
-        const auto& indices = rhs_indices[id >= count || (reverse && !quantum)];
+        const auto& indices = rhs_indices[id >= direct];
         double scale = 0;
         auto measure = [&](Cx x) {
             scale = std::max(scale, std::abs(x.real()) + std::abs(x.imag()));
@@ -134,7 +147,14 @@ void MetalSweep::refine(bool reverse) {
         parallel(total, [&](int id) {
             auto& s = systems[id];
             s.x.resize(n);
-            pack(id, s.rhs.data(), true);
+            // Losses often use only noise or only fields. An exactly zero
+            // adjoint source has a known solution with the retained factors.
+            if (reverse && std::all_of(s.rhs.begin(), s.rhs.end(), [](Cx v) { return v == Cx{}; })) {
+                std::fill(s.x.begin(), s.x.end(), Cx{});
+                done[id] = 1;
+            } else {
+                pack(id, s.rhs.data(), true);
+            }
         });
     } catch (...) {
         [factor waitUntilCompleted];
@@ -145,15 +165,15 @@ void MetalSweep::refine(bool reverse) {
     // systems on the host after that, often just one or two frequencies.
     std::vector<int> active;
     for (int iter = 0; iter <= correction_limit; ++iter) {
-        finish(submit(reverse && !quantum ? 2 : 1, iter == 0));
+        finish(submit(reverse ? 2 : 1, iter == 0));
         parallel(active.empty() ? total : int(active.size()), [&](int index) {
             const int id = active.empty() ? index : active[index];
+            if (done[id]) return;
             auto& s = systems[id];
             const int row = id % count;
             const int base = id * n;
-            const auto trans =
-                reverse ? (quantum && id < count ? normal : transpose) : (id < count ? normal : hermitian);
-            const auto& signal = states[row / m.ns_rows].signals[row % m.ns_rows];
+            const auto trans = id < direct ? normal : (reverse ? transpose : hermitian);
+            const auto& signal = states[row / m.sweep_rows].signals[row % m.sweep_rows];
             if (!iter) {
                 for (int k = 0; k < n; ++k) {
                     Cx x = buf[base + k].unpack() * scales[id];
@@ -224,7 +244,7 @@ void MetalSweep::refine(bool reverse) {
     const int pending = active.front();
     throw std::runtime_error(std::string("Metal refinement did not converge in ") +
         std::to_string(correction_limit) + (reverse ? " adjoint" : " forward") +
-        " corrections at frequency index " + std::to_string(pending % m.ns_rows) +
-        " in local batch row " + std::to_string((pending % count) / m.ns_rows));
+        " corrections at sweep index " + std::to_string(pending % m.sweep_rows) +
+        " in local batch row " + std::to_string((pending % count) / m.sweep_rows));
 }
 } // namespace difo

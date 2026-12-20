@@ -54,7 +54,9 @@ def main():
                 # Hosted runners can check the ABI and shader without a GPU or JAX.
                 metal = Path(difo.__file__).parent / "metal"
                 assert (metal / "solve.metal").is_file()
-                lib = _native._bind(metal / "_metal.dylib")
+                from difo.metal.bridge import library
+
+                lib = library()
                 assert lib.precise_create and lib.screen_create
             bout = difo.simulate_batch(np.stack([x, x * (1.0 - 1e-6)]), arrays)
             np.testing.assert_allclose(bout[2][0], outputs[2], rtol=1e-12, atol=0)

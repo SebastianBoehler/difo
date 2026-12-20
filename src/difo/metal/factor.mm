@@ -3,10 +3,12 @@
 
 namespace difo {
 MetalSweep::MetalSweep(Model& model, const char* source, bool noise, const int* inputs, int count)
-    : m(model), quantum(noise), ports(inputs, inputs + count) {
+    : m(model), detectors(noise ? m.nd : 0), ports(inputs, inputs + count) {
     if (!queue) throw std::runtime_error("Metal device or queue unavailable");
-    if (m.ns_rows != 50 || !m.share_entries || m.nd != 1)
-        throw std::invalid_argument("Expected a single readout frequency sweep");
+    for (int port : ports)
+        if (port < 0 || port >= m.ns) throw std::invalid_argument("Invalid signal port");
+    for (const auto& entry : m.noise_entries.evaluations)
+        swept_noise |= entry.swept;
     NSError* error = nil;
     auto options = [MTLCompileOptions new];
     if (@available(macOS 15.0, *)) options.mathMode = MTLMathModeSafe;
@@ -105,11 +107,11 @@ MetalSweep::MetalSweep(Model& model, const char* source, bool noise, const int* 
         direct[m.signal_rhs[i]] = true;
     for (int port : ports)
         transposed[port] = true;
-    if (quantum) {
+    if (detectors) {
         for (auto [r, c] : m.m.entries)
             direct[r] = direct[c] = true;
-        for (int i = 0; i < a.n; ++i)
-            if (m.selectors[i] != Cx{}) transposed[i] = true;
+        for (int i = 0; i < detectors * a.n; ++i)
+            if (m.selectors[i] != Cx{}) transposed[i % a.n] = true;
     }
     for (int k = 0; k < a.n; ++k) {
         if (direct[a.order[k]]) rhs_indices[0].push_back(k);
@@ -160,7 +162,7 @@ MetalSweep::MetalSweep(Model& model, const char* source, bool noise, const int* 
 // Replicas share immutable analysis and kernels. Each creates its own queue,
 // mutable state and buffers, including when the source has already run.
 MetalSweep::MetalSweep(const MetalSweep& src)
-    : initial(src.initial), shape(src.shape), m(src.m), quantum(src.quantum), ports(src.ports),
+    : initial(src.initial), shape(src.shape), m(src.m), detectors(src.detectors), swept_noise(src.swept_noise), ports(src.ports),
       rhs_indices{src.rhs_indices[0], src.rhs_indices[1]}, spans(src.spans), saved(src.saved),
       device(src.device), factor_pipeline(src.factor_pipeline), solve_pipeline(src.solve_pipeline),
       plan(src.plan) {
@@ -170,7 +172,9 @@ MetalSweep::MetalSweep(const MetalSweep& src)
 
 id<MTLCommandBuffer> MetalSweep::submit(int mode, bool first) {
     auto config = shape;
-    config.mode = mode;
+    // Forward has one direct RHS followed by detector adjoints.
+    // Reverse has one direct RHS per detector, then the signal adjoint.
+    config.direct_count = mode == 2 ? shape.count * detectors : shape.count;
     if (first) config.range = initial;
     auto cmd = [queue commandBuffer];
     auto encoder = [cmd computeCommandEncoder];
@@ -182,7 +186,7 @@ id<MTLCommandBuffer> MetalSweep::submit(int mode, bool first) {
     [encoder setBuffer:plan offset:0 atIndex:2];
     if (mode) [encoder setBuffer:converged offset:0 atIndex:4];
     [encoder setBytes:&config length:sizeof(config) atIndex:3];
-    unsigned count = shape.count * (mode && quantum ? 2 : 1);
+    unsigned count = shape.count * (mode ? 1 + detectors : 1);
 
     [encoder dispatchThreadgroups:MTLSizeMake(count, 1, 1)
             threadsPerThreadgroup:MTLSizeMake(pipeline.threadExecutionWidth, 1, 1)];

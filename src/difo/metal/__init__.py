@@ -1,6 +1,15 @@
-"""Opt-in Apple Silicon solvers for 3×3 dfbench UIFO broadband problems."""
-
-from .precise import Precise
-from .screen import Screen
+"""Metal optical solves and optional dfbench optimization helpers."""
 
 __all__ = ["Precise", "Screen"]
+
+
+def __getattr__(name):
+    if name == "Precise":
+        from .precise import Precise
+
+        return Precise
+    if name == "Screen":
+        from .screen import Screen
+
+        return Screen
+    raise AttributeError(name)

@@ -2,6 +2,7 @@
 
 import platform
 import runpy
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -48,4 +49,7 @@ def build(package, directory, deployment_target):
 
 if __name__ == "__main__":
     package = Path(__file__).resolve().parents[1] / "src/difo"
-    print(build(package, package / "metal", "15.0"))
+    try:
+        print(build(package, package / "metal", "15.0"))
+    except subprocess.CalledProcessError as exc:
+        raise SystemExit(exc.stderr or str(exc)) from exc

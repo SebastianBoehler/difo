@@ -34,6 +34,7 @@ class Model {
         const Cx* noise;
         const Vec* tape;
         const std::vector<std::pair<Int, Int>>* spans;
+        const Cx* const* detector_solutions = nullptr;
     };
     struct Carrier {
         Vec p, solution, selectors;
@@ -130,7 +131,8 @@ class Model {
     void reverse_stream(Lane& lane, const Cx* p, const Cx* ct_c, const Cx* ct_sig,
                         const double* ct_noise, Cx* p_bar, bool cx) const;
     void reverse_carrier(Workspace& w, const Carrier& st, const Cx* c_bar, Cx* p_bar, bool cx) const;
-    void solve_entries(Workspace& w, const Signal& st, const Cx* ct_sig, const double* ct_noise, Int stride) const;
+    void solve_entries(Workspace& w, const Signal& st, const Cx* ct_sig, const double* ct_noise, Int stride,
+                       const AdjointSolutions* solved) const;
     void solved_entries(Workspace& w, const Signal& st, const AdjointSolutions& solved, double t) const;
     void reverse_signal(const State& state, Workspace& w, const Signal& st, const Carrier& cst,
                         const Cx* ct_sig, const double* ct_noise, Cx* c_bar, Int stride,

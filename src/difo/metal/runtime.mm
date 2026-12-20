@@ -19,7 +19,7 @@ struct MetalScreen {
 
     MetalScreen(Model& model, const char* source, bool quantum) : m(model), noise(quantum) {
         if (!queue) throw std::runtime_error("Metal device or queue unavailable");
-        if (m.ns_rows != 50 || !m.share_entries || m.nd != 1)
+        if (!m.share_entries || m.nd != 1)
             throw std::invalid_argument("Expected one detector frequency sweep");
         NSError* error = nil;
         auto options = [MTLCompileOptions new];
@@ -37,11 +37,16 @@ struct MetalScreen {
         if (!pipeline) throw std::runtime_error(error.localizedDescription.UTF8String);
     }
 
+    size_t rows() const { return m.ns_rows; }
+
     id<MTLCommandBuffer> submit(int batch, const Cx* p, Cx* carrier, double* times) {
         auto start = CACurrentMediaTime();
         const int rows = m.ns_rows;
         const size_t stride = m.signal_base.size() + m.signal_entries.tape_size + m.nc +
                               (noise ? m.ns + m.noise_base.size() : 0);
+        if (batch <= 0 || size_t(batch) * rows > INT_MAX / m.signal_base.size() ||
+            size_t(batch) > INT_MAX / stride)
+            throw std::invalid_argument("Metal screen exceeds index range");
         if (batch > capacity) {
             capacity = 0;
             inputs = [device newBufferWithLength:batch * stride * sizeof(Pair) options:MTLResourceStorageModeShared];
@@ -123,7 +128,7 @@ extern "C" const char* screen_run_three(MetalScreen** sweeps, int batch, const C
                 return message.c_str();
             }
             times[2*i+1] = cmd.GPUEndTime - cmd.GPUStartTime;
-            const size_t count = batch * 50;
+            const size_t count = size_t(batch) * sweeps[i]->rows();
             memcpy(out + i * count, sweeps[i]->results.contents, count * sizeof(Pair));
         }
         return nullptr;

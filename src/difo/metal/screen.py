@@ -1,11 +1,7 @@
-"""Approximate Metal forward screening. The objective and gradients remain CPU authoritative."""
+"""Approximate Metal forward screening. Re-evaluate candidates with the original objective."""
 
 import ctypes as C
-import functools
-import platform
-import sys
 import weakref
-from pathlib import Path
 from threading import Lock
 
 import jax
@@ -14,39 +10,17 @@ import numpy as np
 from difo import _hardware, _native
 from difo._fused_jax import _parameter_row
 from difo._native_plan import Plan
-from difo.grids import DEFAULT_GRID, identify_grid
 from difo.uifo import check_problem_scope
 from difo.utils import calculate_powers
 
+from .bridge import check, library
 from .shader import shader
-
-
-@functools.cache
-def library():
-    if sys.platform != "darwin" or platform.machine() != "arm64" or int(platform.mac_ver()[0].split(".")[0]) < 15:
-        raise RuntimeError("difo.metal requires Apple Silicon and macOS 15 or newer")
-    path = Path(__file__).with_name("_metal.dylib")
-    if not path.is_file():
-        raise RuntimeError("Metal bridge missing. Install the Apple Silicon wheel or run bash scripts/metal/build.sh")
-    lib = _native._bind(path)
-    ptr = C.c_void_p
-    lib.screen_create.argtypes = [ptr, C.c_char_p, C.c_bool, C.POINTER(ptr)]
-    lib.screen_run_three.argtypes = [ptr, C.c_int, ptr, ptr, ptr, ptr]
-    lib.screen_create.restype = lib.screen_run_three.restype = C.c_char_p
-    lib.screen_destroy.argtypes = [ptr]
-    lib.screen_destroy.restype = None
-    return lib
-
-
-def check(error):
-    if error:
-        raise RuntimeError(error.decode())
 
 
 def sweep_plan(arrays):
     plan = Plan(arrays)
-    if plan.nd != 1 or plan.nc_rows != 1 or plan.ns_rows != 50 or np.any(plan.noi[0][:, 3]):
-        raise ValueError("Expected a single readout, 50 frequencies and static noise")
+    if plan.nd != 1 or plan.nc_rows != 1 or plan.ns_rows < 2 or np.any(plan.noi[0][:, 3]):
+        raise ValueError("Expected a single readout, at least two frequencies and static noise")
     return plan
 
 
@@ -63,11 +37,13 @@ class Sweep:
 
 
 class Screen:
-    """Rank broad initial populations. Use shortlist() for CPU-rescored results."""
+    """Rank broad initial populations. Use shortlist() for results rescored by the original objective."""
 
-    def __init__(self, problem):
+    def __init__(self, problem, *, allow_unverified=False):
         p = problem
-        validate_problem(p)
+        check_problem_scope(p, allow_unverified=allow_unverified, kind="root")
+        if jax.default_backend() != "cpu" or not _native.available():
+            raise RuntimeError("Metal screening needs JAX CPU and the native reference kernel")
         self.reference = jax.jit(jax.vmap(p.objective_function))
         self.n_params = p.n_params
         self.lock = Lock()
@@ -78,6 +54,10 @@ class Screen:
             Sweep(a, m[0][: 2 if p._homodyne else 1], i == 0)
             for i, (a, m) in enumerate(zip(arrays, metadata, strict=True))
         ]
+
+        self.rows = self.sweeps[0].plan.ns_rows
+        if any(s.plan.ns_rows != self.rows for s in self.sweeps):
+            raise ValueError("Metal screening requires matching modulation grids")
 
         def parameters(x):
             return tuple(_parameter_row(x, a) for a in arrays)
@@ -107,7 +87,7 @@ class Screen:
         handles = pointers(*(s.handle for s in self.sweeps))
         inputs = pointers(*(r.ctypes.data for r in rows))
         carrier = np.empty((len(x), self.sweeps[0].plan.nc, 1), np.complex128)
-        out = np.empty((3, len(x), 50, 2), np.float32)
+        out = np.empty((3, len(x), self.rows, 2), np.float32)
         with self.lock:
             lib = library()
             lib.difo_set_worker_limit(_hardware.threads())
@@ -128,21 +108,13 @@ class Screen:
         return scores
 
     def shortlist(self, x, count):
-        """Re-evaluate the best count candidates on CPU. Return original indices and CPU scores."""
+        """Re-evaluate the best count candidates with the original objective. Return original indices and objective scores."""
         if not 1 <= count <= len(x):
             raise ValueError("Invalid shortlist size")
         estimates, _, _ = self(x)
         indices = np.argsort(estimates)[:count]
         values = np.asarray(self.reference(np.asarray(x)[indices]))
         if not np.isfinite(values).all():
-            raise FloatingPointError("Nonfinite CPU score")
+            raise FloatingPointError("Nonfinite objective score")
         order = np.argsort(values)
         return indices[order], values[order]
-
-
-def validate_problem(p):
-    check_problem_scope(p, kind="root")
-    if identify_grid(p._frequencies) != DEFAULT_GRID:
-        raise ValueError("Metal is limited to dfbench broadband")
-    if jax.default_backend() != "cpu" or not _native.available():
-        raise RuntimeError("Metal needs JAX CPU and the native reference kernel")

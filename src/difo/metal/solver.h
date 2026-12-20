@@ -25,13 +25,14 @@ struct MetalSweep {
     struct Shape {
         uint32_t n, count, slots;
         Range range;
-        uint32_t mode;
+        uint32_t direct_count;
     } shape{};
     struct System {
         Vec rhs, low, x, tape;
     };
     const Model& m;
-    const bool quantum;
+    const int detectors;
+    bool swept_noise = false;
     std::vector<int> ports, rhs_indices[2];
     std::vector<std::pair<Int, Int>> spans;
     std::size_t saved = 0;
@@ -62,7 +63,7 @@ struct MetalSweep {
         // A whole design is expensive. Claim cheaper frequency rows in groups
         // to amortize synchronization and balance the three concurrent sweeps.
         BatchRows rows;
-        const int stride = count >= m.ns_rows ? 8 : 1;
+        const int stride = count >= m.sweep_rows ? 8 : 1;
         run_workers(workers, [&](int) {
             for (;;) {
                 const int start = int(rows.claim()) * stride;

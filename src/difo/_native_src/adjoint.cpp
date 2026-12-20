@@ -12,7 +12,8 @@ void Model::noise_rhs(const Signal& st, const Cx* weights, double scale, Cx* rhs
     for (Int i = 0; i < ns; ++i) rhs[i] = scale * (rhs[i] + work[i]);
 }
 
-void Model::solve_entries(Workspace& w, const Signal& st, const Cx* ct_sig, const double* ct_noise, Int stride) const {
+void Model::solve_entries(Workspace& w, const Signal& st, const Cx* ct_sig, const double* ct_noise, Int stride,
+                          const AdjointSolutions* solved) const {
     // Transposes follow JAX's bilinear cotangent convention.
     w.rhs.resize(ns);
     w.x.resize(ns);
@@ -28,17 +29,26 @@ void Model::solve_entries(Workspace& w, const Signal& st, const Cx* ct_sig, cons
         Cx* sel_grad = s_bar.data() + d * ns;
         for (Int i = 0; i < ns; ++i) lam[i] = std::conj(weights[i]);
         m.add_outer(w.noise_ct, lam.data(), weights, t);
-        noise_rhs(st, weights, t, w.rhs.data(), mu.data());
-        signal_lu.solve(s, st.factor, w.rhs.data(), mu.data(), w.work);
+        if (solved) {
+            std::copy_n(solved->detector_solutions[d], ns, mu.data());
+        } else {
+            noise_rhs(st, weights, t, w.rhs.data(), mu.data());
+            signal_lu.solve(s, st.factor, w.rhs.data(), mu.data(), w.work);
+        }
         for (Int i = 0; i < ns; ++i) sel_grad[i] = std::conj(mu[i]);
         s.add_outer(w.matrix_ct, lam.data(), mu.data(), -1);
     }
-    for (Int i = 0; i < ns; ++i) w.rhs[i] = ct_sig[i * stride];
-    if (std::any_of(w.rhs.begin(), w.rhs.end(), [](Cx v) { return v != Cx{}; })) {
-        signal_lu.solve(s, st.factor, w.rhs.data(), lam.data(), w.work, transpose);
+    if (solved) {
+        std::copy_n(solved->signal, ns, lam.data());
         s.add_outer(w.matrix_ct, lam.data(), st.solution.data(), -1);
     } else {
-        std::fill(lam.begin(), lam.end(), Cx{});
+        for (Int i = 0; i < ns; ++i) w.rhs[i] = ct_sig[i * stride];
+        if (std::any_of(w.rhs.begin(), w.rhs.end(), [](Cx v) { return v != Cx{}; })) {
+            signal_lu.solve(s, st.factor, w.rhs.data(), lam.data(), w.work, transpose);
+            s.add_outer(w.matrix_ct, lam.data(), st.solution.data(), -1);
+        } else {
+            std::fill(lam.begin(), lam.end(), Cx{});
+        }
     }
 
     auto& entry_ct = w.signal_ct;
@@ -80,11 +90,11 @@ void Model::reverse_signal(const State& state, Workspace& w, const Signal& st, c
                            const AdjointSolutions* solved) const {
     w.noise_ct.assign(m.entries.size(), {});
     w.selector_ct.assign(std::size_t(nd) * ns, {});
-    if (solved) {
+    if (solved && nd == 1) {
         const double t = st.noise[0] > 0 ? ct_noise[0] * noise_scale / st.noise[0] : 0;
         solved_entries(w, st, *solved, t);
     } else {
-        solve_entries(w, st, ct_sig, ct_noise, stride);
+        solve_entries(w, st, ct_sig, ct_noise, stride, solved);
     }
     auto& entry_ct = w.signal_ct;
     for (std::size_t i = 0; i < placements.size(); i += 2) {
@@ -174,7 +184,7 @@ void Model::reverse(const State& state, Workspace& w, const Cx* ct_c, const Cx* 
         const EntrySubset subset = !share_entries ? all_entries : (stream ? streamed_entries : swept_entries);
         // Metal saves the operands needed for this frequency. Fixed operands
         // were populated by fill_tapes once for the design.
-        if (solved) {
+        if (solved && share_entries) {
             auto* next = solved[r].tape->data();
             for (auto [offset, length] : *solved[r].spans) {
                 std::copy_n(next, length, w.signal_parts.values.data() + offset);
@@ -182,7 +192,7 @@ void Model::reverse(const State& state, Workspace& w, const Cx* ct_c, const Cx* 
             }
         }
         signal_entries.adjoint(programs, w.parameters.data(), cx, w.signal_ct, w.grad_row.data(), w.tape,
-                               solved ? streamed_entries : subset, &w.signal_parts);
+                               solved && share_entries ? streamed_entries : subset, &w.signal_parts);
         noise_entries.adjoint(programs, w.parameters.data(), cx, w.noise_ct, w.grad_row.data(), w.tape, subset,
                               &w.noise_parts);
         if (share_entries) {

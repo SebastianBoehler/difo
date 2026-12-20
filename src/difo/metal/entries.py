@@ -29,7 +29,7 @@ def _expression(kind, x, y):
     raise ValueError(f"Unsupported frequency-dependent opcode {kind}")
 
 
-def _program(code, moving):
+def _program(code, moving, rows):
     names = []
     swept = set()
     lines = []
@@ -38,7 +38,7 @@ def _program(code, moving):
         if kind == op._INPUT:
             if moving[left] >= 0:
                 swept.add(i)
-                name = f"float2(freq[{moving[left]}*50+row],0)"
+                name = f"float2(freq[{moving[left]}*{rows}+row],0)"
         elif kind != op._LITERAL:
             x = names[left]
             y = names[right] if right >= 0 else None
@@ -72,7 +72,7 @@ def entries(plan, offset):
     tables = []
     for g, ((program, moving, outputs), items) in enumerate(groups.items()):
         _, code, indices = programs[program]
-        lines, names = _program(code, moving)
+        lines, names = _program(code, moving, plan.ns_rows)
         values = ",".join(str(int(v)) for item in items for v in item)
         tables.append(f"constant uint group{g}[]={{{values}}};")
         body += [
@@ -82,7 +82,7 @@ def entries(plan, offset):
             *lines,
         ]
         for j, output in enumerate(outputs):
-            body.append(f"v[a[{j + 1}]*50]={names[indices[output]]};")
+            body.append(f"v[a[{j + 1}]*{plan.ns_rows}]={names[indices[output]]};")
         body.append("}")
     freq = ",".join(f"{float(x):.12e}f" for x in plan.scv.real.T.flat)
     body = "\n".join(body)
@@ -94,10 +94,10 @@ constant float freq[]={{{freq}}};
 {tables}
 kernel void assemble(const device float2* inputs [[buffer(0)]], device float2* matrix [[buffer(2)]],
                      uint id [[thread_position_in_grid]]) {{
-    uint row=id%50;
-    auto d=inputs+(id/50)*{stride}u;
+    uint row=id%{plan.ns_rows}u;
+    auto d=inputs+(id/{plan.ns_rows}u)*{stride}u;
     auto tape=d+{offset + len(plan.spos)};
-    auto v=matrix+(id/50)*{len(plan.spos) * 50}u+row;
+    auto v=matrix+(id/{plan.ns_rows}u)*{len(plan.spos) * plan.ns_rows}u+row;
 {body}
 }}
 """,

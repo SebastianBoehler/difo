@@ -32,7 +32,7 @@ inline float4 inverse(float4 a) {
     return sub(r, mul(r,sub(mul(a,r),float4(1,0,0,0))));
 }
 
-struct Shape { uint n, count, slots, direct, transposed, end, mode; };
+struct Shape { uint n, count, slots, direct, transposed, end, direct_count; };
 
 // A separate factor kernel needs no per-group scratch or RHS buffers.
 kernel void factor(device float4* lu [[buffer(0)]], const device ushort4* plan [[buffer(2)]],
@@ -62,7 +62,7 @@ kernel void solve(const device float4* lu [[buffer(0)]], device float4* x [[buff
     lu += (id % s.count)*s.slots;
     if (done[id]) return;
     x += id*s.n;
-    bool tr = id >= s.count || s.mode == 2;
+    bool tr = id >= s.direct_count;
     uint begin = tr ? s.transposed : s.direct;
     uint end = tr ? s.end : s.transposed;
     for (uint k = begin; k < end;) {

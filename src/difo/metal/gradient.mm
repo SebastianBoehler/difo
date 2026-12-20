@@ -11,19 +11,25 @@ void MetalSweep::forward(int batch, const Cx* p, Cx* carrier, Cx* signal, double
     refine(false);
     parallel(batch, [&](int i) {
         auto& state = states[i];
-        m.copy_carrier(state.carriers[0], 0, carrier + i * m.nc);
-        for (int j = 0; j < m.ns_rows; ++j) {
+        for (int r = 0; r < m.nc_rows; ++r)
+            m.copy_carrier(state.carriers[r], r, carrier + i * m.nc * m.nc_rows);
+        for (int j = 0; j < m.sweep_rows; ++j) {
             auto& st = state.signals[j];
-            const int id = i * m.ns_rows + j;
+            const int id = i * m.sweep_rows + j;
             st.solution.swap(systems[id].x);
-            st.noise.resize(1);
-            if (quantum) {
-                st.weights.swap(systems[shape.count + id].x);
-                st.noise[0] = std::sqrt(2 * m.noise_scale * m.m.quadratic(st.mvals, st.weights.data()));
+            st.noise.resize(m.nd);
+            if (detectors > 1) st.weights.resize(detectors * m.ns);
+            for (int d = 0; d < detectors; ++d) {
+                auto& weights = systems[(d + 1) * shape.count + id].x;
+                if (detectors == 1) st.weights.swap(weights);
+                else std::copy_n(weights.data(), m.ns, st.weights.data() + d * m.ns);
+                double power = m.m.quadratic(st.mvals, st.weights.data() + d * m.ns);
+                st.noise[d] = std::sqrt(2 * m.noise_scale * power);
             }
-            noise[id] = st.noise[0];
+            for (int d = 0; d < m.nd; ++d)
+                noise[(i * m.nd + d) * m.sweep_rows + j] = st.noise[d];
             for (size_t k = 0; k < ports.size(); ++k)
-                signal[(i * ports.size() + k) * m.ns_rows + j] = st.solution[ports[k]];
+                signal[(i * ports.size() + k) * m.sweep_rows + j] = st.solution[ports[k]];
         }
     });
     retained = retain;
@@ -32,19 +38,21 @@ void MetalSweep::forward(int batch, const Cx* p, Cx* carrier, Cx* signal, double
 void MetalSweep::backward(int batch, const Cx* carrier, const Cx* signal, const double* noise, Cx* gradient) {
     if (!retained || states.size() != size_t(batch)) throw std::invalid_argument("Missing forward state");
     retained = false;
-    const int rows = m.ns_rows;
+    const int rows = m.sweep_rows;
     parallel(batch, [&](int i) {
         Vec work(m.ns);
         for (int j = 0; j < rows; ++j) {
             const int id = i * rows + j;
             auto& st = states[i].signals[j];
-            auto& rhs = systems[quantum ? shape.count + id : id].rhs;
+            auto& rhs = systems[detectors * shape.count + id].rhs;
             std::fill(rhs.begin(), rhs.end(), Cx{});
             for (size_t k = 0; k < ports.size(); ++k)
                 rhs[ports[k]] += signal[(i * ports.size() + k) * rows + j];
-            if (quantum) {
-                const double scale = st.noise[0] > 0 ? noise[id] * m.noise_scale / st.noise[0] : 0;
-                m.noise_rhs(st, st.weights.data(), scale, systems[id].rhs.data(), work.data());
+            for (int d = 0; d < detectors; ++d) {
+                const double ct = noise[(i * m.nd + d) * rows + j];
+                const double scale = st.noise[d] > 0 ? ct * m.noise_scale / st.noise[d] : 0;
+                m.noise_rhs(st, st.weights.data() + d * m.ns, scale,
+                            systems[d * shape.count + id].rhs.data(), work.data());
             }
         }
     });
@@ -52,12 +60,19 @@ void MetalSweep::backward(int batch, const Cx* carrier, const Cx* signal, const 
     parallel(batch, [&](int i) {
         thread_local Model::Workspace w;
         std::vector<Model::AdjointSolutions> solved(rows);
+        std::vector<const Cx*> multiple(detectors > 1 ? rows * detectors : 0);
         for (int j = 0; j < rows; ++j) {
             const int id = i * rows + j;
-            solved[j] = {systems[quantum ? shape.count + id : id].x.data(),
-                         quantum ? systems[id].x.data() : nullptr, &systems[id].tape, &spans};
+            solved[j] = {systems[detectors * shape.count + id].x.data(),
+                         detectors ? systems[id].x.data() : nullptr, &systems[id].tape, &spans};
+            if (detectors > 1) {
+                auto first = multiple.data() + j * detectors;
+                for (int d = 0; d < detectors; ++d) first[d] = systems[d * shape.count + id].x.data();
+                solved[j].detector_solutions = first;
+            }
         }
-        m.reverse(states[i], w, carrier + i * m.nc, nullptr, noise + i * rows, gradient + i * m.np, true,
+        m.reverse(states[i], w, carrier + i * m.nc * m.nc_rows, nullptr,
+                  noise + i * m.nd * rows, gradient + i * m.np, true,
                   nullptr, nullptr, solved.data());
     });
 }
@@ -65,6 +80,15 @@ void MetalSweep::backward(int batch, const Cx* carrier, const Cx* signal, const 
 
 using namespace difo;
 static thread_local std::string failure;
+extern "C" int difo_metal_abi_version() { return 2; }
+extern "C" const char* difo_metal_device_name() {
+    @autoreleasepool {
+        id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+        if (!device) return nullptr;
+        static const std::string name(device.name.UTF8String);
+        return name.c_str();
+    }
+}
 extern "C" const char* precise_create(Model* model, const char* source, bool noise, const int* ports,
                                       int count, MetalSweep** result) {
     @autoreleasepool {

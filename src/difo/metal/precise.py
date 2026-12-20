@@ -1,99 +1,30 @@
 """Refined Metal sparse forward and adjoint solves for bounded UIFO designs."""
 
-import ctypes as C
-import functools
-import weakref
 from concurrent.futures import ThreadPoolExecutor, wait
-from pathlib import Path
 from threading import Lock
 
 import jax
 import numpy as np
 
-from difo import _hardware, _native
 from difo._fused_jax import _parameter_row
+from difo.uifo import check_problem_scope
 from difo.utils import calculate_powers, calculate_sensitivities
 
+from .bridge import _Sweep
 from .detector import AlignedReadout, cancellation
-from .screen import check, library, sweep_plan, validate_problem
 
 _BATCH = 32
 _GROUP_SIZE = 6
 
 
-@functools.cache
-def _bind():
-    lib = library()
-    ptr = C.c_void_p
-    lib.precise_create.argtypes = [ptr, C.c_char_p, C.c_bool, ptr, C.c_int, C.POINTER(ptr)]
-    lib.precise_replica.argtypes = [ptr, C.POINTER(ptr)]
-    lib.precise_replica.restype = C.c_char_p
-    lib.precise_batch.argtypes = [ptr, C.c_int, ptr, ptr, ptr, ptr, C.c_bool, C.c_bool, ptr]
-    lib.precise_create.restype = lib.precise_batch.restype = C.c_char_p
-    lib.precise_destroy.argtypes = [ptr]
-    lib.precise_destroy.restype = None
-    return lib
-
-
-class _Sweep:
-    def __init__(self, arrays, quantum, ports):
-        self.lib = _bind()
-        self.plan = plan = sweep_plan(arrays)
-        source = Path(__file__).with_name("solve.metal").read_bytes()
-        self.model = _native._make_context(self.lib, plan)
-        weakref.finalize(self, self.lib.difo_destroy, self.model)
-        self.handle = C.c_void_p()
-        self.ports = np.asarray(ports, dtype=np.int32)
-        if self.ports.ndim != 1 or len(self.ports) not in (1, 2) or np.any((self.ports < 0) | (self.ports >= plan.nc)):
-            raise ValueError("Invalid readout ports")
-        slots = np.concatenate((self.ports, self.ports + plan.nc))
-        check(self.lib.precise_create(self.model, source, quantum, slots.ctypes.data, len(slots), C.byref(self.handle)))
-        weakref.finalize(self, self.lib.precise_destroy, self.handle)
-        self.stats = np.zeros(2)
-
-    def replica(self):
-        other = object.__new__(_Sweep)
-        other.owner = self  # Keep the native model alive until the last replica is released.
-        other.lib, other.plan, other.ports = self.lib, self.plan, self.ports
-        other.handle = C.c_void_p()
-        check(self.lib.precise_replica(self.handle, C.byref(other.handle)))
-        weakref.finalize(other, self.lib.precise_destroy, other.handle)
-        other.stats = np.zeros(2)
-        return other
-
-    def run(self, batch, p=None, cts=None, *, retain=False):
-        a = self.plan
-        shapes = [(batch, a.nc, 1), (batch, 2 * len(self.ports), 50), (batch, 50)]
-        types = [np.complex128, np.complex128, np.float64]
-        if cts is None:
-            params = np.ascontiguousarray(p, dtype=np.complex128)
-            buffers = [np.empty(s, t) for s, t in zip(shapes, types, strict=True)]
-        else:
-            params = np.empty((batch, a.parameters), np.complex128)
-            buffers = [np.ascontiguousarray(c, dtype=t) for c, t in zip(cts, types, strict=True)]
-        if params.shape != (batch, a.parameters) or [b.shape for b in buffers] != shapes:
-            raise ValueError("Incompatible Metal solve buffers")
-        self.lib.difo_set_worker_limit(_hardware.threads())
-        check(
-            self.lib.precise_batch(
-                self.handle,
-                batch,
-                params.ctypes.data,
-                *(v.ctypes.data for v in buffers),
-                cts is not None,
-                retain,
-                self.stats.ctypes.data,
-            )
-        )
-        return tuple(buffers) if cts is None else params
-
-
 class Precise:
     """Reusable solver. All input and output derivatives use bounded coordinates."""
 
-    def __init__(self, problem):
+    def __init__(self, problem, *, allow_unverified=False):
         p = problem
-        validate_problem(p)
+        check_problem_scope(p, allow_unverified=allow_unverified, kind="root")
+        if jax.default_backend() != "cpu":
+            raise RuntimeError("Metal readout needs the JAX CPU backend")
         self.n_params = p.n_params
         self.lock = Lock()
         self.pool = ThreadPoolExecutor(max_workers=3 * (_BATCH // _GROUP_SIZE))
