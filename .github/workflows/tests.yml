@@ -177,9 +177,12 @@ jobs:
         suite:
           - tests/test_parity.py
           - tests/test_dropin.py tests/test_footprint.py
-          - tests/test_band_objective.py tests/test_bands.py tests/test_objective_swap.py
+          # Each dense reference can use most of a runner during compilation.
+          - tests/test_band_objective.py
+          - tests/test_bands.py
+          - tests/test_objective_swap.py
           - >-
-            --ignore=tests/test_parity.py --ignore=tests/test_dropin.py --ignore=tests/test_footprint.py
+            -n 2 --ignore=tests/test_parity.py --ignore=tests/test_dropin.py --ignore=tests/test_footprint.py
             --ignore=tests/test_band_objective.py --ignore=tests/test_bands.py --ignore=tests/test_objective_swap.py
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || github.event_name == 'release'
     runs-on: ubuntu-latest
@@ -195,7 +198,7 @@ jobs:
       - run: python scripts/build_native.py
         env:
           DIFO_REQUIRE_NATIVE: "1"
-      - run: python -m pytest -vv -n 2 -m slow ${{ matrix.suite }}
+      - run: python -m pytest -vv -m slow ${{ matrix.suite }}
         env:
           DIFO_REQUIRE_NATIVE: "1"
 
