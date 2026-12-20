@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.1 (2026-12-20)
+
+- Recover a two-row pivot that rounded to zero on GCC by computing the
+  determinant with compensated arithmetic. Singular systems still fail.
+- Reduce repeated Metal solves for gradients when a short final chunk
+  and severe detector cancellation occur in the same batch. Preserve
+  the original input order, readout shape and accuracy checks.
+- Isolate memory-intensive reference tests on separate CI runners.
+  This is the first 0.3 release intended for PyPI after the Linux checks
+  blocked the 0.3.0 upload.
+
 ## 0.3.0 (2026-12-20)
 
 - Add opt-in Apple Silicon Metal support for 3×3 dfbench UIFO batches on

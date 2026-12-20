@@ -1,5 +1,9 @@
 # Device option
 
+On Apple Silicon, use [difo.metal](metal-precision.md) for 3×3 dfbench UIFO batches
+on the default broadband grid. It submits Metal work directly and keeps JAX on the CPU.
+The device option below controls the JAX backend.
+
 ```python
 import difo as df
 
@@ -37,7 +41,7 @@ default backend is a GPU.
 ## Requirements and limits
 
 * A CUDA build of JAX (`pip install "jax[cuda12]"`). The engine needs float64 and complex128,
-  which the Metal backend (`jax-metal`) does not provide; Apple GPUs are not supported.
+  which `jax-metal` does not provide.
 * `device="cpu"` sets the default device only. On a machine with a GPU backend JAX's
   default *backend* is still the GPU, and the engine picks its level form from that. For a
   CPU-only process on such a machine set `JAX_PLATFORMS=cpu` before importing JAX.

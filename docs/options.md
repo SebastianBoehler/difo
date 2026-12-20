@@ -63,9 +63,11 @@ calls can run with only the core install.
 
 ## Explicit GPU and JAX transforms
 
-Install a compatible CUDA or ROCm build of JAX for GPU execution. Apple Metal lacks the
-64-bit types this simulator requires. `difo.configure(device="gpu")` selects the first
-usable GPU and warns if the GPU backend is unavailable.
+Install a compatible CUDA or ROCm build of JAX for GPU execution.
+`difo.configure(device="gpu")` selects the first usable JAX GPU and warns if
+the GPU backend is unavailable. On Apple Silicon with macOS 15 or newer,
+install `difo[metal]` and use [Precise](metal-precision.md) for supported
+3×3 dfbench UIFO batches. It uses Metal directly and requires JAX on the CPU.
 
 User-written `jit`, `vmap`, and differentiation compositions keep JAX's placement and
 compilation semantics. Use the concrete batch API for automatic memory sizing. See
