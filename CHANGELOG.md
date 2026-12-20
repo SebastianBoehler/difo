@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Select `device="metal"` for the normal simulation and gradient APIs on Apple Silicon.
+  Use the same setup, arrays and loss as on the CPU. Support carrier and frequency
+  sweeps, full signal fields, sparse builds and multiple noise detectors.
+- Share signal factors across detectors, skip exact zero adjoint sources and
+  size built-in loss batches so the adjoint can reuse the forward factors.
+- Extend the dfbench helpers to other root-solver grids. Retain the explicit
+  `allow_unverified=True` requirement outside the dfbench verification registry.
+
 ## 0.3.1 (2026-12-20)
 
 - Recover a two-row pivot that rounded to zero on GCC by computing the

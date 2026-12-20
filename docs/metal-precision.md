@@ -1,5 +1,7 @@
 # Refined Metal gradients on Apple Silicon
 
+For general optical simulations on `main`, see [the Metal backend](metal-backend.md).
+
 Use `Precise` for batches of 3×3 dfbench UIFO designs on the default broadband grid.
 It runs sparse forward and adjoint solves on Metal. It needs the local CPU for high-precision
 residuals, component derivatives, the carrier solve and JAX readout. The package defaults

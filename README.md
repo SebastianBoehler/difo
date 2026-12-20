@@ -70,12 +70,17 @@ values, gradients = jax.vmap(loss)(jnp.stack([x0, 1.001 * x0]))
 
 ### Apple Silicon Metal
 
-Install with `python -m pip install "difo[metal]"` on Apple Silicon with macOS 15 or newer.
-The arm64 wheel includes the Metal bridge and shaders. CPU defaults stay unchanged.
+On `main`, select Metal for custom optical layouts, aLIGO, Voyager and UIFO with
+`difo.configure(device="metal")` or `DIFO_DEVICE=metal`. Keep your existing calls to
+`run`, `simulate`, `simulate_batch`, `vjp` and `value_and_grad`. The core API needs only
+NumPy. See [installation, examples and limits](https://github.com/SebastianBoehler/difo/blob/main/docs/metal-backend.md).
+Metal requires Apple Silicon and macOS 15 or newer. CPU defaults stay unchanged.
 
-`difo.metal.Precise` runs forward and adjoint solves on the GPU for batches of
-3×3 dfbench UIFO designs on the default broadband grid. JAX and high-precision
-residuals run on the CPU. Use `Screen` only for approximate initial ranking.
+**Released in 0.3.1** · Install with `python -m pip install "difo[metal]"` for the
+specialized dfbench helpers. The arm64 wheel includes the Metal bridge and shaders.
+`Precise` runs forward and adjoint solves on the GPU for batches of 3×3 dfbench
+UIFO designs on the default broadband grid. JAX and high-precision residuals run
+on the CPU. Use `Screen` only for approximate initial ranking.
 
 ```python
 import difo

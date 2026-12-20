@@ -8,7 +8,7 @@ with environment variables can also be set before importing difo.
 | option | default | other values |
 |---|---|---|
 | `configure(profile=...)`, `DIFO_PROFILE` | `"auto"` selects an engine for the workload | `"default"` uses the native kernel when JAX selects CPU. `"jax"` selects the JAX engine. See [cold-start.md](cold-start.md) for the cold profiles. |
-| `configure(device=...)`, `DIFO_DEVICE` | `"auto"` uses the profile's device policy | `"gpu"` or `"cpu"` selects a device explicitly |
+| `configure(device=...)`, `DIFO_DEVICE` | `"auto"` uses the profile's device policy | `"gpu"`, `"metal"` or `"cpu"` selects a device explicitly |
 | `configure(threads=...)`, `DIFO_NATIVE_THREADS` | `"auto"` uses the available physical cores and CPU allocation | Positive integer for native workers |
 | `configure(chunk_size=...)` | `"auto"` sizes concrete batches using available memory | Positive integer maximum designs per chunk |
 | `configure(eager=...)`, `DIFO_EAGER` | `"auto"` restores the default route. Plain `simulate` calls use the native kernel when eligible. | `"host"` also permits the NumPy host engine. `"jax"` runs plain `simulate` calls through JAX. |
@@ -66,8 +66,9 @@ calls can run with only the core install.
 Install a compatible CUDA or ROCm build of JAX for GPU execution.
 `difo.configure(device="gpu")` selects the first usable JAX GPU and warns if
 the GPU backend is unavailable. On Apple Silicon with macOS 15 or newer,
-install `difo[metal]` and use [Precise](metal-precision.md) for supported
-3×3 dfbench UIFO batches. It uses Metal directly and requires JAX on the CPU.
+select [`device="metal"`](metal-backend.md) to use the normal optical API.
+Metal runs sparse solves directly. JAX transforms run on the CPU with callbacks
+to Metal. The NumPy API can run without JAX.
 
 User-written `jit`, `vmap`, and differentiation compositions keep JAX's placement and
 compilation semantics. Use the concrete batch API for automatic memory sizing. See

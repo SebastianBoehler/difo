@@ -1,8 +1,7 @@
 # Device option
 
-On Apple Silicon, use [difo.metal](metal-precision.md) for 3×3 dfbench UIFO batches
-on the default broadband grid. It submits Metal work directly and keeps JAX on the CPU.
-The device option below controls the JAX backend.
+On Apple Silicon, use [`difo.configure(device="metal")`](metal-backend.md).
+For a JAX GPU backend, use the following setting.
 
 ```python
 import difo as df
@@ -14,6 +13,7 @@ df.configure(device="gpu")      # or DIFO_DEVICE=gpu
 |---|---|
 | `"auto"` (default) | Plain calls and small concrete batches use the native kernel on the CPU ([host.md](host.md)); larger concrete batches can run on a GPU ([automatic device selection](options.md#automatic-device-selection)). Under your own `jit` or `vmap`, JAX's default device. |
 | `"gpu"` | JAX's default device becomes the first GPU. Every `simulate` call stays in JAX: no host route, and no host callbacks from the cold profiles. |
+| `"metal"` | Apple GPU for sparse optical solves with CPU refinement. Explicit selection requires a working Metal bridge. |
 | `"cpu"` | JAX's default device becomes the CPU. |
 
 `configure(device="gpu")` without a GPU backend warns once and continues as `"auto"` on the

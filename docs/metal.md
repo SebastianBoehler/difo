@@ -1,5 +1,7 @@
 # Metal screening on Apple Silicon
 
+For general optical simulations on `main`, see [the Metal backend](metal-backend.md).
+
 Use `Screen` for inexpensive **initial starts** on the 3×3 dfbench UIFO broadband problem.
 For optimization, use [Precise with Metal gradients](metal-precision.md) or the native CPU solver.
 The single-precision screen can lose the correct ranking near a minimum, even when every output is finite.
@@ -45,7 +47,7 @@ indices, values = screen.shortlist(x, 40)
 starts = z[indices[:10]]
 ```
 
-`shortlist` screens the population on Metal and ranks the selected subset again on CPU.
+`shortlist` screens the population on Metal and ranks the selected subset again with the original objective (CPU in this example).
 It returns original indices and CPU scores in increasing order. Rescoring cannot recover
 a design omitted by the GPU. Calling `screen(x)` alone returns approximate objective,
 sensitivity loss and violations. Invalid readouts raise `FloatingPointError` with row indices.
